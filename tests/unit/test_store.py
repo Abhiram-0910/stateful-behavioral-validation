@@ -2,8 +2,11 @@
 
 import copy
 import json
+import signal
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +16,7 @@ from sbv import __version__
 from sbv.config import Experiment, load_experiment
 from sbv.hashing import canonical_digest
 from sbv.provenance import Engine, source_digest
-from sbv.store import RunStore, StoreError, build_manifest, work_plan
+from sbv.store import RunLocked, RunStore, StoreError, build_manifest, run_lock, work_plan
 
 PLAN = ["c1:capital:0", "c1:capital:1", "c1:list:0", "c1:list:1"]
 MANIFEST: dict[str, Any] = {
@@ -376,3 +379,59 @@ def test_manifest_records_a_dirty_checkout(
 ) -> None:
     (checkout / "uncommitted.py").write_text("")
     assert build_manifest(experiment, engine, checkout)["sbv_git_dirty"] is True
+
+
+@contextmanager
+def lock_held_by_another_process(directory: Path) -> Iterator["subprocess.Popen[str]"]:
+    script = (
+        "import sys, time\n"
+        "from pathlib import Path\n"
+        "from sbv.store import run_lock\n"
+        "with run_lock(Path(sys.argv[1])):\n"
+        "    print('locked', flush=True)\n"
+        "    time.sleep(60)\n"
+    )
+    command = [sys.executable, "-c", script, str(directory)]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as holder:
+        try:
+            assert holder.stdout is not None
+            assert holder.stdout.readline() == "locked\n"
+            yield holder
+        finally:
+            holder.kill()
+
+
+def test_a_run_directory_held_by_another_process_is_refused(run_dir: Path) -> None:
+    with (
+        lock_held_by_another_process(run_dir),
+        pytest.raises(RunLocked, match="in use by another sbv"),
+        run_lock(run_dir),
+    ):
+        pass
+
+
+def test_the_lock_is_free_again_after_its_holder_is_killed(run_dir: Path) -> None:
+    with lock_held_by_another_process(run_dir) as holder:
+        holder.send_signal(signal.SIGKILL)
+        holder.wait()
+        with run_lock(run_dir):
+            pass
+
+
+def test_the_lock_is_released_at_the_end_of_the_block(run_dir: Path) -> None:
+    with run_lock(run_dir):
+        pass
+    with run_lock(run_dir):
+        pass
+
+
+def test_the_lock_is_released_when_the_block_raises(run_dir: Path) -> None:
+    with pytest.raises(KeyboardInterrupt), run_lock(run_dir):
+        raise KeyboardInterrupt
+    with run_lock(run_dir):
+        pass
+
+
+def test_different_run_directories_do_not_block_each_other(run_dir: Path) -> None:
+    with lock_held_by_another_process(run_dir), run_lock(run_dir.with_name("other")):
+        pass

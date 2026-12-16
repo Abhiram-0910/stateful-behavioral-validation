@@ -318,6 +318,10 @@ compiler differences are printed above the comparison.
 
 ## Resume, process cleanup, timeouts
 
+**Lock.** `sbv run` holds `fcntl.flock` on `runs/X/run.lock` from before it reads the run
+directory until it exits. A second `sbv run` on the same directory exits 2 and changes
+nothing. The kernel releases the lock when the process ends, including by `kill -9`.
+
 **Resume.** `sbv run cfg.toml --out runs/X`, pointed at an existing `runs/X`:
 1. Requires the manifest's config digest, plan, `binary_sha256`, model sha256, machine
    fingerprint, `sbv_source_sha256`, `sbv_git_commit` and `sbv_git_dirty` to equal the

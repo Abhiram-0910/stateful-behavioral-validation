@@ -1,9 +1,11 @@
 """Append-only run directory: a manifest written once and digest-checked JSONL records."""
 
+import contextlib
+import fcntl
 import json
 import logging
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,28 @@ _RESUME_FIELDS = {
 
 class StoreError(RuntimeError):
     """The run directory is inconsistent, or does not belong to this run."""
+
+
+class RunLocked(StoreError):
+    """Another sbv process is writing to the run directory."""
+
+
+@contextlib.contextmanager
+def run_lock(directory: Path) -> Iterator[None]:
+    """Hold `directory` for one run. Take it before opening the store.
+
+    The kernel drops a flock when its process ends, so a killed run leaves nothing to clear.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / "run.lock").open("a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RunLocked(
+                f"{directory} is in use by another sbv process. Wait for it to finish, "
+                "or pass a different --out."
+            ) from error
+        yield
 
 
 def work_plan(experiment: Experiment) -> tuple[str, ...]:
