@@ -2,6 +2,27 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-16 — T3 commits 2–5, stopped at the review checkpoint — *Claude Code (Opus 5.5)*
+
+**Done**
+- Draft PR #4. `245fe2e` case steps, `e18b164` prompt timings with `n_keep`/`n_discard`,
+  `d6369b6` steps with token-id continuation, `697e1b8` state-free replay and `kind` in the
+  report. CI green on each commit.
+- Changes from the plan's file lists: `src/sbv/errors.py` holds `ConfigError` and `ProbeError`,
+  so `cases.py` and `config.py` do not import each other; client slot calls return both counts
+  (`n_written`, `n_read`), which the events need. `corrupt` raises `ProbeError` until commit 6.
+
+**Found** — CPU, TinyLlama Q4_K_M, `p1-chat` with flash attention off and on, from a scratch
+config that is not committed (`runs/t3-smoke-p1`)
+- `cache_n == cache_n_expected` on turns 1 and 2: 44 and 132 in both configurations. Turn 1
+  with flash attention off ended on `eos` at its 64th token, and turn 2 still matched.
+- Replay of turn 1 diverges from its stateful turn at token 2 (FA off) and token 4 (FA on).
+  Turn 2 has identical tokens in both; logprobs differ at 62/64 and 16/16. No claim is made
+  about the cause.
+- `sbv report runs/cpu-a --compare runs/cpu-b` still gives identical 1776/1776.
+
+**Next** — Abhiram reviews the checkpoint; commit 6 waits for the go-ahead.
+
 ## 2026-12-16 — T1 commits 9–11 and acceptance — *Claude Code (Sonnet 5.5)*
 
 **Done**
