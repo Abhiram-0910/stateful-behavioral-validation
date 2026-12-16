@@ -1,0 +1,75 @@
+# T1 acceptance experiment: TinyLlama Q4_K_M on CUDA, flash attention off and on.
+# The two T1 files differ only in engine.backend, gpu_layers and device.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 2
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = false
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "capital"
+turns = [{ text = "The capital of France is" }]
+
+[[cases]]
+id = "list"
+turns = [{ text = "Five fruits that grow on trees:\n1. Apple\n2." }]
+
+[[cases]]
+id = "code"
+turns = [{ text = "def fibonacci(n):\n    \"\"\"Return the n-th Fibonacci number.\"\"\"\n" }]
+
+[[cases]]
+id = "arithmetic"
+turns = [{ text = "12 + 7 = 19\n23 + 18 = 41\n36 + 27 =" }]
+
+[[cases]]
+id = "long"
+turns = [{ text = "The following notes describe how a small town library reorganised its catalogue over one winter. In November the staff counted every book on the shelves and compared the count with the printed register, which had not been checked in eleven years. They found that about one volume in twenty was listed under the wrong heading, and that most of the local history collection had never been listed at all. In December they agreed on a single set of subject headings, wrote them on cards, and pinned the cards above the returns desk so that volunteers could apply them without asking. In January two volunteers worked each weekday morning, one reading titles aloud and the other typing them into a spreadsheet, and a third person checked every fiftieth row against the book itself. Errors found by that check were written down with the date and the cause, and the most common cause turned out to be two books with nearly identical titles standing next to each other. By the end of February the new catalogue held nine thousand four hundred entries. The librarian wrote a short report for the town council, explaining what had been done, what it had cost, which problems remained open, and what a person repeating the work in another town should do differently. The first recommendation in that report was" }]
+
+[[cases]]
+id = "chat"
+turns = [{ text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three colours.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "japanese"
+turns = [{ text = "日本の首都は" }]
+
+[[cases]]
+id = "emoji"
+turns = [{ text = "Weather today in emoji: ☀️🌤️⛅ Weather tomorrow in emoji:" }]
