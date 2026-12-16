@@ -17,6 +17,7 @@ from sbv.provenance import (
     git_state,
     machine_facts,
     machine_fingerprint,
+    source_digest,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,9 @@ _RESUME_FIELDS = {
     "binary_sha256": ("build", "build_info", "binary_sha256"),
     "model.sha256": ("model", "sha256"),
     "machine_fingerprint": ("machine_fingerprint",),
+    "sbv_source_sha256": ("sbv_source_sha256",),
+    "sbv_git_commit": ("sbv_git_commit",),
+    "sbv_git_dirty": ("sbv_git_dirty",),
 }
 
 
@@ -56,6 +60,7 @@ def build_manifest(experiment: Experiment, engine: Engine, checkout: Path) -> di
         "sbv_version": __version__,
         "sbv_git_commit": commit,
         "sbv_git_dirty": dirty,
+        "sbv_source_sha256": source_digest(),
         "config_toml": experiment.text,
         "config_digest": experiment.digest,
         "plan": list(work_plan(experiment)),

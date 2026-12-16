@@ -18,6 +18,7 @@ from sbv.provenance import (
     git_state,
     machine_facts,
     machine_fingerprint,
+    source_digest,
 )
 
 COMMIT = "1579b02545274244eb159d204218d8dfab37baf0"
@@ -266,3 +267,36 @@ def test_directory_inside_someone_elses_checkout_is_unverified(repo: Path) -> No
     nested = repo / "nested"
     nested.mkdir()
     assert git_state(nested) == ("unverified", "unverified")
+
+
+def package(root: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
+FILES = {"__init__.py": "", "cli.py": "x = 1\n", "sub/mod.py": "y = 2\n"}
+
+
+def test_source_digest_does_not_depend_on_where_the_package_is(tmp_path: Path) -> None:
+    first = source_digest(package(tmp_path / "a", FILES))
+    assert first == source_digest(package(tmp_path / "b", FILES))
+    assert len(first) == 64
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"cli.py": "x = 2\n"}, {"sub/mod.py": ""}, {"new.py": ""}],
+    ids=["edited", "edited-nested", "added"],
+)
+def test_source_digest_changes_with_any_py_file(tmp_path: Path, change: dict[str, str]) -> None:
+    before = source_digest(package(tmp_path / "a", FILES))
+    assert before != source_digest(package(tmp_path / "b", {**FILES, **change}))
+
+
+def test_source_digest_ignores_files_that_are_not_python_source(tmp_path: Path) -> None:
+    extra = {"__pycache__/cli.cpython-311.pyc": "bytecode", "py.typed": ""}
+    assert source_digest(package(tmp_path / "a", FILES)) == source_digest(
+        package(tmp_path / "b", {**FILES, **extra})
+    )

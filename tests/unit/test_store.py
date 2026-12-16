@@ -12,13 +12,15 @@ import pytest
 from sbv import __version__
 from sbv.config import Experiment, load_experiment
 from sbv.hashing import canonical_digest
-from sbv.provenance import Engine
+from sbv.provenance import Engine, source_digest
 from sbv.store import RunStore, StoreError, build_manifest, work_plan
 
 PLAN = ["c1:capital:0", "c1:capital:1", "c1:list:0", "c1:list:1"]
 MANIFEST: dict[str, Any] = {
     "schema": 1,
+    "sbv_git_commit": "1" * 40,
     "sbv_git_dirty": False,
+    "sbv_source_sha256": "e" * 64,
     "config_digest": "a" * 64,
     "plan": PLAN,
     "machine_fingerprint": "f" * 16,
@@ -206,6 +208,9 @@ def test_more_records_than_the_plan_is_refused(run_dir: Path) -> None:
         ("binary_sha256", lambda m: m["build"]["build_info"].update(binary_sha256="d" * 64)),
         ("model.sha256", lambda m: m["model"].update(sha256="d" * 64)),
         ("machine_fingerprint", lambda m: m.update(machine_fingerprint="d" * 16)),
+        ("sbv_git_commit", lambda m: m.update(sbv_git_commit="2" * 40)),
+        ("sbv_git_dirty", lambda m: m.update(sbv_git_dirty=True)),
+        ("sbv_source_sha256", lambda m: m.update(sbv_source_sha256="d" * 64)),
     ],
 )
 def test_resume_under_different_conditions_is_refused(
@@ -346,6 +351,7 @@ def test_manifest_contents(
     assert manifest["schema"] == 1
     assert manifest["sbv_version"] == __version__
     assert len(manifest["sbv_git_commit"]) == 40
+    assert manifest["sbv_source_sha256"] == source_digest()
     assert manifest["config_toml"] == CONFIG
     assert manifest["config_digest"] == experiment.digest
     assert manifest["plan"] == list(work_plan(experiment))

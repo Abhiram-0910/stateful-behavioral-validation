@@ -280,6 +280,7 @@ with no entry assigned. A `logprob` that is absent or has any other type is
 
 ```json
 {"schema": 1, "sbv_version": "0.1.0", "sbv_git_commit": "<40 hex>", "sbv_git_dirty": false,
+ "sbv_source_sha256": "<64 hex, over the package's .py files>",
  "config_toml": "<file text>", "config_digest": "<64 hex>", "plan": ["3f9c0a1be27d4c55:capital:0", "..."],
  "machine": {
    "cpu_model": "<from /proc/cpuinfo 'model name'>",
@@ -318,9 +319,9 @@ compiler differences are printed above the comparison.
 ## Resume, process cleanup, timeouts
 
 **Resume.** `sbv run cfg.toml --out runs/X`, pointed at an existing `runs/X`:
-1. Requires the manifest's config digest, plan, `binary_sha256`, model sha256 and machine
-   fingerprint to equal the recomputed values. If any differs, it refuses and names the
-   field.
+1. Requires the manifest's config digest, plan, `binary_sha256`, model sha256, machine
+   fingerprint, `sbv_source_sha256`, `sbv_git_commit` and `sbv_git_dirty` to equal the
+   recomputed values. If any differs, it refuses and names the field.
 2. Loads the records. If the last line has no trailing `\n`, or fails JSON parsing or the
    digest check, it moves the line to `records.jsonl.torn-<n>` (evidence is kept) and
    truncates the file. A bad line anywhere else is a hard error.

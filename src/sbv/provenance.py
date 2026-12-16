@@ -151,6 +151,12 @@ def machine_fingerprint(machine: Mapping[str, str]) -> str:
     return canonical_digest({field: machine[field] for field in _MACHINE_FIELDS})[:16]
 
 
+def source_digest(package: Path = Path(__file__).parent) -> str:
+    """Hash of the package's .py files: identifies the code even when git cannot."""
+    files = {p.relative_to(package).as_posix(): sha256_file(p) for p in package.rglob("*.py")}
+    return canonical_digest(files)
+
+
 def git_state(checkout: Path) -> tuple[str, bool | str]:
     """Commit of the sbv checkout and whether it has uncommitted changes."""
     git = ["git", "-C", str(checkout)]
