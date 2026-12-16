@@ -7,7 +7,9 @@ from typing import Any
 
 import pytest
 
-from sbv.config import ConfigError, Experiment, load_experiment, server_argv
+from sbv.cases import Complete
+from sbv.config import Experiment, load_experiment, server_argv
+from sbv.errors import ConfigError
 from sbv.hashing import canonical_digest
 
 RUN: dict[str, Any] = {
@@ -95,7 +97,7 @@ def test_valid_file_loads(load: Any) -> None:
     assert len(experiment.configs) == 1
     assert experiment.configs[0].server.ctx_size == 2048
     assert experiment.cases[0].id == "capital"
-    assert experiment.cases[0].turns == ("The capital of France is",)
+    assert experiment.cases[0].steps == (Complete("The capital of France is"),)
     assert re.fullmatch(r"[0-9a-f]{64}", experiment.digest)
 
 
@@ -266,6 +268,32 @@ def test_idle_slot_cache_without_cache_ram_is_rejected(load: Any) -> None:
 
 def test_idle_slot_cache_with_cache_ram_is_accepted(load: Any) -> None:
     assert load(changed("server", cache_idle_slots=True, cache_ram=512)).configs
+
+
+@pytest.mark.parametrize("kind", ["q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"])
+def test_quantized_v_cache_without_flash_attention_is_rejected(load: Any, kind: str) -> None:
+    # src/llama-context.cpp:4580 in the pinned engine refuses to create the context.
+    with pytest.raises(ConfigError, match=rf"cache_type_v = {kind} needs server\.flash_attn"):
+        load(changed("server", cache_type_v=kind, flash_attn="off"))
+
+
+def test_one_bad_point_of_a_matrix_rejects_the_file(load: Any) -> None:
+    with pytest.raises(ConfigError, match=r"cache_type_v = q8_0"):
+        load(changed("server", cache_type_v=["f16", "q8_0"], flash_attn=["off", "on"]))
+
+
+@pytest.mark.parametrize(
+    ("k", "v", "flash_attn"),
+    [
+        ("q8_0", "f16", "off"),
+        ("q8_0", "q8_0", "on"),
+        ("f16", "bf16", "off"),
+        ("f16", "f8_e4m3", "off"),
+    ],
+)
+def test_other_kv_types_load(load: Any, k: str, v: str, flash_attn: str) -> None:
+    server = load(changed("server", cache_type_k=k, cache_type_v=v, flash_attn=flash_attn))
+    assert (server.configs[0].server.cache_type_k, server.configs[0].server.cache_type_v) == (k, v)
 
 
 @pytest.mark.parametrize(

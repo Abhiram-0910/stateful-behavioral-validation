@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sbv.cases import Case, Complete
 from sbv.client import Client, ClientError, completion_request
-from sbv.config import Case, EngineConfig, Experiment, load_experiment, server_argv
+from sbv.config import EngineConfig, Experiment, load_experiment, server_argv
 from sbv.provenance import Engine, find_engine, find_model
 from sbv.records import error_record, turn_record
 from sbv.server import Server, ServerError
@@ -72,7 +73,8 @@ def _run_turns(
         with server:
             client = Client(server.port, run.request_timeout_s, server.exit_code)
             events = [{"event": "server_start", "pid": server.pid}]
-            for turn_index, text in enumerate(case.turns):
+            texts = [step.text for step in case.steps if isinstance(step, Complete)]
+            for turn_index, text in enumerate(texts):
                 turn = _run_turn(client, context, config, text)
                 turns.append({"index": turn_index, **turn, "state_events": events})
                 events = []

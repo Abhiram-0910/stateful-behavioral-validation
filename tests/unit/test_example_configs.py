@@ -28,3 +28,22 @@ def test_both_backends_send_the_same_cases() -> None:
     )
     assert cpu.cases == cuda.cases
     assert cpu.run == cuda.run
+
+
+# Copied from the manifests of the T1 acceptance runs runs/cpu-a and runs/cuda-a.
+T1_IDENTITY = {
+    "cpu": (
+        "8f5a13728d72d23d8ab47246149c9b0b1fd458d9cac0012e481adfffecaa85f0",
+        ["e8b5dfe12d37f02b", "a7bbb54a951ffbf1"],
+    ),
+    "cuda": (
+        "dd8446d1336a5f162851ffa3f86102432c9615f9347715b02ce565a197d3e0ba",
+        ["a2b483ba7fbf8a79", "908265cf63789d8c"],
+    ),
+}
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_t1_digests_and_config_ids_are_unchanged(backend: str) -> None:
+    experiment = load_experiment(ROOT / f"configs/t1-{backend}.toml", ROOT / "scripts/models.tsv")
+    assert (experiment.digest, [c.id for c in experiment.configs]) == T1_IDENTITY[backend]
