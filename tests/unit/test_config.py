@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from sbv.config import ConfigError, Experiment, load_experiment, server_argv
+from sbv.hashing import canonical_digest
 
 RUN: dict[str, Any] = {
     "seed": 42,
@@ -306,6 +307,7 @@ def argv_for(experiment: Experiment, port: int = 41873, slots: str = "runs/x/slo
         ["--host", "127.0.0.1"],
         ["--port", "41873"],
         ["--slot-save-path", "runs/x/slots"],
+        ["--log-verbosity", "4"],
         ["--flash-attn", "off"],
         ["--parallel", "1"],
         ["--fit", "off"],
@@ -344,6 +346,25 @@ def test_true_boolean_uses_the_positive_flag(load: Any, flag: str) -> None:
 
 def test_swa_full_false_omits_the_flag(load: Any) -> None:
     assert not any("swa" in arg for arg in argv_for(load()))
+
+
+def test_log_verbosity_is_not_a_toml_key(load: Any) -> None:
+    with pytest.raises(ConfigError, match=r"unknown key.*server\.log_verbosity"):
+        load(changed("server", log_verbosity=3))
+
+
+def test_id_covers_exactly_the_identifying_values(load: Any) -> None:
+    # Fixed arguments such as --log-verbosity are not part of a configuration's identity.
+    identity = {
+        "engine": ENGINE,
+        "model": {"name": "tiny", "sha256": "b" * 64},
+        "server": SERVER,
+        **{
+            key: RUN[key]
+            for key in ["n_predict", "n_probs", "seed", "add_special", "parse_special"]
+        },
+    }
+    assert load().configs[0].id == canonical_digest(identity)[:16]
 
 
 def test_run_local_values_do_not_affect_the_id(load: Any) -> None:

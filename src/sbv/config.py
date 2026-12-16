@@ -283,6 +283,9 @@ def server_argv(
         "--cache-type-k", server.cache_type_k,
         "--cache-type-v", server.cache_type_v,
         "--slot-save-path", str(slot_dir),
+        # The pinned engine logs device selection and layer offload at level 4, and the
+        # default is 3. Fixed rather than configurable: it is evidence, not an experiment.
+        "--log-verbosity", "4",
     ]  # fmt: skip
     # --swa-full has no negative form in the pinned engine.
     if server.swa_full:

@@ -37,7 +37,7 @@ every push. **No new Python dependencies**: everything uses the stdlib (`tomllib
 | Token/probability alignment | server-context.cpp:2137–2180, 606 | With `return_tokens`, every token is pushed to `tokens`. `slot.add_token()` (which stores probabilities) is skipped while the generated text ends in an incomplete UTF-8 character. `completion_probabilities` can therefore be shorter than `tokens` |
 | `/tokenize` | README:696 | `{content, add_special, parse_special}` returns `{tokens:[int]}` |
 | `/slots/{id}?action=save\|restore\|erase` | README:1272–1321 | body `{filename}`; replies `n_saved`/`n_restored`/`n_erased` |
-| Device proof in the log | llama.cpp:306, llama-model.cpp:2127 | `using device CUDA0 (…)`, `offloaded N/M layers to GPU` |
+| Device proof in the log | llama.cpp:306, llama-model.cpp:2127, common/log.cpp:551 | `using device CUDA0 (…)`, `offloaded N/M layers to GPU`. Both are `LLAMA_LOG_INFO`, which maps to level 4; the default verbosity is 3, so they need `--log-verbosity 4` |
 | Greedy with n_probs | common/sampling.cpp:410–414, llama-sampler.cpp:271 | see problem 2 |
 | CUDA defaults | ggml-cuda/CMakeLists.txt:41 | `GGML_NATIVE` means `native` arch unless `CMAKE_CUDA_ARCHITECTURES` is set |
 
@@ -173,9 +173,11 @@ It does not change with key order or file formatting. Host, port, `--slot-save-p
 log paths are run-local and excluded.
 
 **Server argv** always contains `--model`, `--host 127.0.0.1`, `--port`, every `[server]`
-setting as an explicit flag (`swa_full = false` is the one omission), and
-`--slot-save-path runs/<name>/slots/` (created before start). Without that path, save,
-restore and erase cannot work.
+setting as an explicit flag (`swa_full = false` is the one omission),
+`--slot-save-path runs/<name>/slots/` (created before start) and `--log-verbosity 4`. Without
+the slot path, save, restore and erase cannot work. Without the verbosity, the server log
+does not show which device was used. `--log-verbosity` is a fixed argument, not a TOML key,
+and is not part of the config ID.
 
 **Each request** is `{"prompt": [token ids], "n_predict", "temperature": 0, "samplers":
 ["temperature"], "seed", "n_probs", "cache_prompt": <server.cache_prompt>, "id_slot": 0,
@@ -366,7 +368,8 @@ to a tiny fake model listed in a temporary manifest.
    reorder, changes per value, and ignores the slot-save path and port; the dataclass is
    frozen; `cache_idle_slots=true` + `cache_ram=0` is rejected; a missing `repeats` raises;
    the argv contains every required flag (parametrized over the AGENTS list plus the five
-   new ones) and `--slot-save-path`; `swa_full=false` omits the flag.
+   new ones), `--slot-save-path` and `--log-verbosity 4`; `swa_full=false` omits the flag;
+   each auto value (`threads` 0, `ctx_size` 0, `gpu_layers` -1 and the like) is rejected.
 2. `test_server.py`: health delay then ready; never ready gives `StartupTimeout` and no pid
    left; exit on start gives `EngineExited` with the log tail; no pid left after a normal
    exit, an exception, or a KeyboardInterrupt inside `with`; parent SIGKILL removes the

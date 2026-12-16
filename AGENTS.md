@@ -60,6 +60,9 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pyt
   `--cache-idle-slots` or `--no-cache-idle-slots`, `--context-shift` or `--no-context-shift`,
   `--cache-reuse`, `--checkpoint-min-step`. `--swa-full` has no negative form at the pinned
   commit: pass it when enabled, and record the value either way.
+- Always pass `--log-verbosity 4`. The pinned server logs device selection and layer offload
+  at that level and prints neither at its default of 3. It is a fixed argument, not a
+  configuration key, and is not part of the configuration ID.
 - Start servers with every `LLAMA_*` and `GGML_*` environment variable removed, because
   `LLAMA_ARG_*` fills any flag not given on the command line and `GGML_*` changes kernel
   behaviour. Record the names that were removed, never their values.
