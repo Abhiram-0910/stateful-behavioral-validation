@@ -112,7 +112,7 @@ All GitHub issues (`gh issue view`), PRs (`gh pr view`), fixing 40-character has
 - **Fixing commit:** `210791069bf5460bef3c09b982ee6f0aa9967404`
 - **Buggy commit:** `e5983d67043bf989e1d28e037951da559119f479` (parent of fix)
 - **Kind of state:** Slot save/restore (KV rotation metadata)
-- **Symptom:** `llama_kv_cache` state serialization recorded only a boolean indicating whether rotation was used (`attn_rot_k`/`attn_rot_v`), omitting the rotation matrix size (`n_rot_k`/`n_rot_v`). Loading a saved slot/sequence state into a context with a mismatched rotation configuration succeeded silently instead of rejecting, causing attention over misaligned rotated KV entries.
+- **Symptom:** `llama_kv_cache` state serialization recorded no rotation information at all, neither whether rotation was used nor the matrix size. Loading a saved slot/sequence state into a context with a mismatched rotation configuration succeeded silently instead of rejecting, causing attention over misaligned rotated KV entries.
 - **Backend, model, and flags:** CPU or CUDA, `<= 1.5B` model with `--slot-save-path <dir>` and quantized KV (`-ctk q8_0 -ctv q8_0`) across mismatched rotation settings (e.g., `LLAMA_ATTN_ROT_DISABLE=0` vs `1` or mismatched rotation matrix dimensions).
 - **Steps to reproduce:**
   1. Start `llama-server` with `--slot-save-path`, `-ctk q8_0 -ctv q8_0`, prefill a prompt, and save slot 0 via `POST /slots/0?action=save`.
@@ -128,7 +128,7 @@ All GitHub issues (`gh issue view`), PRs (`gh pr view`), fixing 40-character has
 
 - **Issue link:** `none linked` (follow-up to `#14363`, no separate issue)
 - **Fixing PR link:** https://github.com/ggml-org/llama.cpp/pull/14742
-- **Fixing commit:** `d6fb3f6b49b27ef1c04cf5128e041f7e7dc03af`
+- **Fixing commit:** `d6fb3f6b49b27ef1c0f4cf5128e041f7e7dc03af`
 - **Buggy commit:** `01612b74090df592663cfa01f661c9628f403b59` (parent of fix)
 - **Kind of state:** Context shift (multi-stream KV K-shift)
 - **Symptom:** In `llama_kv_cache_unified::set_input_k_shift`, the loop over streams `s` wrote `data[i]` instead of `data[s*cells.size() + i]`. Whenever context shifting occurs with multiple streams (`n_stream = n_seq_max`), stream `s > 0` overwrote stream 0's shift array and left stream `s > 0`'s own K-shift slots zeroed, corrupting RoPE key positions and generated text after context shift.
@@ -269,7 +269,7 @@ All builds ran unmodified inside WSL Ubuntu using `SBV_JOBS=2 scripts/build_at_c
 | #3 buggy | PR #27530 parent (2026) | `a1de614ba37d0ee4028c82d71cbcfb47bf1c6938` | **PASS** | Built `engines/a1de614ba37d/cpu/bin/llama-server` (`sha256: 6f7f0c84...`) |
 | #3 fixed | PR #27530 fix (2026) | `08618ff8e735141d8e4e5be28e6d6af170e4757b` | **PASS** | Built `engines/08618ff8e735/cpu/bin/llama-server` (`sha256: ef85d7bb...`) |
 | #6 buggy | PR #14742 parent (Jul 2025) | `01612b74090df592663cfa01f661c9628f403b59` | **PASS** | Built `engines/01612b74090d/cpu/bin/llama-server` (`sha256: 449d2045...`; `LLAMA_CURL=OFF`, skipped missing `LLAMA_USE_PREBUILT_UI`/`LLAMA_OPENSSL`) |
-| #6 fixed | PR #14742 fix (Jul 2025) | `d6fb3f6b49b27ef1c04cf5128e041f7e7dc03af` | **PASS** | Built `engines/d6fb3f6b49b2/cpu/bin/llama-server` (`sha256: ef059be6...`; `LLAMA_CURL=OFF`, skipped missing `LLAMA_USE_PREBUILT_UI`/`LLAMA_OPENSSL`) |
+| #6 fixed | PR #14742 fix (Jul 2025) | `d6fb3f6b49b27ef1c0f4cf5128e041f7e7dc03af` | **PASS** | Built `engines/d6fb3f6b49b2/cpu/bin/llama-server` (`sha256: ef059be6...`; `LLAMA_CURL=OFF`, skipped missing `LLAMA_USE_PREBUILT_UI`/`LLAMA_OPENSSL`) |
 
 ### `build-info.json` Records
 
