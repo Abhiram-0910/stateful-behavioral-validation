@@ -2,6 +2,48 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-16 — T1 commits 9–11 and acceptance — *Claude Code (Sonnet 5.5)*
+
+**Done**
+- `aa9b060` `sbv report` with run comparison, `c4935d2` CPU and CUDA configs and engine-marked
+  tests, `197c74f` Vulkan removed from the T1 spec and plan.
+- Built the CUDA engine (`-DCMAKE_CUDA_ARCHITECTURES=89`, toolkit 13.3.73) and ran every
+  acceptance command from clean commit `197c74f`. Output is in PR #1.
+
+**Found** on this laptop, TinyLlama Q4_K_M, 8 cases, flash attention off and on, 2 repeats
+- CPU run twice: identical 1776/1776 tokens, logprobs and top-k identical.
+- CUDA run twice: identical 1840/1840 tokens, logprobs and top-k identical.
+- A CPU run killed with SIGKILL after its first record and resumed is identical to the
+  uninterrupted run.
+- CPU against CUDA: 18 of 32 pairs diverge in tokens. No claim is made about the cause.
+- 0 greedy violations, 0 non-finite logprobs and 0 truncated turns in both backends. 4
+  ambiguous tokens, in the CPU flash-attention-on configuration.
+- `tokens_cached` in the `/completion` reply is `slot.prompt.n_tokens()`
+  (server-context.cpp:2432), the size of the slot after generation. It is 69 for a 6-token
+  prompt and 64 generated tokens in a fresh process with `--no-cache-prompt`. It does not
+  measure prompt-cache reuse.
+
+**Limitation** — no usable Vulkan device under WSL, so no Vulkan engine was built or run.
+`vulkaninfo --summary`, devices section:
+
+```
+Devices:
+========
+GPU0:
+	apiVersion         = 1.4.354
+	driverVersion      = 26.2.4
+	vendorID           = 0x10005
+	deviceID           = 0x0000
+	deviceType         = PHYSICAL_DEVICE_TYPE_CPU
+	deviceName         = llvmpipe (LLVM 22.1.2, 256 bits)
+	driverID           = DRIVER_ID_MESA_LLVMPIPE
+	driverName         = llvmpipe
+	driverInfo         = Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)
+	conformanceVersion = 1.3.1.1
+	deviceUUID         = 6d657361-3236-2e32-2e34-2d3175627500
+	driverUUID         = 6c6c766d-7069-7065-5555-494400000000
+```
+
 ## 2026-12-16 — T1 pre-runner fixes and commit 8 — *Claude Code (Sonnet 5.5)*
 
 **Done** (each pushed with CI green)

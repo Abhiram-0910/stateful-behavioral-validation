@@ -4,7 +4,7 @@
 
 Full specifications are in `docs/tasks/`.
 
-- [ ] T1 (Abhiram): core harness — configuration, engine runner, run store, `sbv run`
+- [ ] T1 (Abhiram): core harness — implemented, acceptance evidence in PR #1, awaiting review and merge
 - [ ] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
       least two buggy/fixed commit pairs built
 
@@ -21,15 +21,13 @@ Full specifications are in `docs/tasks/`.
 
 None known in merged code.
 
-## T1 remaining (in order, on feat/core-harness, PR #1 stays draft until the end)
+## Notes for T3 and T4
 
-- [ ] Commit 9: `sbv report` and `--compare`; per config print null, ambiguous and non-finite
-      counts, truncated turns and greedy violations (logprob below the top candidate's)
-- [ ] Commit 10: `configs/t1-cpu.toml`, `configs/t1-cuda.toml`, engine-marked tests. No Vulkan config
-- [ ] Remove Vulkan from the T1 spec and plan; put the vulkaninfo limitation in the PR
-- [ ] Confirm the CUDA build finished (`engines/1579b0254527/cuda/build-info.json`), else rebuild
-- [ ] Run every acceptance command from a clean commit; paste real output in the PR
-- [ ] Commit 11: architecture, session log, todo. Mark PR #1 ready for review. Do not merge
+- `tokens_cached` is the number of tokens in the slot after generation
+  (server-context.cpp:2432), not the number reused from the prompt cache. A probe that needs
+  cache hits must read them from somewhere else.
+- `sbv report --compare` pairs configurations by their position in the matrix, because a
+  configuration id includes the backend.
 
 ## Cut
 

@@ -20,7 +20,9 @@
 6. The discriminator assigns a verdict to each compared pair (Stage 3), and the report
    generator writes JSON and Markdown.
 
-Only the CLI skeleton and `scripts/build_at_commit.sh` exist today.
+Steps 1–3 exist today (T1): `sbv run` executes a configuration on the CPU or CUDA build and
+`sbv report` summarises a run or compares two runs token by token, without verdicts. Steps
+4–6 are T3 and T4. The module layout is in `docs/tasks/T1-plan.md`.
 
 ## Decisions
 
