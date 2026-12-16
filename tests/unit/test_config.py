@@ -146,6 +146,50 @@ def test_bad_value_is_named(load: Any, table: str, key: str, value: Any) -> None
         load(changed(table, **{key: value}))
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("threads", 0),
+        ("threads", -1),
+        ("ctx_size", 0),
+        ("ctx_size", -1),
+        ("batch_size", 0),
+        ("batch_size", -1),
+        ("ubatch_size", 0),
+        ("ubatch_size", -1),
+        ("gpu_layers", -1),
+        ("gpu_layers", -2),
+    ],
+)
+def test_value_the_server_would_choose_for_itself_is_rejected(
+    load: Any, key: str, value: int
+) -> None:
+    with pytest.raises(ConfigError, match=rf"server\.{key}.*got {value}$"):
+        load(changed("server", **{key: value}))
+
+
+@pytest.mark.parametrize("value", [-1, 0])
+def test_auto_value_inside_a_matrix_axis_is_rejected(load: Any, value: int) -> None:
+    with pytest.raises(ConfigError, match=r"server\.threads"):
+        load(changed("server", threads=[4, value]))
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("threads", 1),
+        ("ctx_size", 1),
+        ("batch_size", 1),
+        ("ubatch_size", 1),
+        ("gpu_layers", 0),
+        ("gpu_layers", "all"),
+    ],
+)
+def test_smallest_explicit_value_is_accepted(load: Any, key: str, value: int | str) -> None:
+    experiment = load(changed("server", **{key: value}))
+    assert getattr(experiment.configs[0].server, key) == value
+
+
 def test_invalid_toml_is_a_config_error(load: Any) -> None:
     with pytest.raises(ConfigError, match=r"config\.toml"):
         load(text="[run\n")

@@ -162,6 +162,11 @@ uses `cache_idle_slots = false`, `context_shift = false`, `cache_reuse = 0` and
 Cross-key rules: `cache_idle_slots = true` together with `cache_ram = 0` is rejected; case
 ids must be unique; every case has ≥1 turn; `parallel` and `repeats` must be ≥1.
 
+Values that make llama-server choose a setting for itself are rejected, in every point of a
+matrix axis: `threads`, `ctx_size`, `batch_size` and `ubatch_size` must be ≥1, and
+`gpu_layers` must be ≥0 or `"all"`. (`threads` ≤ 0 uses every hardware thread, `ctx_size` 0
+takes the model's size and `gpu_layers` -1 means auto.)
+
 **Config ID** = the first 16 hex characters of `canonical_digest` over {engine, model name +
 manifest sha256, every server value, n_predict, n_probs, seed, add_special, parse_special}.
 It does not change with key order or file formatting. Host, port, `--slot-save-path` and

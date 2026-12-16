@@ -98,7 +98,17 @@ _CHOICES: dict[str, tuple[object, ...]] = {
     "server.flash_attn": ("on", "off"),
     "server.fit": ("off",),
 }
-_AT_LEAST_ONE = {"run.n_predict", "run.n_probs", "run.repeats", "server.parallel"}
+# For the server settings here, 0 or a negative value means "choose for me" to llama-server.
+_AT_LEAST_ONE = {
+    "run.n_predict",
+    "run.n_probs",
+    "run.repeats",
+    "server.parallel",
+    "server.threads",
+    "server.ctx_size",
+    "server.batch_size",
+    "server.ubatch_size",
+}
 _POSITIVE = {"run.startup_timeout_s", "run.request_timeout_s", "run.stop_timeout_s"}
 
 
@@ -122,8 +132,12 @@ def _check_value(where: str, value: object, hint: Any) -> None:
         raise ConfigError(f"{where}: must be at least 1, got {value!r}")
     if where in _POSITIVE and typing.cast(float, value) <= 0:
         raise ConfigError(f"{where}: must be greater than 0, got {value!r}")
-    if where == "server.gpu_layers" and isinstance(value, str) and value != "all":
-        raise ConfigError(f'{where}: expected an integer or "all", got {value!r}')
+    if (
+        where == "server.gpu_layers"
+        and value != "all"
+        and (isinstance(value, str) or typing.cast(int, value) < 0)
+    ):
+        raise ConfigError(f'{where}: expected an integer of 0 or more, or "all", got {value!r}')
     if where == "engine.commit" and not re.fullmatch(r"[0-9a-f]{40}", str(value)):
         raise ConfigError(f"{where}: expected a full 40-character commit hash, got {value!r}")
 
