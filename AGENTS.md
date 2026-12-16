@@ -56,9 +56,17 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pyt
   enables them by default: `--flash-attn on|off`, `--parallel`, `--fit off`,
   `--kv-unified` or `--no-kv-unified`, `--cache-ram`, `--cache-prompt` or
   `--no-cache-prompt`, `--ctx-checkpoints`, `--ctx-size`, `--gpu-layers`, `--device`,
-  `--threads`, `--batch-size`, `--ubatch-size`, `--cache-type-k`, `--cache-type-v`.
-- Requests always set `temperature`, `seed`, `n_probs`, `cache_prompt`, `id_slot` and
-  `return_tokens`.
+  `--threads`, `--batch-size`, `--ubatch-size`, `--cache-type-k`, `--cache-type-v`,
+  `--cache-idle-slots` or `--no-cache-idle-slots`, `--context-shift` or `--no-context-shift`,
+  `--cache-reuse`, `--checkpoint-min-step`. `--swa-full` has no negative form at the pinned
+  commit: pass it when enabled, and record the value either way.
+- Start servers with every `LLAMA_*` and `GGML_*` environment variable removed, because
+  `LLAMA_ARG_*` fills any flag not given on the command line and `GGML_*` changes kernel
+  behaviour. Record the names that were removed, never their values.
+- Requests always set `n_predict`, `temperature`, `samplers`, `seed`, `n_probs`,
+  `cache_prompt`, `id_slot` and `return_tokens`. With `n_probs` above 0 the server does not
+  use its greedy sampler, so greedy decoding is `temperature` 0 with
+  `samplers: ["temperature"]`.
 - Older engine commits may lack these flags or spell them differently. Check that build's
   `--help`; do not assume.
 - Bind servers to `127.0.0.1` on a free port, and stop every process you start.
