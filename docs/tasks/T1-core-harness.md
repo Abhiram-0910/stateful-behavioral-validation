@@ -10,8 +10,10 @@ all read these records.
 
 ## Build
 
-1. **Engines.** Build llama.cpp `v1.1.1` for CPU, CUDA and Vulkan with
+1. **Engines.** Build llama.cpp `v1.1.1` for CPU and CUDA with
    `scripts/build_at_commit.sh`. Do not extend the script for old commits; T2 owns that.
+   Vulkan is out of this task: on the acceptance laptop the only Vulkan device is
+   `llvmpipe`, a CPU renderer, so a Vulkan run would not test a GPU backend.
 2. **Models.** `scripts/download_models.sh`, driven by a manifest of model, quantization,
    Hugging Face repo, pinned revision, filename and SHA-256. Cover TinyLlama-1.1B-Chat,
    Qwen2.5-1.5B-Instruct and Llama-3.2-3B-Instruct at F16, Q8_0 and Q4_K_M. Open each
@@ -37,7 +39,8 @@ all read these records.
 - [ ] CI is green
 - [ ] TinyLlama Q4_K_M runs on CPU and CUDA; both write traces with top-k log-probabilities
 - [ ] The server log proves the CUDA run used the RTX 4050
-- [ ] The Vulkan device name is recorded; `llvmpipe` is reported as a limitation
+- [ ] The `vulkaninfo` device list is recorded, and `llvmpipe` is reported as a limitation.
+      No Vulkan engine is built or run
 - [ ] The same configuration run twice is compared token by token and reported as found
 - [ ] Killing and restarting a run yields one complete record set
 - [ ] No `llama-server` process remains after success, failure or Ctrl+C

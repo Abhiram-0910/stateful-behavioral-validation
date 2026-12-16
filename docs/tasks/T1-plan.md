@@ -70,8 +70,10 @@ sudo apt install -y cmake shellcheck libvulkan-dev glslc vulkan-tools spirv-head
 # CUDA 13.3 from NVIDIA's WSL-Ubuntu repo (as in SETUP.md), then: export PATH=/usr/local/cuda/bin:$PATH
 SBV_JOBS=2 scripts/build_at_commit.sh v1.1.1 cpu
 SBV_JOBS=2 SBV_CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=89" scripts/build_at_commit.sh v1.1.1 cuda
-SBV_JOBS=2 scripts/build_at_commit.sh v1.1.1 vulkan
 ```
+
+No Vulkan engine is built or run in T1 (decided 2026-12-16, see problem 6). The Vulkan
+packages above are needed only for `vulkaninfo`.
 
 Every build failure goes into SESSION-LOG with the exact error text. Decision: keep
 `build_at_commit.sh` unchanged (T2 owns it) and make CUDA explicit through
@@ -94,7 +96,7 @@ fingerprint, so a native build is never compared across laptops.
 | `report.py` | Plain summary, comparability check, token-by-token comparison of two runs. No verdicts |
 
 Other new files: `scripts/download_models.sh`, `scripts/models.tsv`, `docs/models.md`
-(sources and the TinyLlama F16 conversion), `configs/t1-{cpu,cuda,vulkan}.toml`, and
+(sources and the TinyLlama F16 conversion), `configs/t1-{cpu,cuda}.toml`, and
 `tests/fake_llama_server.py`.
 
 ## TOML schema
@@ -444,7 +446,7 @@ to a tiny fake model listed in a temporary manifest.
 7. `feat: add append-only run store with resume`
 8. `feat: add run orchestration and sbv run`
 9. `feat: add sbv report with run comparison`
-10. `chore: add T1 example configs for cpu, cuda and vulkan`
+10. `chore: add T1 example configs for cpu and cuda`
 11. `docs: update architecture, session log and todo`
 
 Each commit passes the full check. Then I open the PR with the evidence below.
@@ -465,7 +467,7 @@ wait_mid() { until [ -s "$1/records.jsonl" ] && [ "$(wc -l < "$1/records.jsonl")
 | CI green | `uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest && shellcheck scripts/*.sh`, then `gh pr checks` |
 | TinyLlama Q4_K_M on CPU and CUDA with top-k | `scripts/download_models.sh tinyllama-1.1b-chat Q4_K_M`; `.venv/bin/sbv run configs/t1-cpu.toml --out runs/cpu-a`; same for `t1-cuda.toml` → `runs/cuda-a`; `.venv/bin/sbv report runs/cpu-a` (top-k count per token, null counts); `head -1 runs/cpu-a/records.jsonl \| python3 -m json.tool` |
 | Log proves the RTX 4050 | `grep -E 'using device\|offloaded .* layers to GPU' runs/cuda-a/logs/*.log` |
-| Vulkan device recorded; llvmpipe a limitation | `vulkaninfo --summary \| grep deviceName`; `.venv/bin/sbv run configs/t1-vulkan.toml --out runs/vk-a`; `.venv/bin/sbv report runs/vk-a` prints the device line, with a LIMITATION line on `llvmpipe` (and on Mesa `Direct3D12` translation) |
+| Vulkan device recorded; llvmpipe a limitation | `vulkaninfo --summary`, with the device section pasted in the PR and SESSION-LOG.md. No Vulkan engine is built or run |
 | Same config twice, token by token | `.venv/bin/sbv run configs/t1-cpu.toml --out runs/cpu-b`; `.venv/bin/sbv report runs/cpu-a --compare runs/cpu-b` (same for CUDA). The `repeats = 2` pairs inside one run are also compared. A mismatch is reported as found and kept |
 | Kill + restart gives one complete set | `.venv/bin/sbv run configs/t1-cpu.toml --out runs/kill & pid=$!; wait_mid runs/kill; kill -9 $pid`; `pgrep -a llama-server \|\| echo none`; rerun the same command; `.venv/bin/sbv report runs/kill` (N/N, seq contiguous, torn tail noted); `ls runs/kill/records.jsonl.torn-* 2>/dev/null` |
 | No server left after success, failure, Ctrl+C | `pgrep -a llama-server \|\| echo none` after a successful run; after a failing config (`device = "CUDA9"`, exit 1); after `.venv/bin/sbv run … & pid=$!; wait_mid …; kill -INT $pid` (exit 130); after `timeout -s INT 30 .venv/bin/sbv run …`; after `kill -9` (row above) |
@@ -491,9 +493,10 @@ wait_mid() { until [ -s "$1/records.jsonl" ] && [ "$(wc -l < "$1/records.jsonl")
 5. **Toolchain.** CUDA, Vulkan and shellcheck can't be built or run until the sudo installs
    above, and CI's shellcheck step can't be reproduced locally until then. The GCC worry
    does not apply to CUDA 13.3.
-6. **Vulkan in WSL can't be a native NVIDIA Vulkan driver.** The device will be `llvmpipe`
-   or Mesa's Direct3D12 translation (dzn). Either one is recorded as a limitation, and no
-   GPU claim is made from it. Unverified until vulkan-tools is installed.
+6. **Vulkan in WSL can't be a native NVIDIA Vulkan driver.** Checked 2026-12-16:
+   `vulkaninfo --summary` on the laptop lists one device, `llvmpipe (LLVM 22.1.2, 256 bits)`,
+   of type `PHYSICAL_DEVICE_TYPE_CPU`. Vulkan was therefore removed from T1: no config, no
+   engine build and no run. It is recorded as a limitation.
 7. **TinyLlama has no F16 GGUF upstream.** `docs/models.md` documents
    `convert_hf_to_gguf.py --outtype f16` from `TinyLlama/TinyLlama-1.1B-Chat-v1.0`. Running
    it needs torch, transformers, sentencepiece and gguf, so it is documented and not run.
