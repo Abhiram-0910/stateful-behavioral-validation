@@ -1,7 +1,8 @@
 # T1 core harness: implementation plan
 
 Specification: `docs/tasks/T1-core-harness.md`. Owner: Abhiram. Branch: `feat/core-harness`.
-Plan author: Claude Code (Opus 5.5). Amended once after review by Abhiram.
+Plan author: Claude Code (Opus 5.5). Amended once after review by Abhiram, and again at
+approval with three additions (SIGINT handler, `sbv_git_dirty`, `generated_text`).
 
 ## Context
 
@@ -208,6 +209,7 @@ multi-turn case is never half-recorded.
     "request": {"n_predict": 64, "temperature": 0, "samplers": ["temperature"], "seed": 42,
                 "n_probs": 10, "cache_prompt": false, "id_slot": 0, "return_tokens": true},
     "generated_token_ids": [3681, 29889],
+    "generated_text": " Paris.",
     "logprobs": [-0.0123, -0.3311],
     "top_logprobs": [[{"id": 3681, "logprob": -0.0123}, {"id": 278, "logprob": -4.91}], [...]],
     "stop_type": "limit", "tokens_evaluated": 6, "tokens_cached": 0,
@@ -216,6 +218,9 @@ multi-turn case is never half-recorded.
  "error": null,
  "digest": "<sha256 of the canonical record without this field>"}
 ```
+
+`generated_text` is the `content` string of the `/completion` reply, stored for every turn
+beside the token ids. The token ids are authoritative; the text is there for reading.
 
 `logprobs[i]` and `top_logprobs[i]` are `null` where the server gave no probabilities for
 token `i`, or where alignment is ambiguous (next section).
@@ -253,7 +258,7 @@ indexes, so T4 can count them.
 `runs/<name>/manifest.json` is written once, at the start of a run:
 
 ```json
-{"schema": 1, "sbv_version": "0.1.0", "sbv_git_commit": "<40 hex>",
+{"schema": 1, "sbv_version": "0.1.0", "sbv_git_commit": "<40 hex>", "sbv_git_dirty": false,
  "config_toml": "<file text>", "config_digest": "<64 hex>", "plan": ["3f9c0a1be27d4c55:capital:0", "..."],
  "machine": {
    "cpu_model": "<from /proc/cpuinfo 'model name'>",
@@ -277,6 +282,9 @@ Sources and fallbacks:
 - **Toolkit and compiler versions:** read from
   `engines/<sha12>/<backend>/cmake/CMakeFiles/<cmake version>/CMakeCUDACompiler.cmake` and
   `CMakeCXXCompiler.cmake`. These name the compilers that actually built the binary.
+- **`sbv_git_dirty`:** `true` if `git status --porcelain` in the sbv checkout prints
+  anything, else `false`. `sbv report` prints a LIMITATION line when it is `true`, because
+  the recorded commit is then not the code that produced the records.
 - **Any missing fact:** recorded as `"unverified"`, never guessed.
 
 **Comparability (`sbv report A --compare B`).** Before any record is read, the report
@@ -310,6 +318,10 @@ whole case has finished, a resumed run is equivalent to an uninterrupted one.
 `sbv` turns SIGTERM into `SystemExit`, so `finally` blocks run. Ctrl+C is a
 KeyboardInterrupt that unwinds through `__exit__`; the CLI exits 130 and leaves the run
 resumable.
+
+A background process started from a non-interactive shell inherits SIGINT as ignored, and
+Python then never raises KeyboardInterrupt, so the `kill -INT` proof would do nothing. The
+CLI therefore installs `signal.default_int_handler` for SIGINT explicitly at startup.
 
 **Env.** The child env is the parent env minus every `LLAMA_*` and `GGML_*` name. PATH,
 LD_LIBRARY_PATH and the rest are kept, because WSL CUDA needs them. Stripped names (never
@@ -366,7 +378,8 @@ to a tiny fake model listed in a temporary manifest.
    line is quarantined and truncated; a duplicate key raises; a seq gap raises; a manifest
    mismatch on resume (binary sha, fingerprint) raises and names the field.
 6. `test_runner.py`: a full run writes exactly plan-length records (cases × repeats ×
-   configs), and each record is from a different server pid. Interrupt after k records (an
+   configs), each record is from a different server pid, and every turn carries
+   `generated_text`. Interrupt after k records (an
    injected exception, plus a subprocess killed with SIGKILL), resume, and get seq 0..N-1
    with no duplicates. A crash on one case gives an error record; the remaining cases still
    run; the exit code is 1; and a resume does not retry the failed case. A 2-turn fake case
@@ -378,9 +391,11 @@ to a tiny fake model listed in a temporary manifest.
 8. `test_report.py`: two identical runs report "identical N/N tokens"; a divergent pair
    reports the first divergent index and both token ids; differing prompt ids are flagged;
    a different fingerprint or engine commit gives exit 2 and names the field; a different
-   backend or `binary_sha256` is compared, with the differences printed.
+   backend or `binary_sha256` is compared, with the differences printed. A manifest with
+   `sbv_git_dirty: true` prints a LIMITATION line, and one with `false` does not.
 9. `test_cli.py` (extend): `run --dry-run` prints one exact command per config and starts
-   no process.
+   no process. A subprocess started with SIGINT ignored gets a KeyboardInterrupt from
+   `kill -INT` once `main` has run.
 
 ## Commit sequence (`feat/core-harness`)
 
