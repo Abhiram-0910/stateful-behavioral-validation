@@ -21,11 +21,14 @@ Full specifications are in `docs/tasks/`.
 
 None known in merged code.
 
-## Blocked
+## Open questions (T1)
 
-- T1 commit 6 needs a decision on alignment rule 2 and on replies with no
-  `completion_probabilities` key; T1's CUDA log proof needs `--log-verbosity 4` approved.
-  Details in `SESSION-LOG.md`, 2026-12-16.
+- A NaN probability reaches the client as `"logprob": null` (checked with v1.1.1's vendored
+  JSON library), so it is currently recorded as `MalformedResponse`. Decide whether it should
+  be its own outcome before the runner writes error records.
+- Resume does not compare `sbv_git_commit` or `sbv_git_dirty`, so a run started from a clean
+  checkout and resumed from a dirty one keeps a manifest that says clean. Decide before
+  `sbv run` lands.
 
 ## Cut
 

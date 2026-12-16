@@ -2,6 +2,28 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-16 — T1 commits 6–7 — *Claude Code (Sonnet 5.5)*
+
+**Done**
+- Rejected server settings that llama-server would choose for itself; `--log-verbosity 4` as
+  a fixed argument; HTTP client with token/probability alignment; append-only run store with
+  resume. Stopped before the runner, as planned.
+
+**Decided** (approved by Abhiram)
+- Alignment follows llama.cpp's own `validate_utf8`, ported, not UTF-8 validity. A missing
+  `completion_probabilities` key and trailing tokens without an entry are accepted only when
+  `content` contains U+FFFD.
+
+**Verified beyond the unit tests** (one-off scripts, not committed)
+- The port matched the compiled v1.1.1 function on 467,844 inputs, and alignment matched a
+  brute-force enumeration of assignments on 300,000 random replies.
+- The client ran against an unmodified v1.1.1 CPU build with TinyLlama Q4_K_M: completion,
+  the missing-key case, and slot save, erase and restore.
+- A process appending records was sent SIGKILL 40 times and resumed each time with no gap,
+  duplicate or digest failure.
+
+**Incomplete** — two open questions, see `TODO.md`. CUDA and Vulkan are still untested.
+
 ## 2026-12-16 — T1 commits 1–5 — *Claude Code (Sonnet 5.5)*
 
 **Done**
