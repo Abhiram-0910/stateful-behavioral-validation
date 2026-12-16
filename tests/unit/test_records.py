@@ -1,9 +1,10 @@
 """Turning what happened in a case into the JSON stored for it."""
 
+import json
 from pathlib import Path
 
-from sbv.client import EngineCrashed, MalformedResponse, RequestTimeout
-from sbv.records import error_record
+from sbv.client import EngineCrashed, MalformedResponse, RequestTimeout, parse_completion
+from sbv.records import error_record, turn_record
 from sbv.server import EngineExited
 
 STEM = "3f9c0a1be27d4c55.capital.0"
@@ -57,3 +58,39 @@ def test_a_startup_failure_has_no_turn(tmp_path: Path) -> None:
 def test_a_timeout_has_no_exit_code(tmp_path: Path) -> None:
     record = error_record(RequestTimeout("too slow"), tmp_path, STEM, turn_index=0, log_tail="")
     assert (record["type"], record["exit_code"]) == ("RequestTimeout", None)
+
+
+def test_turn_record_holds_the_request_context_and_everything_from_the_reply() -> None:
+    entry = {
+        "id": 7,
+        "bytes": [97],
+        "logprob": None,
+        "top_logprobs": [{"id": 7, "logprob": None}],
+    }
+    completion = parse_completion(
+        {
+            "content": "a",
+            "tokens": [7],
+            "completion_probabilities": [entry],
+            "stop_type": "limit",
+            "truncated": True,
+            "tokens_evaluated": 3,
+            "tokens_cached": 0,
+        }
+    )
+    context = {"index": 0, "prompt_text": "hi", "prompt_token_ids": [1, 2, 3]}
+    assert json.loads(json.dumps(turn_record(completion, context), allow_nan=False)) == {
+        **context,
+        "generated_token_ids": [7],
+        "generated_text": "a",
+        "logprobs": [None],
+        "top_logprobs": [[{"id": 7, "logprob": None}]],
+        "alignment": "exact",
+        "null_indexes": [],
+        "ambiguous_indexes": [],
+        "non_finite_indexes": [0],
+        "stop_type": "limit",
+        "truncated": True,
+        "tokens_evaluated": 3,
+        "tokens_cached": 0,
+    }

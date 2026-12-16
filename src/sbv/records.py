@@ -1,11 +1,18 @@
 """The JSON stored for what happened in a case."""
 
+import dataclasses
 import itertools
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from sbv.client import ClientError, MalformedResponse
+from sbv.client import ClientError, Completion, MalformedResponse
 from sbv.server import ServerError
+
+
+def turn_record(completion: Completion, context: Mapping[str, Any]) -> dict[str, Any]:
+    """One completed turn: what was sent (`context`) and every field kept from the reply."""
+    return {**context, **dataclasses.asdict(completion)}
 
 
 def _save_body(run_dir: Path, stem: str, body: bytes) -> str:

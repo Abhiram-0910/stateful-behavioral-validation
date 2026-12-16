@@ -137,7 +137,7 @@ def test_slot_erase(connect: Connect, tmp_path: Path) -> None:
         (
             "missing_probs",
             b'{"content": "ab", "tokens": [100, 101], "stop_type": "limit", '
-            b'"tokens_evaluated": 3, "tokens_cached": 0}',
+            b'"truncated": false, "tokens_evaluated": 3, "tokens_cached": 0}',
         ),
     ],
 )

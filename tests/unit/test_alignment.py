@@ -24,6 +24,7 @@ def reply(tokens: list[int], entries: list[dict[str, Any]] | None, content: str)
         "content": content,
         "tokens": tokens,
         "stop_type": "limit",
+        "truncated": False,
         "tokens_evaluated": 6,
         "tokens_cached": 0,
     }
@@ -188,7 +189,7 @@ def test_entries_out_of_order_are_malformed() -> None:
 
 
 @pytest.mark.parametrize(
-    "field", ["content", "tokens", "stop_type", "tokens_evaluated", "tokens_cached"]
+    "field", ["content", "tokens", "stop_type", "truncated", "tokens_evaluated", "tokens_cached"]
 )
 def test_missing_reply_field_is_named(field: str) -> None:
     body = reply([A], [entry(A, b"a")], "a")
@@ -255,3 +256,15 @@ def test_non_finite_entry_with_two_possible_owners_marks_both() -> None:
 def test_reply_that_is_not_an_object_is_malformed(body: object) -> None:
     with pytest.raises(MalformedResponse):
         parse_completion(body)
+
+
+@pytest.mark.parametrize("truncated", [False, True])
+def test_truncated_is_carried_over(truncated: bool) -> None:
+    body = {**reply([A], [entry(A, b"a")], "a"), "truncated": truncated}
+    assert parse_completion(body).truncated is truncated
+
+
+@pytest.mark.parametrize("value", [None, 0, "false"])
+def test_truncated_that_is_not_a_boolean_is_malformed(value: object) -> None:
+    with pytest.raises(MalformedResponse, match="truncated"):
+        parse_completion({**reply([A], [entry(A, b"a")], "a"), "truncated": value})

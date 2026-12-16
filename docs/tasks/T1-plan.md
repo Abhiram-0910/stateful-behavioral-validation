@@ -219,7 +219,8 @@ multi-turn case is never half-recorded.
     "generated_text": " Paris.",
     "logprobs": [-0.0123, -0.3311],
     "top_logprobs": [[{"id": 3681, "logprob": -0.0123}, {"id": 278, "logprob": -4.91}], [...]],
-    "stop_type": "limit", "tokens_evaluated": 6, "tokens_cached": 0,
+    "alignment": "exact", "null_indexes": [], "ambiguous_indexes": [], "non_finite_indexes": [],
+    "stop_type": "limit", "truncated": false, "tokens_evaluated": 6, "tokens_cached": 0,
     "state_events": [{"event": "server_start", "pid": 12345}]}
  ],
  "error": null,

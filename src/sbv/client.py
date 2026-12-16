@@ -57,6 +57,7 @@ class Completion:
     ambiguous_indexes: tuple[int, ...]
     non_finite_indexes: tuple[int, ...]
     stop_type: str
+    truncated: bool
     tokens_evaluated: int
     tokens_cached: int
 
@@ -100,6 +101,13 @@ class _Entry:
 def _field(table: Mapping[str, Any], key: str, kind: type | tuple[type, ...]) -> Any:
     value = table.get(key)
     if not isinstance(value, kind) or isinstance(value, bool):
+        raise MalformedResponse(f"field {key!r} is missing or has the wrong type: {value!r}")
+    return value
+
+
+def _flag(table: Mapping[str, Any], key: str) -> bool:
+    value = table.get(key)
+    if type(value) is not bool:
         raise MalformedResponse(f"field {key!r} is missing or has the wrong type: {value!r}")
     return value
 
@@ -243,6 +251,7 @@ def parse_completion(reply: object) -> Completion:
         ambiguous_indexes=tuple(ambiguous),
         non_finite_indexes=tuple(non_finite),
         stop_type=_field(reply, "stop_type", str),
+        truncated=_flag(reply, "truncated"),
         tokens_evaluated=_field(reply, "tokens_evaluated", int),
         tokens_cached=_field(reply, "tokens_cached", int),
     )

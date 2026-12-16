@@ -22,6 +22,7 @@ COMPLETION = {
     "content": "ab",
     "tokens": [100, 101],
     "stop_type": "limit",
+    "truncated": False,
     "tokens_evaluated": 3,
     "tokens_cached": 0,
 }
