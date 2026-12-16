@@ -88,7 +88,6 @@ readonly source_dir="$root/engines/${sha:0:12}/src"
 readonly build_dir="$out/cmake"
 
 [[ -d "$source_dir" ]] || git -C "$clone" worktree add --detach "$source_dir" "$sha"
-mkdir -p "$out/bin"
 
 cmake_files=(
   "$source_dir/CMakeLists.txt"
@@ -97,38 +96,52 @@ cmake_files=(
   "$source_dir/examples/server/CMakeLists.txt"
 )
 
+cuda_supported=false
+vulkan_supported=false
 backend_args=()
+
 if has_cmake_option GGML_CUDA "${cmake_files[@]}"; then
+  cuda_supported=true
   case "$backend" in
-    cpu) backend_args+=(-DGGML_CUDA=OFF) ;;
     cuda) backend_args+=(-DGGML_CUDA=ON) ;;
-    vulkan) backend_args+=(-DGGML_CUDA=OFF) ;;
+    cpu|vulkan) backend_args+=(-DGGML_CUDA=OFF) ;;
   esac
 elif has_cmake_option LLAMA_CUDA "${cmake_files[@]}"; then
+  cuda_supported=true
   case "$backend" in
-    cpu) backend_args+=(-DLLAMA_CUDA=OFF) ;;
     cuda) backend_args+=(-DLLAMA_CUDA=ON) ;;
-    vulkan) backend_args+=(-DLLAMA_CUDA=OFF) ;;
+    cpu|vulkan) backend_args+=(-DLLAMA_CUDA=OFF) ;;
   esac
 elif has_cmake_option LLAMA_CUBLAS "${cmake_files[@]}"; then
+  cuda_supported=true
   case "$backend" in
-    cpu) backend_args+=(-DLLAMA_CUBLAS=OFF) ;;
     cuda) backend_args+=(-DLLAMA_CUBLAS=ON) ;;
-    vulkan) backend_args+=(-DLLAMA_CUBLAS=OFF) ;;
+    cpu|vulkan) backend_args+=(-DLLAMA_CUBLAS=OFF) ;;
   esac
 fi
 
 if has_cmake_option GGML_VULKAN "${cmake_files[@]}"; then
+  vulkan_supported=true
   case "$backend" in
-    cpu|cuda) backend_args+=(-DGGML_VULKAN=OFF) ;;
     vulkan) backend_args+=(-DGGML_VULKAN=ON) ;;
+    cpu|cuda) backend_args+=(-DGGML_VULKAN=OFF) ;;
   esac
 elif has_cmake_option LLAMA_VULKAN "${cmake_files[@]}"; then
+  vulkan_supported=true
   case "$backend" in
-    cpu|cuda) backend_args+=(-DLLAMA_VULKAN=OFF) ;;
     vulkan) backend_args+=(-DLLAMA_VULKAN=ON) ;;
+    cpu|cuda) backend_args+=(-DLLAMA_VULKAN=OFF) ;;
   esac
 fi
+
+if [[ "$backend" == "cuda" && "$cuda_supported" != "true" ]]; then
+  die "backend 'cuda' is not supported at commit ${sha:0:12}"
+fi
+if [[ "$backend" == "vulkan" && "$vulkan_supported" != "true" ]]; then
+  die "backend 'vulkan' is not supported at commit ${sha:0:12}"
+fi
+
+mkdir -p "$out/bin"
 
 opt_args=(
   -DCMAKE_BUILD_TYPE=Release
@@ -150,10 +163,11 @@ has_cmake_option LLAMA_CURL "${cmake_files[@]}" && opt_args+=(-DLLAMA_CURL=OFF)
 
 server_target="$(detect_server_target "$source_dir")"
 
+all_cmake_args=("${opt_args[@]}" "${backend_args[@]}" "${extra_args[@]}")
+cmake_args_str="${all_cmake_args[*]}"
+
 # Static libraries keep each binary independent of every other build.
-cmake -S "$source_dir" -B "$build_dir" \
-  "${opt_args[@]}" \
-  "${backend_args[@]}" "${extra_args[@]}"
+cmake -S "$source_dir" -B "$build_dir" "${all_cmake_args[@]}"
 cmake --build "$build_dir" --target "$server_target" -j "${SBV_JOBS:-4}"
 
 built_bin="$(find_built_binary "$build_dir" "$server_target")" ||
@@ -164,7 +178,7 @@ cat >"$out/build-info.json" <<JSON
   "commit": "$sha",
   "backend": "$backend",
   "compiler": "$("${CXX:-c++}" --version | head -n 1)",
-  "cmake_args": "${backend_args[*]} ${extra_args[*]}",
+  "cmake_args": "$cmake_args_str",
   "binary_sha256": "$(sha256sum "$out/bin/llama-server" | cut -d ' ' -f 1)"
 }
 JSON

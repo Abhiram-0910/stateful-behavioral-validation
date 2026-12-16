@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-16 — PR #2 review fixes — *Antigravity*
+
+**Done**
+- Updated `scripts/build_at_commit.sh` to fail early when an unsupported GPU backend (`cuda` or `vulkan`) is requested at an older commit and to record full `opt_args` + `backend_args` + `extra_args` in `build-info.json` (`cmake_args`).
+- Updated `docs/regressions.md` for all PR #2 review items: added `Reachable through llama-server` column and code-verified reasons across all 12 entries, marked Candidate #4 (`LLAMA_STATE_SEQ_FLAGS_ON_DEVICE`) and Candidate #11 (`q->ne[3] > mask->ne[3]`) as not reachable via `llama-server`, updated Candidate #6 flags (`LLAMA_SET_ROWS=1`, default context shift) and verified 40-char hash (`d6fb3f6b49b27ef1c04cf5128e041f7e7dc03af`), noted Candidate #11 is still present in `v1.1.1`, and replaced `unverified` with `none linked` for PRs without linked issues.
+
 ## 2026-12-16 — T1 commits 9–11 and acceptance — *Claude Code (Sonnet 5.5)*
 
 **Done**
