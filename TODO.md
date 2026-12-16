@@ -19,7 +19,13 @@ Full specifications are in `docs/tasks/`.
 
 ## Bugs
 
-None known.
+None known in merged code.
+
+## Blocked
+
+- T1 commit 6 needs a decision on alignment rule 2 and on replies with no
+  `completion_probabilities` key; T1's CUDA log proof needs `--log-verbosity 4` approved.
+  Details in `SESSION-LOG.md`, 2026-12-16.
 
 ## Cut
 
