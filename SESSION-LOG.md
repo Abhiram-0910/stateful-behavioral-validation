@@ -2,6 +2,28 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-16 — T1 pre-runner fixes and commit 8 — *Claude Code (Sonnet 5.5)*
+
+**Done** (each pushed with CI green)
+- `d965a39` non-finite logprobs kept as null, with `non_finite_indexes`
+- `078a13b` resume refused on changed `sbv_source_sha256`, `sbv_git_commit`, `sbv_git_dirty`
+- `8a29901` `flock` on the run directory
+- `4407f6c` raw body of a `MalformedResponse` saved under `logs/`
+- `e8979b5` `truncated` recorded per turn
+- `c63d6d4` runner and `sbv run` (commit 8)
+
+**Checked, not acceptance evidence**
+- CPU engine built. A two-case smoke run of `c63d6d4` on it (TinyLlama Q4_K_M, 16 tokens)
+  wrote two ok records: `capital` exact, `japanese` utf8_gaps at indexes 1 and 2.
+- No conflict between plan and engine found so far.
+
+**Limitation**
+- `vulkaninfo --summary` shows one device: `llvmpipe (LLVM 22.1.2, 256 bits)`,
+  `PHYSICAL_DEVICE_TYPE_CPU`, Mesa 26.2.4-1ubuntu1~26.04.1. No Vulkan engine was built or run.
+
+**Incomplete** — stopped at a usage limit. Remaining work is listed in `TODO.md`. A CUDA build
+was started in the background and had not reported a result when the session stopped.
+
 ## 2026-12-16 — T1 commits 6–7 — *Claude Code (Sonnet 5.5)*
 
 **Done**

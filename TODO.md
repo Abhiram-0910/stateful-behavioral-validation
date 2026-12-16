@@ -21,14 +21,15 @@ Full specifications are in `docs/tasks/`.
 
 None known in merged code.
 
-## Open questions (T1)
+## T1 remaining (in order, on feat/core-harness, PR #1 stays draft until the end)
 
-- A NaN probability reaches the client as `"logprob": null` (checked with v1.1.1's vendored
-  JSON library), so it is currently recorded as `MalformedResponse`. Decide whether it should
-  be its own outcome before the runner writes error records.
-- Resume does not compare `sbv_git_commit` or `sbv_git_dirty`, so a run started from a clean
-  checkout and resumed from a dirty one keeps a manifest that says clean. Decide before
-  `sbv run` lands.
+- [ ] Commit 9: `sbv report` and `--compare`; per config print null, ambiguous and non-finite
+      counts, truncated turns and greedy violations (logprob below the top candidate's)
+- [ ] Commit 10: `configs/t1-cpu.toml`, `configs/t1-cuda.toml`, engine-marked tests. No Vulkan config
+- [ ] Remove Vulkan from the T1 spec and plan; put the vulkaninfo limitation in the PR
+- [ ] Confirm the CUDA build finished (`engines/1579b0254527/cuda/build-info.json`), else rebuild
+- [ ] Run every acceptance command from a clean commit; paste real output in the PR
+- [ ] Commit 11: architecture, session log, todo. Mark PR #1 ready for review. Do not merge
 
 ## Cut
 
