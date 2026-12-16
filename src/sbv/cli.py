@@ -11,6 +11,7 @@ from types import FrameType
 from sbv import __version__
 from sbv.config import ConfigError
 from sbv.provenance import ProvenanceError
+from sbv.report import ComparisonRefused, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
 from sbv.store import StoreError
 
@@ -40,6 +41,11 @@ def _run(args: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
+def _report(args: argparse.Namespace) -> int:
+    print(comparison(args.run, args.compare) if args.compare else summary(args.run))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sbv", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sbv {__version__}")
@@ -51,6 +57,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="print the server commands and start nothing"
     )
     run.set_defaults(handler=_run)
+    report = commands.add_parser("report", help="summarise a run, or compare two runs")
+    report.add_argument("run", type=Path, help="run directory")
+    report.add_argument(
+        "--compare", type=Path, metavar="OTHER", help="compare token by token with another run"
+    )
+    report.set_defaults(handler=_report)
     return parser
 
 
@@ -64,6 +76,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         code: int = args.handler(args)
+    except ComparisonRefused as refusal:
+        print(f"sbv: {refusal}", file=sys.stderr)
+        return 2
     except (ConfigError, ProvenanceError, StoreError, OSError) as error:
         print(f"sbv: error: {error}", file=sys.stderr)
         return 2
