@@ -4,14 +4,15 @@
 
 Full specifications are in `docs/tasks/`.
 
-- [ ] T1 (Abhiram): core harness — implemented, acceptance evidence in PR #1, awaiting review and merge
+- [ ] T3 (Abhiram): stateful probes P1–P5 and state-free replay
 - [ ] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
       least two buggy/fixed commit pairs built
 
 ## Next
 
-- [ ] T3: probes P1–P5 and fault injection
-- [ ] T4: baseline statistics, discriminator, report generator, negative controls
+- [ ] T6 (Shiva, after T2): reproduce historical regressions on buggy and fixed commits
+- [ ] T4: baseline statistics, discriminator, report generator, negative controls, model bit
+      flips
 
 ## Later
 
@@ -28,6 +29,10 @@ None known in merged code.
   cache hits must read them from somewhere else.
 - `sbv report --compare` pairs configurations by their position in the matrix, because a
   configuration id includes the backend.
+
+## Done
+
+- [x] T1 (Abhiram): core harness — 2026-12-16, PR #1
 
 ## Cut
 
