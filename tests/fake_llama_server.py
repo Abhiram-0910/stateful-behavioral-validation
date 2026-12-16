@@ -25,6 +25,7 @@ COMPLETION = {
     "truncated": False,
     "tokens_evaluated": 3,
     "tokens_cached": 0,
+    "timings": {"cache_n": 0, "prompt_n": 3},
 }
 REPLIES: dict[str, object] = {
     "/tokenize": {"tokens": [1, 2, 3]},

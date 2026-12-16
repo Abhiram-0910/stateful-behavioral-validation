@@ -16,6 +16,7 @@ from sbv.client import (
     RequestFailed,
     RequestTimeout,
     completion_request,
+    parse_completion,
 )
 from sbv.config import RunSettings, ServerSettings
 from sbv.server import Server
@@ -77,6 +78,9 @@ def test_completion_request_has_every_required_field() -> None:
         "cache_prompt": False,
         "id_slot": 0,
         "return_tokens": True,
+        # Explicit, because their defaults come from the server's own parameters.
+        "n_keep": 0,
+        "n_discard": 0,
     }
 
 
@@ -97,8 +101,63 @@ def test_dropped_connection_from_a_live_server_is_not_a_crash(connect: Connect) 
 
 
 def test_http_error_carries_status_and_body(connect: Connect) -> None:
-    with connect("http_error") as client, pytest.raises(RequestFailed, match=r"400.*too long"):
+    with (
+        connect("http_error") as client,
+        pytest.raises(RequestFailed, match=r"400.*too long") as info,
+    ):
         client.completion((1,), REQUEST)
+    assert info.value.status == 400
+    assert info.value.body == b'{"error":{"message":"prompt is too long"}}'
+
+
+def test_a_dropped_connection_has_no_status_or_body(connect: Connect) -> None:
+    with connect("drop_connection") as client, pytest.raises(RequestFailed) as info:
+        client.completion((1,), REQUEST)
+    assert (info.value.status, info.value.body) == (None, b"")
+
+
+def test_completion_reads_cache_n_and_prompt_n_from_timings(connect: Connect) -> None:
+    with connect() as client:
+        result = client.completion((1, 2, 3), REQUEST)
+    assert (result.cache_n, result.prompt_n) == (0, 3)
+
+
+def reply(**changes: Any) -> dict[str, Any]:
+    top = [{"id": 100, "logprob": -0.5}]
+    base: dict[str, Any] = {
+        "content": "a",
+        "tokens": [100],
+        "completion_probabilities": [
+            {"id": 100, "bytes": [97], "logprob": -0.5, "top_logprobs": top}
+        ],
+        "stop_type": "limit",
+        "truncated": False,
+        "tokens_evaluated": 3,
+        "tokens_cached": 3,
+        "timings": {"cache_n": 2, "prompt_n": 1, "prompt_ms": 0.25},
+    }
+    return {key: value for key, value in {**base, **changes}.items() if value is not None}
+
+
+def test_timings_are_parsed() -> None:
+    result = parse_completion(reply())
+    assert (result.cache_n, result.prompt_n) == (2, 1)
+
+
+@pytest.mark.parametrize(
+    ("timings", "message"),
+    [
+        (None, "timings"),
+        ([2, 1], "timings"),
+        ({"prompt_n": 1}, "cache_n"),
+        ({"cache_n": 2}, "prompt_n"),
+        ({"cache_n": "2", "prompt_n": 1}, "cache_n"),
+        ({"cache_n": 2, "prompt_n": True}, "prompt_n"),
+    ],
+)
+def test_missing_or_bad_timings_are_malformed(timings: Any, message: str) -> None:
+    with pytest.raises(MalformedResponse, match=message):
+        parse_completion(reply(timings=timings))
 
 
 @pytest.mark.parametrize("mode", ["malformed_json", "missing_probs"])
@@ -137,7 +196,8 @@ def test_slot_erase(connect: Connect, tmp_path: Path) -> None:
         (
             "missing_probs",
             b'{"content": "ab", "tokens": [100, 101], "stop_type": "limit", '
-            b'"truncated": false, "tokens_evaluated": 3, "tokens_cached": 0}',
+            b'"truncated": false, "tokens_evaluated": 3, "tokens_cached": 0, '
+            b'"timings": {"cache_n": 0, "prompt_n": 3}}',
         ),
     ],
 )

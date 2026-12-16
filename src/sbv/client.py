@@ -30,6 +30,12 @@ class RequestTimeout(ClientError):
 class RequestFailed(ClientError):
     """llama-server is running but refused the request or dropped the connection."""
 
+    def __init__(self, message: str, status: int | None = None, body: bytes = b"") -> None:
+        super().__init__(message)
+        # The HTTP status and reply body, so a caller can tell one refusal from another.
+        self.status = status
+        self.body = body
+
 
 class MalformedResponse(ClientError):
     """llama-server answered with something that is not a valid reply."""
@@ -60,6 +66,10 @@ class Completion:
     truncated: bool
     tokens_evaluated: int
     tokens_cached: int
+    # timings.cache_n: prompt tokens taken from the slot's KV instead of being decoded.
+    cache_n: int
+    # timings.prompt_n: prompt tokens decoded for this request.
+    prompt_n: int
 
 
 def validate_utf8(text: bytes) -> int:
@@ -239,6 +249,7 @@ def parse_completion(reply: object) -> Completion:
     )
     entries = [_entry(raw) for raw in raw_entries]
     assigned, ambiguous, non_finite = _align(tokens, entries, content)
+    timings = _field(reply, "timings", dict)
     nulls = tuple(i for i, entry in enumerate(assigned) if entry is None)
     alignment = "ambiguous" if ambiguous else "utf8_gaps" if nulls else "exact"
     return Completion(
@@ -254,6 +265,8 @@ def parse_completion(reply: object) -> Completion:
         truncated=_flag(reply, "truncated"),
         tokens_evaluated=_field(reply, "tokens_evaluated", int),
         tokens_cached=_field(reply, "tokens_cached", int),
+        cache_n=_field(timings, "cache_n", int),
+        prompt_n=_field(timings, "prompt_n", int),
     )
 
 
@@ -274,6 +287,9 @@ def completion_request(run: RunSettings, server: ServerSettings) -> dict[str, An
         "cache_prompt": server.cache_prompt,
         "id_slot": 0,
         "return_tokens": True,
+        # Their defaults come from the server's own parameters (common/common.h:482).
+        "n_keep": 0,
+        "n_discard": 0,
     }
 
 
@@ -329,8 +345,9 @@ class Client:
             with _opener.open(request, timeout=self._timeout_s) as response:
                 raw: bytes = response.read()
         except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")
-            raise RequestFailed(f"{path} returned HTTP {error.code}: {detail}") from error
+            refusal = error.read()
+            message = f"{path} returned HTTP {error.code}: {refusal.decode(errors='replace')}"
+            raise RequestFailed(message, error.code, refusal) from error
         except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
             reason = error.reason if isinstance(error, urllib.error.URLError) else error
             if isinstance(reason, TimeoutError):
