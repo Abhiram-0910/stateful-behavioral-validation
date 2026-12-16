@@ -1,6 +1,7 @@
 """Stand-in for llama-server in unit tests. Behaviour is selected by FAKE_MODE."""
 
 import http.server
+import json
 import os
 import signal
 import sys
@@ -10,6 +11,30 @@ from pathlib import Path
 MODE = os.environ.get("FAKE_MODE", "ok")
 STARTED = time.monotonic()
 HEALTH_DELAY_S = 0.6
+
+
+def token_entry(token: int, text: str) -> dict[str, object]:
+    top = [{"id": token, "token": text, "bytes": list(text.encode()), "logprob": -0.5}]
+    return {**top[0], "top_logprobs": top}
+
+
+COMPLETION = {
+    "content": "ab",
+    "tokens": [100, 101],
+    "stop_type": "limit",
+    "tokens_evaluated": 3,
+    "tokens_cached": 0,
+}
+REPLIES: dict[str, object] = {
+    "/tokenize": {"tokens": [1, 2, 3]},
+    "/completion": {
+        **COMPLETION,
+        "completion_probabilities": [token_entry(100, "a"), token_entry(101, "b")],
+    },
+    "/slots/0?action=save": {"n_saved": 7},
+    "/slots/0?action=restore": {"n_restored": 8},
+    "/slots/0?action=erase": {"n_erased": 9},
+}
 
 
 def ready() -> bool:
@@ -36,6 +61,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(200, b'{"status":"ok"}')
         else:
             self.reply(503, b'{"error":{"message":"Loading model","code":503}}')
+
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        print(f"request {self.path} {body}", flush=True)
+        if MODE == "hang":
+            time.sleep(3600)
+        elif MODE == "crash_mid_request":
+            os._exit(134)
+        elif MODE == "drop_connection":
+            self.close_connection = True
+        elif MODE == "http_error":
+            self.reply(400, b'{"error":{"message":"prompt is too long"}}')
+        elif MODE == "malformed_json":
+            self.reply(200, b'{"content": "ab", "tokens": [100,')
+        elif MODE == "missing_probs":
+            self.reply(200, json.dumps(COMPLETION).encode())
+        elif MODE == "bad_tokens":
+            self.reply(200, b'{"tokens": ["one"]}')
+        else:
+            self.reply(200, json.dumps(REPLIES[self.path]).encode())
 
 
 def bind_fails() -> bool:

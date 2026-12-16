@@ -34,7 +34,7 @@ every push. **No new Python dependencies**: everything uses the stdlib (`tomllib
 | `--list-devices` | arg.cpp:1175–1191 | prints `  <name>: <description> (N MiB, M MiB free)` and exits |
 | `/health` | README:489 | 503 while loading, 200 `{"status":"ok"}` |
 | `/completion` reply | server-task.cpp:327–353 | `tokens`, `tokens_evaluated`, `tokens_cached`, `stop_type`, and **`completion_probabilities`**: `[{id, token, bytes, logprob, top_logprobs:[{id, token, bytes, logprob}]}]`. The README example's `probs` key is wrong |
-| Token/probability alignment | server-context.cpp:2137–2180, 606 | With `return_tokens`, every token is pushed to `tokens`. `slot.add_token()` (which stores probabilities) is skipped while the generated text ends in an incomplete UTF-8 character. `completion_probabilities` can therefore be shorter than `tokens` |
+| Token/probability alignment | server-context.cpp:2137–2180, 606; server-common.cpp:1121; server-task.cpp:351 | With `return_tokens`, every token is pushed to `tokens`. `slot.add_token()` (which stores probabilities) is skipped while `validate_utf8` calls the generated text incomplete. `completion_probabilities` can therefore be shorter than `tokens`, and the key is absent when every token was skipped |
 | `/tokenize` | README:696 | `{content, add_special, parse_special}` returns `{tokens:[int]}` |
 | `/slots/{id}?action=save\|restore\|erase` | README:1272–1321 | body `{filename}`; replies `n_saved`/`n_restored`/`n_erased` |
 | Device proof in the log | llama.cpp:306, llama-model.cpp:2127, common/log.cpp:551 | `using device CUDA0 (…)`, `offloaded N/M layers to GPU`. Both are `LLAMA_LOG_INFO`, which maps to level 4; the default verbosity is 3, so they need `--log-verbosity 4` |
@@ -239,26 +239,33 @@ them, and `sbv run` exits 1 if any case failed.
 ## Token/probability alignment (`client.py`)
 
 `tokens` (length n) contains every generated id; `completion_probabilities` (length m ≤ n)
-contains one entry per token that completed a UTF-8 character. The server skips the entry
-for a token after which the text ends in an incomplete UTF-8 character, and the entry of
-the token that completes it has `bytes` = the whole completed text it sent.
+contains one entry per token after which the server considered the text complete. The server
+skips the entry for a token after which the text is incomplete, and the next entry's `bytes`
+hold everything since the previous one.
+
+"Complete" means what llama.cpp's `validate_utf8` says (server-common.cpp:1121), which is not
+the same as valid UTF-8: it only looks for a lead byte too close to the end and never checks
+continuation bytes. The pieces `E3`, `61`, `62` produce one entry with bytes `E3 61 62`. The
+client ports that function and uses it for every decision below.
 
 Rule:
-1. Walk `tokens` and the entries in order. Entry `j` attaches to the first remaining token
-   `i` with `tokens[i] == entry[j].id`. Tokens skipped over get `null`.
-2. A skip is allowed only when it is consistent with the incomplete-UTF-8 rule: the skipped
-   run must sit directly before its attached token, and `entry[j].bytes` must be valid
-   UTF-8 whose length is at least the run length plus one (each skipped token contributes
-   ≥1 byte).
-3. If another assignment also satisfies rules 1–2 (for example, a skipped token with the
-   same id as the entry), every position in that run is stored as `null` and the turn
-   records `alignment: "ambiguous"` with the affected indexes.
-4. Trailing tokens with no entry (generation stopped mid-character) are `null`.
-5. Anything else gives `MalformedResponse`, which becomes an error record: entries left
-   over, an id that matches no remaining token, `m > n`, or a skip that breaks rule 2.
+1. An assignment gives each entry, in order, one token with the same id.
+2. Tokens without an entry may sit directly before an entry only if that entry's `bytes` are
+   complete and some shorter prefix of them is incomplete. There is no length requirement,
+   because a skipped token can have empty text.
+3. Tokens without an entry may follow the last entry only if `content` contains U+FFFD, which
+   is what the server's JSON encoder makes of text that ends inside a character.
+4. A missing `completion_probabilities` key counts as zero entries only if `content` contains
+   U+FFFD. The server omits the key when every token was skipped (server-task.cpp:351).
+5. A token keeps an entry only if it has that entry in every valid assignment. A token with no
+   entry in any of them is `null`. A token whose owner differs between valid assignments is
+   `null` and listed as ambiguous.
+6. If no valid assignment exists, the reply is `MalformedResponse`, which becomes an error
+   record. This includes `m > n` and an id that matches no token.
 
-Every turn stores `alignment: "exact" | "utf8_gaps" | "ambiguous"` and the list of null
-indexes, so T4 can count them.
+Every turn stores `alignment: "exact" | "utf8_gaps" | "ambiguous"`, the null indexes and the
+ambiguous indexes, so T4 can count them. Skips, trailing tokens and a missing key accepted
+under rules 2–4 are `utf8_gaps`, never an engine error.
 
 ## Run manifest and machine fingerprint
 
@@ -344,7 +351,8 @@ lines.
 request_timeout_s` (`RequestTimeout`). This is a per-socket-operation timeout; non-streamed
 `/completion` sends nothing until it is done, so it equals the total time. Stop:
 `stop_timeout_s`, then SIGKILL. A connection error during a request plus a dead process
-gives `EngineCrashed`; a reply that isn't JSON, lacks a required field or fails alignment
+gives `EngineCrashed`; a connection error from a live process or an HTTP error status gives
+`RequestFailed`; a reply that isn't JSON, lacks a required field or fails alignment
 gives `MalformedResponse`. Server stdout and stderr go to
 `runs/<name>/logs/<config_id>.<case_id>.<repeat>.log`.
 
@@ -356,10 +364,8 @@ error or refusal; 130 = interrupted.
 `tests/fake_llama_server.py` is a stdlib `http.server`. It accepts llama-server's argv
 (including `--list-devices` and `--slot-save-path`), and its behaviour is set by
 `FAKE_MODE`: `ok`, `health_delay`, `never_ready`, `exit_on_start`, `hang`,
-`crash_mid_request`, `malformed_json`, `missing_probs`, `utf8_split` (omits the
-probability entry for partial-character tokens, like server-context.cpp:2147),
-`utf8_ambiguous` (a skipped token shares the id of the completing one), and `misaligned`
-(an entry id matching no token). Tests install it as an executable `llama-server` inside a
+`crash_mid_request`, `drop_connection`, `http_error`, `malformed_json`, `missing_probs` and
+a few lifecycle modes. Alignment cases need no server and are tested on reply bodies. Tests install it as an executable `llama-server` inside a
 fake `engines/<sha12>/<backend>/` tree with `build-info.json` and fixture CMake files, next
 to a tiny fake model listed in a temporary manifest.
 
@@ -378,10 +384,12 @@ to a tiny fake model listed in a temporary manifest.
 3. `test_client.py`: `hang` gives `RequestTimeout`; `crash_mid_request` gives
    `EngineCrashed`; `malformed_json` and `missing_probs` give `MalformedResponse`; slot
    save, restore and erase send the right path and body.
-4. `test_alignment.py`: exact case gives no nulls; `utf8_split` gives nulls only at the
-   partial tokens and correct logprobs elsewhere; a trailing partial gives a null tail;
-   `utf8_ambiguous` gives nulls for the whole run and `alignment: "ambiguous"`;
-   `misaligned` and `m > n` give `MalformedResponse`.
+4. `test_alignment.py`, on reply bodies: exact case gives no nulls; a split character gives
+   nulls only at the skipped tokens; `E3 61 62` is `utf8_gaps`; a missing key is `utf8_gaps`
+   with U+FFFD and `MalformedResponse` without; a trailing partial gives a null tail with
+   U+FFFD and `MalformedResponse` without; two possible owners give `alignment: "ambiguous"`;
+   an id matching no token and `m > n` give `MalformedResponse`; `validate_utf8` matches
+   llama.cpp on fixed vectors.
 5. `test_store.py`: append/load roundtrip; a tampered record fails its digest; a torn last
    line is quarantined and truncated; a duplicate key raises; a seq gap raises; a manifest
    mismatch on resume (binary sha, fingerprint) raises and names the field.
