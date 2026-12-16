@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from sbv.client import ClientError, Completion, MalformedResponse
+from sbv.errors import ProbeError
 from sbv.server import ServerError
 
 
@@ -30,7 +31,7 @@ def _save_body(run_dir: Path, stem: str, body: bytes) -> str:
 
 
 def error_record(
-    error: ClientError | ServerError,
+    error: ClientError | ServerError | ProbeError,
     run_dir: Path,
     stem: str,
     *,

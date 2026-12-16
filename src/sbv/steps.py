@@ -1,0 +1,183 @@
+"""One case's steps against llama-server: turns that continue by token ids, slot actions and
+restarts. Each event is recorded on the turn after it, or in the error record."""
+
+import contextlib
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from sbv.cases import Case, Complete, Corrupt, replayed_turns
+from sbv.client import Client, ClientError, RequestFailed, completion_request
+from sbv.config import RunSettings, ServerSettings
+from sbv.errors import ProbeError
+from sbv.hashing import sha256_file
+from sbv.records import error_record, turn_record
+from sbv.server import Server, ServerError
+
+# The engine's answer to a slot file it will not load (server-context.cpp:3318).
+_REFUSED_RESTORE = "Unable to restore slot: "
+
+
+@dataclass(frozen=True)
+class CaseSetup:
+    run: RunSettings
+    server: ServerSettings
+    out: Path
+    stem: str
+    # A not yet started server that logs to the given path.
+    new_server: Callable[[Path], Server]
+
+
+@dataclass(frozen=True)
+class CaseResult:
+    turns: list[dict[str, Any]]
+    # The first process, whose arguments and environment the record keeps.
+    first_server: Server
+    error: dict[str, Any] | None
+    # State events after the last completed turn. Only an error leaves any.
+    pending_events: list[dict[str, Any]]
+
+
+@dataclass
+class _State:
+    setup: CaseSetup
+    servers: contextlib.ExitStack
+    server: Server
+    replayed: tuple[int, ...]
+    turns: list[dict[str, Any]] = field(default_factory=list)
+    events: list[dict[str, Any]] = field(default_factory=list)
+    turn_index: int | None = None
+    restarts: int = 0
+    # Prompt and generated ids of the last turn: the start of the next prompt.
+    history: tuple[int, ...] = ()
+    # timings.cache_n the next turn should show, set by the last thing that changed the slot.
+    cache_n_expected: int = 0
+
+    @property
+    def client(self) -> Client:
+        timeout = self.setup.run.request_timeout_s
+        return Client(self.server.port, timeout, self.server.exit_code)
+
+    @property
+    def slot_file(self) -> str:
+        return f"{self.setup.stem}.slot"
+
+
+def _start(state: _State, server: Server, log: str) -> None:
+    # Set before starting, so that a startup failure reads this process's log.
+    state.server = server
+    state.servers.enter_context(server)
+    state.events.append({"event": "server_start", "pid": server.pid, "server_log": log})
+
+
+def _complete(state: _State, step: Complete) -> None:
+    run, server = state.setup.run, state.setup.server
+    index = state.turn_index = len(state.turns)
+    # BOS only at the start of the conversation, never in the middle of it.
+    options = {"add_special": run.add_special and index == 0, "parse_special": run.parse_special}
+    client = state.client
+    prompt = (*state.history, *client.tokenize(step.text, **options))
+    n_predict = run.n_predict if step.n_predict is None else step.n_predict
+    request = {**completion_request(run, server), "n_predict": n_predict}
+    completion = client.completion(prompt, request)
+    sent = {"prompt_text": step.text, "tokenize": options, "prompt_token_ids": prompt}
+    state.turns.append(
+        {
+            "index": index,
+            **turn_record(completion, {**sent, "request": request}),
+            "cache_n_expected": state.cache_n_expected if server.cache_prompt else 0,
+            "expected": list(step.expect),
+            "replayed": index in state.replayed,
+            "state_events": state.events,
+        }
+    )
+    state.events = []
+    state.history = (*prompt, *completion.generated_token_ids)
+    # The last generated token is sampled but never decoded, so the slot lacks it.
+    state.cache_n_expected = len(state.history) - 1
+
+
+def _save(state: _State) -> None:
+    counts = state.client.save_slot(state.slot_file)
+    digest = sha256_file(state.setup.out / "slots" / state.slot_file)
+    state.events.append({"event": "save", "filename": state.slot_file, **counts, "sha256": digest})
+
+
+def _erase(state: _State) -> None:
+    state.events.append({"event": "erase", **state.client.erase_slot()})
+    state.cache_n_expected = 0
+
+
+def _restart(state: _State) -> None:
+    state.events.append({"event": "restart", "old_pid": state.server.pid})
+    state.server.stop()
+    state.restarts += 1
+    log = f"logs/{state.setup.stem}.restart-{state.restarts}.log"
+    _start(state, state.setup.new_server(state.setup.out / log), log)
+    state.cache_n_expected = 0
+
+
+def _refusal(error: ClientError) -> str | None:
+    """The engine's message when it refused the slot file, otherwise None."""
+    if not isinstance(error, RequestFailed) or error.status != 400:
+        return None
+    try:
+        message = json.loads(error.body)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return message if isinstance(message, str) and message.startswith(_REFUSED_RESTORE) else None
+
+
+def _restore(state: _State) -> None:
+    try:
+        counts = state.client.restore_slot(state.slot_file)
+    except ClientError as error:
+        message = _refusal(error)
+        if message is None:
+            # The attempt is evidence even though it has no outcome.
+            state.events.append({"event": "restore", "accepted": None})
+            raise
+        # A refusal is a result, and the engine has cleared the slot (sc:3317).
+        event = {"event": "restore", "accepted": False, "http_status": 400, "message": message}
+        state.events.append(event)
+        state.cache_n_expected = 0
+        return
+    state.events.append({"event": "restore", "accepted": True, **counts})
+    state.cache_n_expected = counts["n_restored"]
+
+
+_ACTIONS: dict[str, Callable[[_State], None]] = {
+    "save": _save,
+    "erase": _erase,
+    "restart": _restart,
+    "restore": _restore,
+}
+
+
+def run_case(case: Case, setup: CaseSetup) -> CaseResult:
+    log = f"logs/{setup.stem}.log"
+    failure: ClientError | ServerError | ProbeError | None = None
+    with contextlib.ExitStack() as servers:
+        state = _State(setup, servers, setup.new_server(setup.out / log), replayed_turns(case))
+        first = state.server
+        try:
+            _start(state, first, log)
+            for step in case.steps:
+                if isinstance(step, Complete):
+                    _complete(state, step)
+                elif isinstance(step, Corrupt):
+                    raise ProbeError("the corrupt step is not implemented yet")
+                else:
+                    _ACTIONS[step.do](state)
+        except (ServerError, ClientError, ProbeError) as error:
+            failure = error
+    if failure is None:
+        return CaseResult(state.turns, first, None, [])
+    # Read after the processes have stopped: the engine writes its log from another thread.
+    tail = state.server.log_tail(state.server.log_offset)
+    stored = error_record(
+        failure, setup.out, setup.stem, turn_index=state.turn_index, log_tail=tail
+    )
+    return CaseResult(state.turns, first, stored, state.events)

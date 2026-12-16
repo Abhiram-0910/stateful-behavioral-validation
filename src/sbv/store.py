@@ -24,7 +24,7 @@ from sbv.provenance import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = 1
+SCHEMA = 2
 # What must be unchanged for new records to belong with the existing ones.
 _RESUME_FIELDS = {
     "config_digest": ("config_digest",),

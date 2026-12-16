@@ -351,7 +351,7 @@ def test_manifest_contents(
 ) -> None:
     monkeypatch.setenv("GGML_CUDA_FORCE_MMQ", "1")
     manifest = build_manifest(experiment, engine, checkout)
-    assert manifest["schema"] == 1
+    assert manifest["schema"] == 2
     assert manifest["sbv_version"] == __version__
     assert len(manifest["sbv_git_commit"]) == 40
     assert manifest["sbv_source_sha256"] == source_digest()

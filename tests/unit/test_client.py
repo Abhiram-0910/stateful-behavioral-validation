@@ -31,7 +31,10 @@ def connect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Connect:
     @contextmanager
     def _connect(mode: str = "ok", timeout_s: float = 5) -> Iterator[Client]:
         monkeypatch.setenv("FAKE_MODE", mode)
-        argv = lambda port: [sys.executable, str(FAKE), "--port", str(port)]  # noqa: E731
+        argv = lambda port: [  # noqa: E731
+            *(sys.executable, str(FAKE), "--port", str(port)),
+            *("--slot-save-path", str(tmp_path)),
+        ]
         with Server(argv, tmp_path / "server.log", 10, 1) as server:
             yield Client(server.port, timeout_s, server.exit_code)
 
@@ -171,22 +174,34 @@ def test_tokenize_reply_without_integer_tokens_is_malformed(connect: Connect) ->
         client.tokenize("hello", add_special=True, parse_special=False)
 
 
-def test_slot_save(connect: Connect, tmp_path: Path) -> None:
+def test_slot_save_returns_both_counts(connect: Connect, tmp_path: Path) -> None:
     with connect() as client:
-        assert client.save_slot("a.bin") == 7
-    assert requests_seen(tmp_path) == [("/slots/0?action=save", {"filename": "a.bin"})]
+        client.completion((1, 2, 3), REQUEST)
+        assert client.save_slot("a.slot") == {"n_saved": 4, "n_written": 4 + 16}
+    assert requests_seen(tmp_path)[-1] == ("/slots/0?action=save", {"filename": "a.slot"})
+    assert (tmp_path / "a.slot").read_bytes().startswith(b"ggsq")
 
 
-def test_slot_restore(connect: Connect, tmp_path: Path) -> None:
+def test_slot_restore_returns_both_counts(connect: Connect, tmp_path: Path) -> None:
     with connect() as client:
-        assert client.restore_slot("a.bin") == 8
-    assert requests_seen(tmp_path) == [("/slots/0?action=restore", {"filename": "a.bin"})]
+        client.completion((1, 2, 3), REQUEST)
+        client.save_slot("a.slot")
+        assert client.restore_slot("a.slot") == {"n_restored": 4, "n_read": 4 + 16}
+    assert requests_seen(tmp_path)[-1] == ("/slots/0?action=restore", {"filename": "a.slot"})
 
 
 def test_slot_erase(connect: Connect, tmp_path: Path) -> None:
     with connect() as client:
-        assert client.erase_slot() == 9
-    assert requests_seen(tmp_path) == [("/slots/0?action=erase", {})]
+        client.completion((1, 2, 3), REQUEST)
+        assert client.erase_slot() == {"n_erased": 4}
+    assert requests_seen(tmp_path)[-1] == ("/slots/0?action=erase", {})
+
+
+def test_a_refused_restore_keeps_the_engine_error_body(connect: Connect) -> None:
+    with connect() as client, pytest.raises(RequestFailed) as info:
+        client.restore_slot("missing.slot")
+    assert info.value.status == 400
+    assert json.loads(info.value.body)["error"]["message"].startswith("Unable to restore slot: ")
 
 
 @pytest.mark.parametrize(

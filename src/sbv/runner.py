@@ -1,4 +1,4 @@
-"""Runs an experiment: a fresh llama-server for every configuration, case and repeat."""
+"""Runs an experiment: fresh llama-server processes for every configuration, case and repeat."""
 
 import functools
 import logging
@@ -7,13 +7,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sbv.cases import Case, Complete
-from sbv.client import Client, ClientError, completion_request
 from sbv.config import EngineConfig, Experiment, load_experiment, server_argv
 from sbv.provenance import Engine, find_engine, find_model
-from sbv.records import error_record, turn_record
-from sbv.server import Server, ServerError
-from sbv.store import RunStore, build_manifest, read_run, run_lock
+from sbv.server import Server
+from sbv.steps import CaseSetup, run_case
+from sbv.store import SCHEMA, RunStore, build_manifest, read_run, run_lock
 
 logger = logging.getLogger(__name__)
 
@@ -52,65 +50,29 @@ def dry_run_commands(config_path: Path, out: Path) -> list[tuple[str, str]]:
     ]
 
 
-def _run_turn(client: Client, context: _Context, config: EngineConfig, text: str) -> dict[str, Any]:
-    run = context.experiment.run
-    options = {"add_special": run.add_special, "parse_special": run.parse_special}
-    prompt = client.tokenize(text, **options)
-    request = completion_request(run, config.server)
-    completion = client.completion(prompt, request)
-    sent = {"prompt_text": text, "tokenize": options, "prompt_token_ids": prompt}
-    return turn_record(completion, {**sent, "request": request})
-
-
-def _run_turns(
-    server: Server, context: _Context, config: EngineConfig, case: Case, stem: str
-) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    """The completed turns, and the error record if the case did not finish."""
-    run = context.experiment.run
-    turns: list[dict[str, Any]] = []
-    turn_index = None
-    try:
-        with server:
-            client = Client(server.port, run.request_timeout_s, server.exit_code)
-            events = [{"event": "server_start", "pid": server.pid}]
-            texts = [step.text for step in case.steps if isinstance(step, Complete)]
-            for turn_index, text in enumerate(texts):
-                turn = _run_turn(client, context, config, text)
-                turns.append({"index": turn_index, **turn, "state_events": events})
-                events = []
-    except (ServerError, ClientError) as failure:
-        error = error_record(
-            failure, context.out, stem, turn_index=turn_index, log_tail=server.log_tail()
-        )
-        return turns, error
-    return turns, None
-
-
 def _run_key(context: _Context, key: str) -> dict[str, Any]:
     config_id, case_id, repeat = key.split(":")
     experiment = context.experiment
     config = next(c for c in experiment.configs if c.id == config_id)
     case = next(c for c in experiment.cases if c.id == case_id)
     stem = f"{config_id}.{case_id}.{repeat}"
-    log = f"logs/{stem}.log"
     argv_for_port = functools.partial(
         _argv, config, context.engine.binary, context.model_path, context.out / "slots"
     )
-    server = Server(
-        argv_for_port,
-        context.out / log,
-        experiment.run.startup_timeout_s,
-        experiment.run.stop_timeout_s,
-    )
-    turns, error = _run_turns(server, context, config, case, stem)
-    return {
-        "schema": 1,
+    run = experiment.run
+
+    def new_server(log: Path) -> Server:
+        return Server(argv_for_port, log, run.startup_timeout_s, run.stop_timeout_s)
+
+    result = run_case(case, CaseSetup(run, config.server, context.out, stem, new_server))
+    record = {
+        "schema": SCHEMA,
         "key": key,
-        "status": "error" if error else "ok",
+        "status": "error" if result.error else "ok",
         "config_id": config_id,
         "case_id": case_id,
         "repeat": int(repeat),
-        "seed": experiment.run.seed,
+        "seed": run.seed,
         "engine": {
             "commit": context.engine.ref.commit,
             "backend": context.engine.ref.backend,
@@ -119,12 +81,15 @@ def _run_key(context: _Context, key: str) -> dict[str, Any]:
         },
         "model": context.manifest["model"],
         "machine_fingerprint": context.manifest["machine_fingerprint"],
-        "server_args": server.argv,
-        "stripped_env": server.stripped_env,
-        "server_log": log,
-        "turns": turns,
-        "error": error,
+        "server_args": result.first_server.argv,
+        "stripped_env": result.first_server.stripped_env,
+        "server_log": f"logs/{stem}.log",
+        "turns": result.turns,
+        "error": result.error,
     }
+    if result.error:
+        record["pending_events"] = result.pending_events
+    return record
 
 
 def _argv(config: EngineConfig, binary: Path, model: Path, slots: Path, port: int) -> list[str]:

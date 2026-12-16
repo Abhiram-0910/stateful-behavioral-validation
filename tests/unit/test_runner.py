@@ -74,6 +74,28 @@ def _turn(text: str) -> str:
     return f'{{ text = "{text}" }}'
 
 
+C = '{ do = "complete", text = "x" }'
+SAVE, ERASE, RESTART, RESTORE = (
+    f'{{ do = "{do}" }}' for do in ("save", "erase", "restart", "restore")
+)
+
+
+def write_steps(*cases: tuple[str, list[str]], cache_prompt: bool = True) -> None:
+    """Cases written as steps, one repeat each, with the server's prompt cache on or off."""
+    settings = SETTINGS.replace("repeats = 2", "repeats = 1").replace(
+        "cache_prompt = false", f"cache_prompt = {str(cache_prompt).lower()}"
+    )
+    tables = "".join(
+        f'[[cases]]\nid = "{case_id}"\nsteps = [{", ".join(steps)}]\n' for case_id, steps in cases
+    )
+    Path("config.toml").write_text(settings + tables)
+
+
+def only_record() -> dict[str, Any]:
+    (record,) = records()
+    return record
+
+
 @pytest.fixture(autouse=True)
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.chdir(tmp_path)
@@ -175,6 +197,173 @@ def test_a_turn_stores_the_request_and_the_reply() -> None:
     assert turn["logprobs"] == [-0.5, -0.5]
     assert turn["truncated"] is False
     assert turn["non_finite_indexes"] == []
+
+
+def test_a_later_turn_continues_from_the_token_ids_without_a_new_bos() -> None:
+    write_config(("chat", ["first", "second", "third"]))
+    run()
+    turns = records()[0]["turns"]
+    # The fake tokenizer gives [1, 2, 3] with add_special and [2, 3] without; it generates
+    # [100, 101].
+    assert turns[0]["prompt_token_ids"] == [1, 2, 3]
+    assert turns[1]["prompt_token_ids"] == [1, 2, 3, 100, 101, 2, 3]
+    assert turns[2]["prompt_token_ids"] == [1, 2, 3, 100, 101, 2, 3, 100, 101, 2, 3]
+    assert [t["tokenize"]["add_special"] for t in turns] == [True, False, False]
+
+
+def test_a_step_n_predict_overrides_the_run_value() -> None:
+    write_steps(("c", ['{ do = "complete", text = "x", n_predict = 8 }', C]))
+    run()
+    assert [t["request"]["n_predict"] for t in only_record()["turns"]] == [8, 2]
+
+
+def test_save_erase_and_restore_are_recorded_before_the_next_turn() -> None:
+    write_steps(
+        ("c", [C, SAVE, ERASE, RESTORE, '{ do = "complete", text = "y", expect = ["restore"] }'])
+    )
+    assert run() == 0
+    record = only_record()
+    filename = f"{record['config_id']}.c.0.slot"
+    slot = OUT / "slots" / filename
+    turn = record["turns"][1]
+    assert turn["state_events"] == [
+        {
+            "event": "save",
+            "filename": filename,
+            "n_saved": 4,
+            "n_written": slot.stat().st_size,
+            "sha256": hashlib.sha256(slot.read_bytes()).hexdigest(),
+        },
+        {"event": "erase", "n_erased": 4},
+        {"event": "restore", "accepted": True, "n_restored": 4, "n_read": slot.stat().st_size},
+    ]
+    assert turn["expected"] == ["restore"]
+    assert "pending_events" not in record
+
+
+def test_restart_gives_a_new_process_with_its_own_log() -> None:
+    write_steps(("c", [C, RESTART, C]))
+    assert run() == 0
+    record = only_record()
+    first, second = (t["state_events"] for t in record["turns"])
+    stem = f"{record['config_id']}.c.0"
+    assert first == [
+        {"event": "server_start", "pid": first[0]["pid"], "server_log": f"logs/{stem}.log"}
+    ]
+    assert second == [
+        {"event": "restart", "old_pid": first[0]["pid"]},
+        {
+            "event": "server_start",
+            "pid": second[1]["pid"],
+            "server_log": f"logs/{stem}.restart-1.log",
+        },
+    ]
+    assert second[1]["pid"] != first[0]["pid"]
+    assert f"pid={second[1]['pid']}" in (OUT / f"logs/{stem}.restart-1.log").read_text()
+    assert not any(is_running(pid) for pid in (first[0]["pid"], second[1]["pid"]))
+    assert record["server_log"] == f"logs/{stem}.log"
+
+
+def test_a_refused_restore_is_recorded_and_the_case_goes_on() -> None:
+    # The fake writes a slot file with a bad magic when the filename has this marker.
+    write_steps(("bad__bad_magic__", [C, SAVE, RESTORE, C]))
+    assert run() == 0
+    record = only_record()
+    assert record["status"] == "ok"
+    assert len(record["turns"]) == 2
+    save, restore = record["turns"][1]["state_events"]
+    assert save["event"] == "save"
+    assert restore == {
+        "event": "restore",
+        "accepted": False,
+        "http_status": 400,
+        "message": "Unable to restore slot: "
+        "No available space in KV cache or invalid slot save file",
+    }
+
+
+@pytest.mark.parametrize(
+    ("case_id", "error_type", "exit_code"),
+    [
+        ("x__invalid_filename__", "RequestFailed", None),
+        ("x__crash_restore__", "EngineCrashed", 134),
+    ],
+)
+def test_a_restore_that_fails_otherwise_is_an_error_record_with_its_pending_events(
+    case_id: str, error_type: str, exit_code: int | None
+) -> None:
+    write_steps((case_id, [C, SAVE, ERASE, RESTORE, C]))
+    assert run() == 1
+    record = only_record()
+    assert record["status"] == "error"
+    assert len(record["turns"]) == 1
+    error = record["error"]
+    assert (error["type"], error["exit_code"], error["turn_index"]) == (error_type, exit_code, 0)
+    assert [e["event"] for e in record["pending_events"]] == ["save", "erase", "restore"]
+    assert record["pending_events"][-1] == {"event": "restore", "accepted": None}
+
+
+def test_a_crash_in_the_first_turn_keeps_the_server_start_event() -> None:
+    write_steps(("c", ['{ do = "complete", text = "__crash__" }']))
+    assert run() == 1
+    record = only_record()
+    (event,) = record["pending_events"]
+    assert event == {
+        "event": "server_start",
+        "pid": event["pid"],
+        "server_log": record["server_log"],
+    }
+    assert f"pid={event['pid']}" in (OUT / record["server_log"]).read_text()
+
+
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ([C], [0]),
+        ([C, C, C], [0, 4, 8]),
+        ([C, RESTART, C], [0, 0]),
+        ([C, ERASE, C], [0, 0]),
+        ([C, SAVE, ERASE, RESTORE, C], [0, 4]),
+        ([C, SAVE, RESTART, RESTORE, C], [0, 4]),
+        ([C, SAVE, RESTORE, ERASE, C], [0, 0]),
+        ([C, C, SAVE, C, RESTORE, C], [0, 4, 8, 8]),
+    ],
+)
+def test_cache_n_expected_and_the_fake_agree(steps: list[str], expected: list[int]) -> None:
+    write_steps(("c", steps))
+    assert run() == 0
+    turns = only_record()["turns"]
+    assert [t["cache_n_expected"] for t in turns] == expected
+    assert [t["cache_n"] for t in turns] == expected
+
+
+def test_a_refused_restore_expects_an_empty_cache() -> None:
+    write_steps(("x__bad_magic__", [C, SAVE, RESTORE, C]))
+    run()
+    assert [t["cache_n_expected"] for t in only_record()["turns"]] == [0, 0]
+
+
+def test_without_the_prompt_cache_nothing_is_expected_from_it() -> None:
+    write_steps(("c", [C, C, SAVE, ERASE, RESTORE, C]), cache_prompt=False)
+    run()
+    turns = only_record()["turns"]
+    assert [t["cache_n_expected"] for t in turns] == [0, 0, 0]
+    assert [t["cache_n"] for t in turns] == [0, 0, 0]
+
+
+def test_each_turn_says_whether_it_is_replayed_and_what_it_expects() -> None:
+    write_steps(
+        ("c", [C, '{ do = "complete", text = "y", expect = ["prompt_cache"] }', RESTART, C])
+    )
+    run()
+    turns = only_record()["turns"]
+    assert [t["replayed"] for t in turns] == [False, True, False]
+    assert [t["expected"] for t in turns] == [[], ["prompt_cache"], []]
+
+
+def test_records_are_schema_2() -> None:
+    run()
+    assert {r["schema"] for r in records()} == {2}
 
 
 def test_a_two_turn_case_is_one_record() -> None:

@@ -307,21 +307,22 @@ class Client:
         body = {"prompt": list(prompt_token_ids), **request}
         return self._request("/completion", body, parse_completion)
 
-    def save_slot(self, filename: str) -> int:
-        return self._slot("save", {"filename": filename}, "n_saved")
+    def save_slot(self, filename: str) -> dict[str, int]:
+        """`n_saved` tokens and `n_written` bytes."""
+        return self._slot("save", {"filename": filename}, ("n_saved", "n_written"))
 
-    def restore_slot(self, filename: str) -> int:
-        return self._slot("restore", {"filename": filename}, "n_restored")
+    def restore_slot(self, filename: str) -> dict[str, int]:
+        """`n_restored` tokens and `n_read` bytes."""
+        return self._slot("restore", {"filename": filename}, ("n_restored", "n_read"))
 
-    def erase_slot(self) -> int:
-        return self._slot("erase", {}, "n_erased")
+    def erase_slot(self) -> dict[str, int]:
+        return self._slot("erase", {}, ("n_erased",))
 
-    def _slot(self, action: str, body: Mapping[str, str], count_key: str) -> int:
-        def parse(reply: object) -> int:
+    def _slot(self, action: str, body: Mapping[str, str], keys: Sequence[str]) -> dict[str, int]:
+        def parse(reply: object) -> dict[str, int]:
             if not isinstance(reply, dict):
                 raise MalformedResponse(f"slot {action} reply is not an object: {reply!r}")
-            count: int = _field(reply, count_key, int)
-            return count
+            return {key: _field(reply, key, int) for key in keys}
 
         return self._request(f"/slots/0?action={action}", body, parse)
 
