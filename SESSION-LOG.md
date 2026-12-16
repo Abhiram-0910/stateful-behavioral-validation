@@ -28,7 +28,6 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 
 ```
 Devices:
-========
 GPU0:
 	apiVersion         = 1.4.354
 	driverVersion      = 26.2.4
@@ -111,6 +110,23 @@ commit 6 for a decision; neither has been worked around.
 
 **Not tested**
 - CUDA and Vulkan builds. `nvcc` is not installed.
+## 2026-12-16 — T2 regression catalogue and historical build script — *Antigravity*
+
+**Done**
+- Catalogued and verified 12 state-dependent `llama.cpp` regressions across all 6 state categories in `docs/regressions.md` (`gh issue view`, `gh pr view`, and `git show --stat` for every fixing and buggy parent commit).
+- Extended `scripts/build_at_commit.sh` to detect available CMake options (`GGML_CUDA`/`LLAMA_CUDA`/`LLAMA_CUBLAS`, `GGML_VULKAN`/`LLAMA_VULKAN`, `LLAMA_BUILD_TESTS`, `LLAMA_BUILD_SERVER`/`LLAMA_SERVER`, `LLAMA_USE_PREBUILT_UI`, `LLAMA_OPENSSL`/`LLAMA_SERVER_SSL`, `LLAMA_CURL`) and server binary targets (`llama-server` vs `server`, `bin/` vs root).
+- Verified `SBV_JOBS=2 scripts/build_at_commit.sh v1.1.1 cpu` and ran CPU build trials (both buggy parent and fixing commit) for Candidates #1 (PR #30666), #3 (PR #27530), and #6 (PR #14742); all 7 builds succeeded cleanly without patching `llama.cpp`.
+
+**Decided**
+- Selected 10 wrong/divergent-output candidates and 2 error/halt-only candidates (#2 / PR #32309 and #8 / PR #17000) to stay within the <= 2 crash/error limit while covering all 6 state categories.
+- Rejected single-prompt / non-stateful bugs (e.g., #30580 perf-only SWA reprocessing threshold without output divergence, and #29314 single-call kernel unit failure) in favor of multi-turn, slot-state, and multi-sequence regressions.
+
+**Hit**
+- `v1.1.1` Vulkan built (`llvmpipe (LLVM 22.1.2, 256 bits)` software driver in WSL2; recorded as a limitation per `SETUP.md`).
+- `cuda-toolkit-12-8` apt install timed out on the 464 MB `libcublas-12-8` package over slow network (`nvcc` not yet installed); deferred so T2 PR is not blocked.
+
+**Not tested**
+- CUDA `v1.1.1` build and historical commit trials on CUDA/Vulkan (`cpu` backend used for all 3 historical commit pairs).
 
 ## 2026-12-16 — Repository foundation — *Claude (chat)*
 

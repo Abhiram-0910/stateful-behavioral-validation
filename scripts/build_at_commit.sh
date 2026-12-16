@@ -15,20 +15,62 @@ die() {
   exit 1
 }
 
+has_cmake_option() {
+  local opt="$1"
+  shift
+  local file
+  for file in "$@"; do
+    [[ -f "$file" ]] || continue
+    if grep -Eq "^[[:space:]]*(option|set)[[:space:]]*\([[:space:]]*${opt}[[:space:]]+" "$file"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+detect_server_target() {
+  local sdir="$1" cmake_file
+  for cmake_file in "$sdir/tools/server/CMakeLists.txt" "$sdir/examples/server/CMakeLists.txt"; do
+    [[ -f "$cmake_file" ]] || continue
+    if grep -Eq "set[[:space:]]*\([[:space:]]*TARGET[[:space:]]+llama-server[[:space:]]*\)|add_executable[[:space:]]*\([[:space:]]*llama-server([[:space:]]|\))" "$cmake_file"; then
+      echo "llama-server"
+      return 0
+    fi
+    if grep -Eq "set[[:space:]]*\([[:space:]]*TARGET[[:space:]]+server[[:space:]]*\)|add_executable[[:space:]]*\([[:space:]]*server([[:space:]]|\))" "$cmake_file"; then
+      echo "server"
+      return 0
+    fi
+  done
+  echo "llama-server"
+}
+
+find_built_binary() {
+  local bdir="$1" target="$2" candidate
+  for candidate in \
+    "$bdir/bin/$target" \
+    "$bdir/$target" \
+    "$bdir/bin/llama-server" \
+    "$bdir/bin/server" \
+    "$bdir/llama-server" \
+    "$bdir/server"; do
+    if [[ -f "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
 [[ $# -eq 2 ]] || die "usage: $0 <commit|tag> <cpu|cuda|vulkan>"
 readonly ref="$1" backend="$2"
+case "$backend" in
+  cpu|cuda|vulkan) ;;
+  *) die "unknown backend '$backend' (expected cpu, cuda or vulkan)" ;;
+esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly root
 readonly clone="$root/engines/llama.cpp"
-
-backend_args=()
-case "$backend" in
-  cpu) backend_args=(-DGGML_CUDA=OFF -DGGML_VULKAN=OFF) ;;
-  cuda) backend_args=(-DGGML_CUDA=ON -DGGML_VULKAN=OFF) ;;
-  vulkan) backend_args=(-DGGML_CUDA=OFF -DGGML_VULKAN=ON) ;;
-  *) die "unknown backend '$backend' (expected cpu, cuda or vulkan)" ;;
-esac
 
 extra_args=()
 read -r -a extra_args <<<"${SBV_CMAKE_ARGS:-}"
@@ -48,17 +90,75 @@ readonly build_dir="$out/cmake"
 [[ -d "$source_dir" ]] || git -C "$clone" worktree add --detach "$source_dir" "$sha"
 mkdir -p "$out/bin"
 
+cmake_files=(
+  "$source_dir/CMakeLists.txt"
+  "$source_dir/ggml/CMakeLists.txt"
+  "$source_dir/tools/server/CMakeLists.txt"
+  "$source_dir/examples/server/CMakeLists.txt"
+)
+
+backend_args=()
+if has_cmake_option GGML_CUDA "${cmake_files[@]}"; then
+  case "$backend" in
+    cpu) backend_args+=(-DGGML_CUDA=OFF) ;;
+    cuda) backend_args+=(-DGGML_CUDA=ON) ;;
+    vulkan) backend_args+=(-DGGML_CUDA=OFF) ;;
+  esac
+elif has_cmake_option LLAMA_CUDA "${cmake_files[@]}"; then
+  case "$backend" in
+    cpu) backend_args+=(-DLLAMA_CUDA=OFF) ;;
+    cuda) backend_args+=(-DLLAMA_CUDA=ON) ;;
+    vulkan) backend_args+=(-DLLAMA_CUDA=OFF) ;;
+  esac
+elif has_cmake_option LLAMA_CUBLAS "${cmake_files[@]}"; then
+  case "$backend" in
+    cpu) backend_args+=(-DLLAMA_CUBLAS=OFF) ;;
+    cuda) backend_args+=(-DLLAMA_CUBLAS=ON) ;;
+    vulkan) backend_args+=(-DLLAMA_CUBLAS=OFF) ;;
+  esac
+fi
+
+if has_cmake_option GGML_VULKAN "${cmake_files[@]}"; then
+  case "$backend" in
+    cpu|cuda) backend_args+=(-DGGML_VULKAN=OFF) ;;
+    vulkan) backend_args+=(-DGGML_VULKAN=ON) ;;
+  esac
+elif has_cmake_option LLAMA_VULKAN "${cmake_files[@]}"; then
+  case "$backend" in
+    cpu|cuda) backend_args+=(-DLLAMA_VULKAN=OFF) ;;
+    vulkan) backend_args+=(-DLLAMA_VULKAN=ON) ;;
+  esac
+fi
+
+opt_args=(
+  -DCMAKE_BUILD_TYPE=Release
+  -DBUILD_SHARED_LIBS=OFF
+)
+has_cmake_option LLAMA_BUILD_TESTS "${cmake_files[@]}" && opt_args+=(-DLLAMA_BUILD_TESTS=OFF)
+if has_cmake_option LLAMA_BUILD_SERVER "${cmake_files[@]}"; then
+  opt_args+=(-DLLAMA_BUILD_SERVER=ON)
+elif has_cmake_option LLAMA_SERVER "${cmake_files[@]}"; then
+  opt_args+=(-DLLAMA_SERVER=ON)
+fi
+has_cmake_option LLAMA_USE_PREBUILT_UI "${cmake_files[@]}" && opt_args+=(-DLLAMA_USE_PREBUILT_UI=OFF)
+if has_cmake_option LLAMA_OPENSSL "${cmake_files[@]}"; then
+  opt_args+=(-DLLAMA_OPENSSL=OFF)
+elif has_cmake_option LLAMA_SERVER_SSL "${cmake_files[@]}"; then
+  opt_args+=(-DLLAMA_SERVER_SSL=OFF)
+fi
+has_cmake_option LLAMA_CURL "${cmake_files[@]}" && opt_args+=(-DLLAMA_CURL=OFF)
+
+server_target="$(detect_server_target "$source_dir")"
+
 # Static libraries keep each binary independent of every other build.
 cmake -S "$source_dir" -B "$build_dir" \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DBUILD_SHARED_LIBS=OFF \
-  -DLLAMA_BUILD_TESTS=OFF \
-  -DLLAMA_USE_PREBUILT_UI=OFF \
-  -DLLAMA_OPENSSL=OFF \
+  "${opt_args[@]}" \
   "${backend_args[@]}" "${extra_args[@]}"
-cmake --build "$build_dir" --target llama-server -j "${SBV_JOBS:-4}"
+cmake --build "$build_dir" --target "$server_target" -j "${SBV_JOBS:-4}"
 
-install -m 755 "$build_dir/bin/llama-server" "$out/bin/llama-server"
+built_bin="$(find_built_binary "$build_dir" "$server_target")" ||
+  die "server binary '$server_target' not found under '$build_dir'"
+install -m 755 "$built_bin" "$out/bin/llama-server"
 cat >"$out/build-info.json" <<JSON
 {
   "commit": "$sha",
