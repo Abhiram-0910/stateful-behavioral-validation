@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from sbv.config import load_experiment
+from sbv.store import work_plan
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKENDS = {"cpu": ("none", 0), "cuda": ("CUDA0", "all")}
@@ -47,3 +48,14 @@ T1_IDENTITY = {
 def test_t1_digests_and_config_ids_are_unchanged(backend: str) -> None:
     experiment = load_experiment(ROOT / f"configs/t1-{backend}.toml", ROOT / "scripts/models.tsv")
     assert (experiment.digest, [c.id for c in experiment.configs]) == T1_IDENTITY[backend]
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_t1_work_plan_is_unchanged(backend: str) -> None:
+    experiment = load_experiment(ROOT / f"configs/t1-{backend}.toml", ROOT / "scripts/models.tsv")
+    assert work_plan(experiment) == tuple(
+        f"{config.id}:{case.id}:{repeat}"
+        for config in experiment.configs
+        for case in experiment.cases
+        for repeat in range(experiment.run.repeats)
+    )

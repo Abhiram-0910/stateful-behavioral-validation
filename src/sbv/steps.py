@@ -3,7 +3,7 @@ restarts. Each event is recorded on the turn after it, or in the error record.""
 
 import contextlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -156,21 +156,18 @@ _ACTIONS: dict[str, Callable[[_State], None]] = {
 }
 
 
-def run_case(case: Case, setup: CaseSetup) -> CaseResult:
+def _execute(
+    setup: CaseSetup, replayed: tuple[int, ...], body: Callable[[_State], None]
+) -> CaseResult:
+    """Start the first server, run `body`, and turn any failure into an error record."""
     log = f"logs/{setup.stem}.log"
     failure: ClientError | ServerError | ProbeError | None = None
     with contextlib.ExitStack() as servers:
-        state = _State(setup, servers, setup.new_server(setup.out / log), replayed_turns(case))
+        state = _State(setup, servers, setup.new_server(setup.out / log), replayed)
         first = state.server
         try:
             _start(state, first, log)
-            for step in case.steps:
-                if isinstance(step, Complete):
-                    _complete(state, step)
-                elif isinstance(step, Corrupt):
-                    raise ProbeError("the corrupt step is not implemented yet")
-                else:
-                    _ACTIONS[step.do](state)
+            body(state)
         except (ServerError, ClientError, ProbeError) as error:
             failure = error
     if failure is None:
@@ -181,3 +178,32 @@ def run_case(case: Case, setup: CaseSetup) -> CaseResult:
         failure, setup.out, setup.stem, turn_index=state.turn_index, log_tail=tail
     )
     return CaseResult(state.turns, first, stored, state.events)
+
+
+def run_case(case: Case, setup: CaseSetup) -> CaseResult:
+    def steps(state: _State) -> None:
+        for step in case.steps:
+            if isinstance(step, Complete):
+                _complete(state, step)
+            elif isinstance(step, Corrupt):
+                raise ProbeError("the corrupt step is not implemented yet")
+            else:
+                _ACTIONS[step.do](state)
+
+    return _execute(setup, replayed_turns(case), steps)
+
+
+def run_replay(turn: Mapping[str, Any], setup: CaseSetup) -> CaseResult:
+    """`turn` of a stateful record sent again as it was sent, to a fresh process, without the
+    prompt cache. `setup.server` must have the prompt cache off as well."""
+
+    def replay(state: _State) -> None:
+        state.turn_index = turn["index"]
+        sent = {"prompt_token_ids": turn["prompt_token_ids"]}
+        request = {**turn["request"], "cache_prompt": False}
+        completion = state.client.completion(turn["prompt_token_ids"], request)
+        record = turn_record(completion, {**sent, "request": request})
+        state.turns.append({"index": turn["index"], **record, "state_events": state.events})
+        state.events = []
+
+    return _execute(setup, (), replay)

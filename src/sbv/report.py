@@ -18,6 +18,12 @@ class ComparisonRefused(RuntimeError):
     """The two runs differ in a way that makes a token comparison meaningless."""
 
 
+def _kind(record: Record) -> str:
+    # Schema 1 records were all stateful and have no kind.
+    kind: str = record.get("kind", "stateful")
+    return kind
+
+
 def _configs(records: Sequence[Record]) -> dict[str, list[Record]]:
     grouped: dict[str, list[Record]] = {}
     for record in records:
@@ -56,6 +62,9 @@ class _Tally:
             if record["error"]:
                 yield f"  {label}: error in {side} ({record['error']['type']}), not compared"
                 return
+            if record["status"] == "skipped":
+                yield f"  {label}: skipped in {side}, not compared"
+                return
         if len(a["turns"]) != len(b["turns"]):
             yield f"  {label}: {len(a['turns'])} vs {len(b['turns'])} turns, not compared"
             return
@@ -93,7 +102,8 @@ class _Tally:
 def _repeat_lines(records: Sequence[Record]) -> Iterator[str]:
     first: dict[str, Record] = {}
     tally = _Tally()
-    for record in records:
+    # A replay is compared with its stateful turn, never with another repeat.
+    for record in (r for r in records if _kind(r) == "stateful"):
         baseline = first.setdefault(record["case_id"], record)
         if baseline is not record:
             label = f"{record['case_id']} repeat {baseline['repeat']} vs {record['repeat']}"
@@ -108,11 +118,10 @@ def _config_lines(config_id: str, records: Sequence[Record]) -> Iterator[str]:
         return sum(len(turn[field]) for turn in turns)
 
     tops = [len(top) for turn in turns for top in turn["top_logprobs"] if top is not None]
-    ok = sum(record["status"] == "ok" for record in records)
     yield f"config {config_id}"
     yield f"  server: {shlex.join(records[0]['server_args'])}"
     yield f"  seed: {', '.join(str(seed) for seed in sorted({r['seed'] for r in records}))}"
-    yield f"  cases x repeats: {len(records)} records, {ok} ok, {len(records) - ok} error"
+    yield from _record_counts(records)
     tokens = sum(len(turn["generated_token_ids"]) for turn in turns)
     spread = f"{min(tops)}-{max(tops)} candidates each" if tops else "no candidates"
     yield f"  tokens: {tokens}; with top-k logprobs: {len(tops)} ({spread})"
@@ -129,7 +138,24 @@ def _config_lines(config_id: str, records: Sequence[Record]) -> Iterator[str]:
         if record["error"]:
             error = record["error"]
             yield f"  error: {record['key']} {error['type']}: {error['message']}"
+        if record["status"] == "skipped":
+            yield f"  skipped: {record['key']}: {record['reason']}"
     yield from _repeat_lines(records)
+
+
+def _record_counts(records: Sequence[Record]) -> Iterator[str]:
+    def count(kind: str, status: str) -> int:
+        return sum(_kind(r) == kind and r["status"] == status for r in records)
+
+    stateful = sum(_kind(r) == "stateful" for r in records)
+    yield (
+        f"  cases x repeats: {stateful} records, {count('stateful', 'ok')} ok, "
+        f"{count('stateful', 'error')} error"
+    )
+    yield (
+        f"  replays: {len(records) - stateful} records, {count('replay', 'ok')} ok, "
+        f"{count('replay', 'error')} error, {count('replay', 'skipped')} skipped"
+    )
 
 
 def _header_lines(
@@ -190,10 +216,20 @@ def _require_comparable(a: Mapping[str, Any], b: Mapping[str, Any]) -> None:
         )
 
 
-def _by_position(records: Sequence[Record]) -> dict[tuple[int, str, int], Record]:
-    """Records keyed by configuration position, because a configuration id includes the backend."""
+Position = tuple[int, str, int, str, int | None]
+
+
+def _by_position(records: Sequence[Record]) -> dict[Position, Record]:
+    """Records keyed by configuration position, because a configuration id includes the backend.
+    A replay is keyed by the turn it replays, so it never takes its stateful record's place."""
     return {
-        (position, record["case_id"], record["repeat"]): record
+        (
+            position,
+            record["case_id"],
+            record["repeat"],
+            _kind(record),
+            record["replay_of"]["turn_index"] if _kind(record) == "replay" else None,
+        ): record
         for position, group in enumerate(_configs(records).values())
         for record in group
     }

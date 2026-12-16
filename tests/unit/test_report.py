@@ -78,6 +78,17 @@ def record(key: str, turns: list[dict[str, Any]], error: Any = None) -> dict[str
     }
 
 
+def replay(key: str, turns: list[dict[str, Any]], status: str = "ok") -> dict[str, Any]:
+    stateful_key, _, name = key.rpartition(":")
+    return {
+        **record(stateful_key, turns),
+        "key": key,
+        "kind": "replay",
+        "status": status,
+        "replay_of": {"key": stateful_key, "turn_index": int(name.removeprefix("replay-"))},
+    }
+
+
 def write_run(path: Path, records: list[dict[str, Any]], **changes: Any) -> Path:
     store = RunStore.open(path, manifest([r["key"] for r in records], **changes))
     for item in records:
@@ -331,6 +342,45 @@ def test_a_run_without_repeats_does_not_claim_anything_was_identical(
     _, out = report(simple_run(tmp_path / "a", [5]))
     assert "repeats: no pairs compared" in out
     assert "identical" not in out
+
+
+def test_a_replay_is_not_counted_as_a_repeat(tmp_path: Path, report: Any) -> None:
+    records = [
+        {**record("aaaa:chat:0", [turn([5, 6])]), "kind": "stateful"},
+        replay("aaaa:chat:0:replay-1", [turn([5, 9], index=1)]),
+        {**record("aaaa:chat:1", [turn([5, 6])]), "kind": "stateful"},
+        replay("aaaa:chat:1:replay-1", [turn([5, 9], index=1)]),
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    assert "repeats: identical 2/2 tokens in 1 pair(s)" in out
+    assert "first divergent" not in out
+
+
+def test_summary_counts_stateful_and_replay_records_apart(tmp_path: Path, report: Any) -> None:
+    records = [
+        record("aaaa:chat:0", [turn([5])], {"type": "EngineCrashed", "message": "134"}),
+        replay("aaaa:chat:0:replay-1", [turn([5], index=1)]),
+        {**replay("aaaa:chat:0:replay-2", [], "skipped"), "reason": "turn 2 did not complete"},
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    assert "cases x repeats: 1 records, 0 ok, 1 error" in out
+    assert "replays: 2 records, 1 ok, 0 error, 1 skipped" in out
+    assert "skipped: aaaa:chat:0:replay-2: turn 2 did not complete" in out
+
+
+def test_compare_keeps_a_stateful_record_and_its_replay_apart(tmp_path: Path, report: Any) -> None:
+    a = [record("aaaa:chat:0", [turn([5, 6])]), replay("aaaa:chat:0:replay-1", [turn([7, 8])])]
+    b = [record("bbbb:chat:0", [turn([5, 6])]), replay("bbbb:chat:0:replay-1", [turn([7, 9])])]
+    _, out = report(write_run(tmp_path / "a", a), "--compare", write_run(tmp_path / "b", b))
+    assert "aaaa:chat:0:replay-1 turn 0: first divergent token at index 1: 8 vs 9" in out
+    assert "identical 3/4 tokens in 2 pair(s)" in out
+
+
+def test_a_skipped_replay_is_not_compared(tmp_path: Path, report: Any) -> None:
+    a = [record("aaaa:chat:0", [turn([5])]), replay("aaaa:chat:0:replay-1", [turn([7])])]
+    b = [record("aaaa:chat:0", [turn([5])]), replay("aaaa:chat:0:replay-1", [], "skipped")]
+    _, out = report(write_run(tmp_path / "a", a), "--compare", write_run(tmp_path / "b", b))
+    assert "aaaa:chat:0:replay-1: skipped in B, not compared" in out
 
 
 def test_a_different_number_of_turns_is_not_compared(tmp_path: Path, report: Any) -> None:

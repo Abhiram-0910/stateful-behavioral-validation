@@ -92,7 +92,8 @@ def write_steps(*cases: tuple[str, list[str]], cache_prompt: bool = True) -> Non
 
 
 def only_record() -> dict[str, Any]:
-    (record,) = records()
+    """The stateful record of a one-case, one-repeat run."""
+    (record,) = [r for r in records() if r["kind"] == "stateful"]
     return record
 
 
@@ -361,6 +362,95 @@ def test_each_turn_says_whether_it_is_replayed_and_what_it_expects() -> None:
     assert [t["expected"] for t in turns] == [[], ["prompt_cache"], []]
 
 
+REPLAYED_FIELDS = (
+    "config_id",
+    "case_id",
+    "repeat",
+    "seed",
+    "engine",
+    "model",
+    "machine_fingerprint",
+)
+
+
+def test_each_replayed_turn_gets_a_replay_record_after_its_stateful_record() -> None:
+    write_steps(("c", [C, SAVE, ERASE, RESTORE, C, C]))
+    assert run() == 0
+    stateful, *replays = records()
+    assert stateful["kind"] == "stateful"
+    assert stateful["replays"] == [f"{stateful['key']}:replay-1", f"{stateful['key']}:replay-2"]
+    assert [r["key"] for r in replays] == stateful["replays"]
+    for replay, index in zip(replays, (1, 2), strict=True):
+        source = stateful["turns"][index]
+        assert (replay["kind"], replay["status"], replay["error"]) == ("replay", "ok", None)
+        assert replay["replay_of"] == {"key": stateful["key"], "turn_index": index}
+        (turn,) = replay["turns"]
+        assert turn["index"] == index
+        assert turn["prompt_token_ids"] == source["prompt_token_ids"]
+        assert turn["request"] == {**source["request"], "cache_prompt": False}
+        assert turn["cache_n"] == 0
+        assert "--no-cache-prompt" in replay["server_args"]
+        assert "--cache-prompt" in stateful["server_args"]
+        stem = f"{stateful['config_id']}.c.0.replay-{index}"
+        assert replay["server_log"] == f"logs/{stem}.log"
+        assert turn["state_events"][0]["server_log"] == replay["server_log"]
+        assert "pending_events" not in replay
+        for field in REPLAYED_FIELDS:
+            assert replay[field] == stateful[field]
+
+
+def test_every_replay_has_its_own_process() -> None:
+    write_steps(("c", [C, C, C]))
+    run()
+    pids = [
+        event["pid"]
+        for record in records()
+        for turn in record["turns"]
+        for event in turn["state_events"]
+        if event["event"] == "server_start"
+    ]
+    assert len(pids) == len(set(pids)) == 3
+    assert not any(is_running(pid) for pid in pids)
+
+
+def test_a_replay_of_a_turn_that_never_completed_is_skipped() -> None:
+    write_steps(("c", [C, '{ do = "complete", text = "__crash__" }']))
+    assert run() == 1
+    stateful, replay = records()
+    assert stateful["status"] == "error"
+    assert (replay["kind"], replay["status"]) == ("replay", "skipped")
+    assert replay["reason"] == f"turn 1 of {stateful['key']} did not complete"
+    assert (replay["turns"], replay["error"]) == ([], None)
+
+
+def test_resume_between_a_stateful_record_and_its_replays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write_steps(("c", [C, C, C]))
+    real = RunStore.append
+
+    def append_one_then_interrupt(store: RunStore, record: Any) -> None:
+        if len(records()) == 1:
+            raise KeyboardInterrupt
+        real(store, record)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(RunStore, "append", append_one_then_interrupt)
+        assert run() == 130
+    (before,) = records()
+    assert run() == 0
+    stateful, *replays = records()
+    assert stateful == before
+    assert [r["turns"][0]["prompt_token_ids"] for r in replays] == [
+        t["prompt_token_ids"] for t in stateful["turns"][1:]
+    ]
+
+
+def test_a_t1_case_has_no_replays() -> None:
+    run()
+    assert {(r["kind"], tuple(r["replays"])) for r in records()} == {("stateful", ())}
+
+
 def test_records_are_schema_2() -> None:
     run()
     assert {r["schema"] for r in records()} == {2}
@@ -369,7 +459,7 @@ def test_records_are_schema_2() -> None:
 def test_a_two_turn_case_is_one_record() -> None:
     write_config(("chat", ["first", "second"]))
     assert run() == 0
-    assert len(records()) == 2
+    assert [r["kind"] for r in records()] == ["stateful", "replay"] * 2
     turns = records()[0]["turns"]
     assert [t["prompt_text"] for t in turns] == ["first", "second"]
     assert [t["index"] for t in turns] == [0, 1]
