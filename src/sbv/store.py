@@ -170,24 +170,39 @@ def _check_position(where: str, record: Mapping[str, Any], index: int, plan: Seq
         raise StoreError(f"{where}: expected seq {index}, found seq {record.get('seq')}")
 
 
-def _scan(path: Path, plan: Sequence[str]) -> tuple[int, bytes]:
-    """Number of good records, and the torn last line (empty if there is none).
+def _scan(path: Path, plan: Sequence[str]) -> tuple[list[dict[str, Any]], bytes]:
+    """The good records, and the torn last line (empty if there is none).
 
     Reads only. Anything wrong other than a torn last line raises.
     """
     if not path.exists():
-        return 0, b""
+        return [], b""
     with path.open("rb") as file:
         lines = file.readlines()
+    records: list[dict[str, Any]] = []
     for index, line in enumerate(lines):
         where = f"{path} line {index + 1}"
         record = _parse(line)
         if isinstance(record, str):
             if index == len(lines) - 1:
-                return index, line
+                return records, line
             raise StoreError(f"{where}: {record}")
         _check_position(where, record, index, plan)
-    return len(lines), b""
+        records.append(record)
+    return records, b""
+
+
+def read_run(directory: Path) -> tuple[dict[str, Any], list[dict[str, Any]], bytes]:
+    """The manifest, the verified records and any torn last line. Changes nothing on disk."""
+    path = directory / "manifest.json"
+    try:
+        manifest = json.loads(path.read_text())
+    except (OSError, ValueError) as error:
+        raise StoreError(f"cannot read manifest {path}: {error}") from error
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("plan"), list):
+        raise StoreError(f"manifest {path} has no plan")
+    records, torn = _scan(directory / "records.jsonl", manifest["plan"])
+    return manifest, records, torn
 
 
 def _quarantine(path: Path, torn: bytes) -> Path:
@@ -232,7 +247,7 @@ class RunStore:
         plan: list[str] = manifest["plan"]
         done, torn = _scan(records, plan)
         quarantined = _quarantine(records, torn) if torn else None
-        return cls(records, plan, done, quarantined)
+        return cls(records, plan, len(done), quarantined)
 
     @property
     def remaining(self) -> tuple[str, ...]:

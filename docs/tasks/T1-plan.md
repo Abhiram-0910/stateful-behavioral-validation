@@ -89,7 +89,8 @@ fingerprint, so a native build is never compared across laptops.
 | `server.py` | Process lifecycle: argv from config, free port, filtered env, spawn with parent-death signal, health wait, stop. Context manager |
 | `client.py` | HTTP calls with timeouts (health, tokenize, completion, slot save/restore/erase); validates replies into typed results, including token/probability alignment; typed errors |
 | `store.py` | Append-only JSONL: fsync'd append, load with digest check, torn-tail quarantine, duplicate/gap detection |
-| `runner.py` | Orchestration: work plan, one fresh server per case and repeat, case records, error records, resume |
+| `runner.py` | Orchestration: one fresh server per case and repeat, under the run lock, resuming from the store |
+| `records.py` | The JSON stored for a completed turn and for a failure |
 | `report.py` | Plain summary, comparability check, token-by-token comparison of two runs. No verdicts |
 
 Other new files: `scripts/download_models.sh`, `scripts/models.tsv`, `docs/models.md`

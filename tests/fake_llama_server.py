@@ -66,10 +66,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers["Content-Length"])).decode()
         print(f"request {self.path} {body}", flush=True)
+        # The markers let one case fail while the other cases of the same run succeed.
         if MODE == "hang":
             time.sleep(3600)
-        elif MODE == "crash_mid_request":
+        elif MODE == "crash_mid_request" or "__crash__" in body:
             os._exit(134)
+        elif "__malformed__" in body:
+            self.reply(200, b'{"tokens": [1,')
         elif MODE == "drop_connection":
             self.close_connection = True
         elif MODE == "http_error":

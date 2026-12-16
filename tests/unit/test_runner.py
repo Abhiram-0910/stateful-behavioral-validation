@@ -1,0 +1,362 @@
+"""`sbv run` end to end, with the fake server installed as the pinned engine."""
+
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sbv.cli import main
+from sbv.store import RunStore, run_lock
+
+FAKE = Path(__file__).resolve().parents[1] / "fake_llama_server.py"
+COMMIT = "1579b02545274244eb159d204218d8dfab37baf0"
+OUT = Path("runs/x")
+
+SETTINGS = f"""
+[run]
+seed = 42
+n_predict = 2
+n_probs = 1
+repeats = 2
+add_special = true
+parse_special = false
+startup_timeout_s = 20
+request_timeout_s = 120
+stop_timeout_s = 2
+[engine]
+commit = "{COMMIT}"
+backend = "cpu"
+[model]
+name = "tiny"
+quant = "Q4_K_M"
+[server]
+flash_attn = "off"
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = false
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 512
+gpu_layers = 0
+device = "none"
+threads = 1
+batch_size = 512
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+"""
+
+
+def write_config(*cases: tuple[str, list[str]]) -> None:
+    tables = "".join(
+        f'[[cases]]\nid = "{case_id}"\nturns = [{", ".join(_turn(t) for t in turns)}]\n'
+        for case_id, turns in cases
+    )
+    Path("config.toml").write_text(SETTINGS + tables)
+
+
+def _turn(text: str) -> str:
+    return f'{{ text = "{text}" }}'
+
+
+@pytest.fixture(autouse=True)
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FAKE_MODE", "ok")
+    engine = Path("engines") / COMMIT[:12] / "cpu"
+    (engine / "bin").mkdir(parents=True)
+    binary = engine / "bin" / "llama-server"
+    binary.write_text(f"#!{sys.executable}\n{FAKE.read_text()}")
+    binary.chmod(0o755)
+    info = {
+        "commit": COMMIT,
+        "backend": "cpu",
+        "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+    }
+    (engine / "build-info.json").write_text(json.dumps(info))
+    Path("models").mkdir()
+    Path("models/tiny.gguf").write_bytes(b"not a real model")
+    Path("scripts").mkdir()
+    sha = hashlib.sha256(b"not a real model").hexdigest()
+    Path("scripts/models.tsv").write_text(f"tiny\tQ4_K_M\torg/tiny\t{'a' * 40}\ttiny.gguf\t{sha}\n")
+    write_config(("one", ["first"]), ("two", ["second"]))
+    saved = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    yield
+    for number, handler in saved.items():
+        signal.signal(number, handler)
+
+
+def run() -> int:
+    return main(["run", "config.toml", "--out", str(OUT)])
+
+
+def records() -> list[dict[str, Any]]:
+    path = OUT / "records.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def server_pids() -> list[int]:
+    logs = "".join(path.read_text() for path in (OUT / "logs").glob("*.log"))
+    return [int(word[4:]) for word in logs.split() if word.startswith("pid=")]
+
+
+def is_running(pid: int) -> bool:
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+def test_full_run_writes_one_record_per_planned_key() -> None:
+    assert run() == 0
+    manifest = json.loads((OUT / "manifest.json").read_text())
+    assert [r["key"] for r in records()] == manifest["plan"]
+    assert len(records()) == 4
+    assert [r["status"] for r in records()] == ["ok"] * 4
+
+
+def test_every_key_gets_a_fresh_server_process() -> None:
+    run()
+    pids = [r["turns"][0]["state_events"][0]["pid"] for r in records()]
+    assert len(set(pids)) == 4
+    assert not any(is_running(pid) for pid in pids)
+
+
+def test_a_record_traces_to_engine_flags_model_and_seed() -> None:
+    run()
+    record = records()[0]
+    manifest = json.loads((OUT / "manifest.json").read_text())
+    assert record["seed"] == 42
+    assert record["engine"] == {
+        "commit": COMMIT,
+        "backend": "cpu",
+        "binary_sha256": manifest["build"]["build_info"]["binary_sha256"],
+        "devices": ["(none)"],
+    }
+    assert record["model"] == manifest["model"]
+    assert record["machine_fingerprint"] == manifest["machine_fingerprint"]
+    args = record["server_args"]
+    assert args[:3] == [
+        f"engines/{COMMIT[:12]}/cpu/bin/llama-server",
+        "--model",
+        "models/tiny.gguf",
+    ]
+    assert args[args.index("--slot-save-path") + 1] == "runs/x/slots"
+    assert record["server_log"] == f"logs/{record['config_id']}.one.0.log"
+    assert (OUT / record["server_log"]).is_file()
+
+
+def test_a_turn_stores_the_request_and_the_reply() -> None:
+    run()
+    (turn,) = records()[0]["turns"]
+    assert turn["index"] == 0
+    assert turn["prompt_text"] == "first"
+    assert turn["tokenize"] == {"add_special": True, "parse_special": False}
+    assert turn["prompt_token_ids"] == [1, 2, 3]
+    assert turn["request"]["temperature"] == 0
+    assert turn["generated_token_ids"] == [100, 101]
+    assert turn["generated_text"] == "ab"
+    assert turn["logprobs"] == [-0.5, -0.5]
+    assert turn["truncated"] is False
+    assert turn["non_finite_indexes"] == []
+
+
+def test_a_two_turn_case_is_one_record() -> None:
+    write_config(("chat", ["first", "second"]))
+    assert run() == 0
+    assert len(records()) == 2
+    turns = records()[0]["turns"]
+    assert [t["prompt_text"] for t in turns] == ["first", "second"]
+    assert [t["index"] for t in turns] == [0, 1]
+    assert turns[1]["state_events"] == []
+
+
+def test_a_crash_becomes_an_error_record_and_the_other_cases_still_run() -> None:
+    write_config(("bad", ["__crash__"]), ("good", ["fine"]))
+    assert run() == 1
+    assert [r["status"] for r in records()] == ["error", "error", "ok", "ok"]
+    error = records()[0]["error"]
+    assert (error["type"], error["exit_code"], error["turn_index"]) == ("EngineCrashed", 134, 0)
+    assert "__crash__" in error["log_tail"]
+
+
+def test_turns_completed_before_a_failure_are_kept() -> None:
+    write_config(("half", ["fine", "__crash__"]))
+    assert run() == 1
+    record = records()[0]
+    assert [t["prompt_text"] for t in record["turns"]] == ["fine"]
+    assert record["error"]["turn_index"] == 1
+
+
+def test_a_failed_case_is_not_retried_on_resume() -> None:
+    write_config(("bad", ["__crash__"]))
+    assert run() == 1
+    before = (OUT / "records.jsonl").read_bytes()
+    assert run() == 1
+    assert (OUT / "records.jsonl").read_bytes() == before
+
+
+def test_a_server_that_exits_on_start_is_an_error_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FAKE_MODE", "exit_on_start")
+    assert run() == 1
+    error = records()[0]["error"]
+    assert (error["type"], error["exit_code"], error["turn_index"]) == ("EngineExited", 3, None)
+
+
+def test_a_malformed_reply_is_saved_and_its_path_is_in_the_error_record() -> None:
+    write_config(("garbled", ["__malformed__"]))
+    assert run() == 1
+    error = records()[0]["error"]
+    assert error["type"] == "MalformedResponse"
+    assert (OUT / error["response_body"]).read_bytes() == b'{"tokens": [1,'
+
+
+def test_resume_after_an_interruption_between_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = RunStore.append
+
+    def append_two_then_interrupt(store: RunStore, record: Any) -> None:
+        if len(records()) == 2:
+            raise KeyboardInterrupt
+        real(store, record)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(RunStore, "append", append_two_then_interrupt)
+        assert run() == 130
+    assert len(records()) == 2
+    assert run() == 0
+    assert [r["seq"] for r in records()] == [0, 1, 2, 3]
+    assert len({r["key"] for r in records()}) == 4
+
+
+def test_resume_with_changed_sbv_source_exits_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run() == 0
+    monkeypatch.setattr("sbv.store.source_digest", lambda: "d" * 64)
+    assert run() == 2
+    assert "refusing to resume: sbv_source_sha256" in capsys.readouterr().err
+
+
+def test_a_second_run_on_a_locked_directory_exits_2_and_writes_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # flock belongs to the open file, so holding it here blocks main() like another process.
+    with run_lock(OUT):
+        assert run() == 2
+    assert "runs/x is in use by another sbv process" in capsys.readouterr().err
+    assert [path.name for path in OUT.iterdir()] == ["run.lock"]
+
+
+@pytest.mark.parametrize("missing", ["engines", "models"])
+def test_a_missing_engine_or_model_exits_2_before_anything_is_created(
+    missing: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shutil.rmtree(missing)
+    assert run() == 2
+    assert "not found" in capsys.readouterr().err
+    assert not OUT.exists()
+
+
+def test_an_invalid_config_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    Path("config.toml").write_text(SETTINGS)
+    assert run() == 2
+    assert "cases" in capsys.readouterr().err
+
+
+def test_a_config_file_that_does_not_exist_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["run", "nope.toml"]) == 2
+    assert "nope.toml" in capsys.readouterr().err
+
+
+def test_out_defaults_to_runs_and_the_config_name() -> None:
+    assert main(["run", "config.toml"]) == 0
+    assert Path("runs/config/records.jsonl").is_file()
+
+
+def test_dry_run_prints_one_command_per_config_and_starts_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = Path("config.toml").read_text().replace('"off"\npar', '["off", "on"]\npar')
+    Path("config.toml").write_text(text)
+
+    def no_processes(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("--dry-run started a process")
+
+    monkeypatch.setattr(subprocess, "Popen", no_processes)
+    assert main(["run", "config.toml", "--out", str(OUT), "--dry-run"]) == 0
+    commands = [line for line in capsys.readouterr().out.splitlines() if not line.startswith("#")]
+    assert len(commands) == 2
+    for command, flash in zip(commands, ["off", "on"], strict=True):
+        assert command.startswith(
+            f"engines/{COMMIT[:12]}/cpu/bin/llama-server --model models/tiny.gguf "
+            f"--host 127.0.0.1 --port PORT --flash-attn {flash} "
+        )
+        assert "--slot-save-path runs/x/slots --log-verbosity 4" in command
+    assert not OUT.exists()
+
+
+def start_sbv() -> "subprocess.Popen[bytes]":
+    script = "import sys; from sbv.cli import main; sys.exit(main(sys.argv[1:]))"
+    command = [sys.executable, "-c", script, "run", "config.toml", "--out", str(OUT)]
+    return subprocess.Popen(command, env=os.environ)
+
+
+def wait_for(condition: Callable[[], object]) -> None:
+    deadline = time.monotonic() + 30
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.05)
+
+
+def test_sigkill_then_restart_gives_one_complete_record_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FAKE_MODE", "health_delay")
+    process = start_sbv()
+    try:
+        wait_for(records)
+    finally:
+        process.kill()
+        process.wait()
+    assert len(records()) < 4
+    wait_for(lambda: not any(is_running(pid) for pid in server_pids()))
+    assert run() == 0
+    assert [r["seq"] for r in records()] == [0, 1, 2, 3]
+
+
+def test_sigint_exits_130_and_leaves_no_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_MODE", "hang")
+    process = start_sbv()
+    try:
+
+        def request_in_flight() -> bool:
+            logs = (OUT / "logs").glob("*.log")
+            return any("request /tokenize" in path.read_text() for path in logs)
+
+        wait_for(request_in_flight)
+        process.send_signal(signal.SIGINT)
+        assert process.wait(timeout=30) == 130
+    finally:
+        process.kill()
+        process.wait()
+    assert server_pids()
+    assert not any(is_running(pid) for pid in server_pids())
+    assert records() == []

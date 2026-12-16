@@ -251,7 +251,7 @@ def load_experiment(path: Path, manifest: Path) -> Experiment:
 
 
 def server_argv(
-    server: ServerSettings, *, binary: Path, model: Path, port: int, slot_dir: Path
+    server: ServerSettings, *, binary: Path, model: Path, port: int | str, slot_dir: Path
 ) -> list[str]:
     """Full llama-server command line. Nothing that can change state is left to a default."""
 
