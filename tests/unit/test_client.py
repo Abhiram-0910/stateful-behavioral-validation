@@ -128,3 +128,28 @@ def test_slot_erase(connect: Connect, tmp_path: Path) -> None:
     with connect() as client:
         assert client.erase_slot() == 9
     assert requests_seen(tmp_path) == [("/slots/0?action=erase", {})]
+
+
+@pytest.mark.parametrize(
+    ("mode", "body"),
+    [
+        ("malformed_json", b'{"content": "ab", "tokens": [100,'),
+        (
+            "missing_probs",
+            b'{"content": "ab", "tokens": [100, 101], "stop_type": "limit", '
+            b'"tokens_evaluated": 3, "tokens_cached": 0}',
+        ),
+    ],
+)
+def test_malformed_completion_carries_the_raw_body(
+    connect: Connect, mode: str, body: bytes
+) -> None:
+    with connect(mode) as client, pytest.raises(MalformedResponse) as info:
+        client.completion((1,), REQUEST)
+    assert info.value.body == body
+
+
+def test_malformed_tokenize_reply_carries_the_raw_body(connect: Connect) -> None:
+    with connect("bad_tokens") as client, pytest.raises(MalformedResponse) as info:
+        client.tokenize("hello", add_special=True, parse_special=False)
+    assert info.value.body == b'{"tokens": ["one"]}'

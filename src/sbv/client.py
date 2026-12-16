@@ -7,9 +7,11 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 from sbv.config import RunSettings, ServerSettings
+
+_T = TypeVar("_T")
 
 # A connection can drop a moment before the dying process becomes reapable.
 _CRASH_GRACE_S = 2.0
@@ -31,6 +33,9 @@ class RequestFailed(ClientError):
 
 class MalformedResponse(ClientError):
     """llama-server answered with something that is not a valid reply."""
+
+    # The reply exactly as received. It is the evidence, and the message only excerpts it.
+    body: bytes = b""
 
 
 class EngineCrashed(ClientError):
@@ -243,6 +248,12 @@ def parse_completion(reply: object) -> Completion:
     )
 
 
+def _parse_tokenize(reply: object) -> tuple[int, ...]:
+    if not isinstance(reply, dict):
+        raise MalformedResponse(f"tokenize reply is not an object: {reply!r}")
+    return _token_ids(reply)
+
+
 def completion_request(run: RunSettings, server: ServerSettings) -> dict[str, Any]:
     """Request fields for greedy decoding. With n_probs set, temperature 0 is what makes it so."""
     return {
@@ -265,14 +276,11 @@ class Client:
 
     def tokenize(self, text: str, *, add_special: bool, parse_special: bool) -> tuple[int, ...]:
         body = {"content": text, "add_special": add_special, "parse_special": parse_special}
-        reply = self._post("/tokenize", body)
-        if not isinstance(reply, dict):
-            raise MalformedResponse(f"tokenize reply is not an object: {reply!r}")
-        return _token_ids(reply)
+        return self._request("/tokenize", body, _parse_tokenize)
 
     def completion(self, prompt_token_ids: Sequence[int], request: Mapping[str, Any]) -> Completion:
         body = {"prompt": list(prompt_token_ids), **request}
-        return parse_completion(self._post("/completion", body))
+        return self._request("/completion", body, parse_completion)
 
     def save_slot(self, filename: str) -> int:
         return self._slot("save", {"filename": filename}, "n_saved")
@@ -284,19 +292,33 @@ class Client:
         return self._slot("erase", {}, "n_erased")
 
     def _slot(self, action: str, body: Mapping[str, str], count_key: str) -> int:
-        reply = self._post(f"/slots/0?action={action}", body)
-        if not isinstance(reply, dict):
-            raise MalformedResponse(f"slot {action} reply is not an object: {reply!r}")
-        count: int = _field(reply, count_key, int)
-        return count
+        def parse(reply: object) -> int:
+            if not isinstance(reply, dict):
+                raise MalformedResponse(f"slot {action} reply is not an object: {reply!r}")
+            count: int = _field(reply, count_key, int)
+            return count
 
-    def _post(self, path: str, body: Mapping[str, Any]) -> object:
+        return self._request(f"/slots/0?action={action}", body, parse)
+
+    def _request(self, path: str, body: Mapping[str, Any], parse: Callable[[object], _T]) -> _T:
+        raw = self._post(path, body)
+        try:
+            try:
+                reply: object = json.loads(raw)
+            except ValueError as error:
+                raise MalformedResponse(f"{path} returned invalid JSON: {raw[:200]!r}") from error
+            return parse(reply)
+        except MalformedResponse as error:
+            error.body = raw
+            raise
+
+    def _post(self, path: str, body: Mapping[str, Any]) -> bytes:
         request = urllib.request.Request(
             self._base + path, json.dumps(body).encode(), {"Content-Type": "application/json"}
         )
         try:
             with _opener.open(request, timeout=self._timeout_s) as response:
-                raw = response.read()
+                raw: bytes = response.read()
         except urllib.error.HTTPError as error:
             detail = error.read().decode(errors="replace")
             raise RequestFailed(f"{path} returned HTTP {error.code}: {detail}") from error
@@ -306,11 +328,7 @@ class Client:
                 message = f"{path} got no reply within {self._timeout_s} s"
                 raise RequestTimeout(message) from error
             raise self._connection_error(path, error) from error
-        try:
-            reply: object = json.loads(raw)
-        except ValueError as error:
-            raise MalformedResponse(f"{path} returned invalid JSON: {raw[:200]!r}") from error
-        return reply
+        return raw
 
     def _connection_error(self, path: str, error: Exception) -> ClientError:
         deadline = time.monotonic() + _CRASH_GRACE_S

@@ -233,7 +233,9 @@ beside the token ids. The token ids are authoritative; the text is there for rea
 token `i`, or where alignment is ambiguous (next section).
 
 **Error records** carry `status: "error"`, `error: {type, message, turn_index, exit_code,
-log_tail}`, and the turns completed before the failure. They are data. Resume never retries
+log_tail, response_body}`, and the turns completed before the failure. For a
+`MalformedResponse`, `response_body` is the path, relative to the run directory, of the raw
+reply saved under `logs/`; otherwise it is null. They are data. Resume never retries
 them, and `sbv run` exits 1 if any case failed.
 
 ## Token/probability alignment (`client.py`)
