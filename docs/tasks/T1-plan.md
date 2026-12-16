@@ -267,6 +267,13 @@ Every turn stores `alignment: "exact" | "utf8_gaps" | "ambiguous"`, the null ind
 ambiguous indexes, so T4 can count them. Skips, trailing tokens and a missing key accepted
 under rules 2–4 are `utf8_gaps`, never an engine error.
 
+A probability that is NaN in the engine arrives as `"logprob": null`, on an entry or on one
+of its `top_logprobs` candidates. The turn is still completed: the value is stored as null
+and the token index is listed in `non_finite_indexes`. Where the owner of such an entry is
+ambiguous, every index that may own it is listed. `null_indexes` keeps its meaning, tokens
+with no entry assigned. A `logprob` that is absent or has any other type is
+`MalformedResponse`.
+
 ## Run manifest and machine fingerprint
 
 `runs/<name>/manifest.json` is written once, at the start of a run:

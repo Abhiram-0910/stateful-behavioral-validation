@@ -50,6 +50,7 @@ class Completion:
     alignment: str
     null_indexes: tuple[int, ...]
     ambiguous_indexes: tuple[int, ...]
+    non_finite_indexes: tuple[int, ...]
     stop_type: str
     tokens_evaluated: int
     tokens_cached: int
@@ -83,8 +84,12 @@ def _may_follow_skipped_tokens(text: bytes) -> bool:
 class _Entry:
     token: int
     text: bytes
-    logprob: float
+    logprob: float | None
     top_logprobs: tuple[dict[str, Any], ...]
+
+    @property
+    def non_finite(self) -> bool:
+        return self.logprob is None or any(c["logprob"] is None for c in self.top_logprobs)
 
 
 def _field(table: Mapping[str, Any], key: str, kind: type | tuple[type, ...]) -> Any:
@@ -101,20 +106,31 @@ def _token_ids(table: Mapping[str, Any]) -> tuple[int, ...]:
     return tuple(tokens)
 
 
+def _logprob(table: Mapping[str, Any]) -> float | None:
+    # A NaN in the engine arrives as null, because its JSON library writes it that way.
+    if "logprob" in table and table["logprob"] is None:
+        return None
+    return float(_field(table, "logprob", (int, float)))
+
+
+def _candidate(raw: object) -> dict[str, Any]:
+    try:
+        if not isinstance(raw, dict):
+            raise MalformedResponse("not an object")
+        return {"id": _field(raw, "id", int), "logprob": _logprob(raw)}
+    except MalformedResponse as error:
+        message = f"field 'top_logprobs' has a bad candidate {raw!r}: {error}"
+        raise MalformedResponse(message) from error
+
+
 def _entry(raw: object) -> _Entry:
     if not isinstance(raw, dict):
         raise MalformedResponse(f"probability entry is not an object: {raw!r}")
     values = _field(raw, "bytes", list)
     if not all(type(value) is int and 0 <= value <= 255 for value in values):
         raise MalformedResponse(f"field 'bytes' is not a list of bytes: {values!r}")
-    top = []
-    for candidate in _field(raw, "top_logprobs", list):
-        if not isinstance(candidate, dict) or not {"id", "logprob"} <= candidate.keys():
-            raise MalformedResponse(f"field 'top_logprobs' has a bad candidate: {candidate!r}")
-        logprob = float(_field(candidate, "logprob", (int, float)))
-        top.append({"id": _field(candidate, "id", int), "logprob": logprob})
-    logprob = float(_field(raw, "logprob", (int, float)))
-    return _Entry(_field(raw, "id", int), bytes(values), logprob, tuple(top))
+    top = tuple(_candidate(candidate) for candidate in _field(raw, "top_logprobs", list))
+    return _Entry(_field(raw, "id", int), bytes(values), _logprob(raw), top)
 
 
 def _positions(
@@ -171,8 +187,9 @@ def _without_entry(
 
 def _align(
     tokens: Sequence[int], entries: Sequence[_Entry], content: str
-) -> tuple[list[_Entry | None], list[int]]:
-    """The entry for each token, or None, and the indexes where the owner is ambiguous."""
+) -> tuple[list[_Entry | None], list[int], list[int]]:
+    """The entry for each token, or None; the indexes where the owner is ambiguous; and the
+    indexes that may own an entry with a non-finite logprob."""
     # Tokens left without any entry at the end mean the text ended inside a character,
     # which the server's JSON encoder always turns into U+FFFD.
     may_trail = "�" in content
@@ -192,7 +209,8 @@ def _align(
             assigned[index] = candidates[0]
         else:
             ambiguous.append(index)
-    return assigned, sorted(ambiguous)
+    non_finite = [i for i, candidates in owners.items() if any(e.non_finite for e in candidates)]
+    return assigned, sorted(ambiguous), sorted(non_finite)
 
 
 def parse_completion(reply: object) -> Completion:
@@ -207,7 +225,7 @@ def parse_completion(reply: object) -> Completion:
         else []
     )
     entries = [_entry(raw) for raw in raw_entries]
-    assigned, ambiguous = _align(tokens, entries, content)
+    assigned, ambiguous, non_finite = _align(tokens, entries, content)
     nulls = tuple(i for i, entry in enumerate(assigned) if entry is None)
     alignment = "ambiguous" if ambiguous else "utf8_gaps" if nulls else "exact"
     return Completion(
@@ -218,6 +236,7 @@ def parse_completion(reply: object) -> Completion:
         alignment=alignment,
         null_indexes=nulls,
         ambiguous_indexes=tuple(ambiguous),
+        non_finite_indexes=tuple(non_finite),
         stop_type=_field(reply, "stop_type", str),
         tokens_evaluated=_field(reply, "tokens_evaluated", int),
         tokens_cached=_field(reply, "tokens_cached", int),

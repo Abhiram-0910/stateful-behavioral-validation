@@ -203,14 +203,52 @@ def test_missing_reply_field_is_named(field: str) -> None:
         ("id", "100"),
         ("bytes", "a"),
         ("bytes", [256]),
-        ("logprob", None),
+        ("logprob", "-0.5"),
+        ("logprob", True),
         ("top_logprobs", None),
         ("top_logprobs", [{"id": A}]),
+        ("top_logprobs", [{"id": A, "logprob": "-0.5"}]),
+        ("top_logprobs", [{"id": A, "logprob": False}]),
     ],
 )
 def test_bad_entry_field_is_malformed(field: str, value: Any) -> None:
     with pytest.raises(MalformedResponse, match=field):
         parse([A], [{**entry(A, b"a"), field: value}], "a")
+
+
+def test_absent_logprob_is_malformed() -> None:
+    raw = entry(A, b"a")
+    del raw["logprob"]
+    with pytest.raises(MalformedResponse, match="logprob"):
+        parse([A], [raw], "a")
+
+
+def test_finite_logprobs_have_no_non_finite_indexes() -> None:
+    assert parse([A], [entry(A, b"a", -0.1)], "a").non_finite_indexes == ()
+
+
+def test_null_logprob_is_nan_in_the_engine_and_the_turn_completes() -> None:
+    nan = {**entry(B, b"b"), "logprob": None}
+    result = parse([A, B], [entry(A, b"a", -0.1), nan], "ab")
+    assert result.alignment == "exact"
+    assert result.logprobs == (-0.1, None)
+    assert result.null_indexes == ()
+    assert result.non_finite_indexes == (1,)
+
+
+def test_null_logprob_of_a_top_candidate_is_kept_as_null() -> None:
+    top = [{"id": A, "logprob": -0.1}, {"id": B, "logprob": None}]
+    result = parse([A], [{**entry(A, b"a", -0.1), "top_logprobs": top}], "a")
+    assert result.logprobs == (-0.1,)
+    assert result.top_logprobs == (({"id": A, "logprob": -0.1}, {"id": B, "logprob": None}),)
+    assert result.non_finite_indexes == (0,)
+
+
+def test_non_finite_entry_with_two_possible_owners_marks_both() -> None:
+    nan = {**entry(132, b"\xe3\x81\x81"), "logprob": None}
+    result = parse([E3, 132, 132, E3], [nan], "ぁ�")
+    assert result.ambiguous_indexes == (1, 2)
+    assert result.non_finite_indexes == (1, 2)
 
 
 @pytest.mark.parametrize("body", [[], "text", None])
