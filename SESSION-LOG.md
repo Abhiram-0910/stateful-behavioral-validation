@@ -2,6 +2,19 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-17 — T6 Candidate #10 reproduction — *Antigravity*
+
+**Done**
+- Downloaded `tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf` via `scripts/download_models.sh`.
+- Added `regressions/10/repro.py` reproducing Candidate #10 (PR #30295, busy pinned `id_slot` overwritten from RAM prompt cache) on CPU with `sbv.server.Server` and `sbv.client.Client`.
+- Ran 3 fresh runs on buggy `69f201a2051e` (3/3 diverged at token 2: `964` vs `1431`, `logprob_diff=0.764645`) and 3 fresh runs on fixed `23b0202a189c` (0/3 diverged, `max_logprob_diff=0.0`).
+
+**Decided**
+- Initial run with `add_special=True` on both `story` and `bread` hit a 1-token shared `BOS` cache entry (`cached n_tokens = 1`) that flipped a `0.0195` logprob near-tie at token 50 even on fixed `23b0202a189c`; switched `story`/`followup` tokenization to `add_special=False` (keeping `bread` at `add_special=True`) so the fixed commit isolates PR #30295 cleanly without changing prompt strings.
+
+**Not tested**
+- Candidates #5, #9, #3, #1, #6, and new T6 candidates (scoped to #10 only in this step).
+
 ## 2026-12-16 — PR #2 review fixes — *Antigravity*
 
 **Done**
