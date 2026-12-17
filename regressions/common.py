@@ -1,0 +1,315 @@
+"""Shared utilities for T6 regression reproduction scripts."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sbv.client import Completion
+from sbv.config import ServerSettings
+
+DEFAULT_N_PROBS = 5
+DEFAULT_SEED = 0
+_CHUNK_BYTES = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Provenance:
+    engine_commit: str
+    binary_sha256: str
+    model_sha256: str
+
+
+@dataclass(frozen=True)
+class RunArtifacts:
+    out_json: Path
+    baseline_log: Path
+    stateful_log: Path
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(_CHUNK_BYTES):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_provenance(server_bin: Path, model_path: Path) -> Provenance:
+    binary_sha = sha256_file(server_bin)
+    model_sha = sha256_file(model_path)
+    build_info_path = server_bin.parent.parent / "build-info.json"
+    engine_commit = "unknown"
+    if build_info_path.is_file():
+        info = json.loads(build_info_path.read_text(encoding="utf-8"))
+        recorded_sha = info.get("binary_sha256")
+        if recorded_sha is not None and recorded_sha != binary_sha:
+            raise RuntimeError(
+                f"binary_sha256 mismatch for {server_bin}: "
+                f"computed {binary_sha}, build-info.json has {recorded_sha}"
+            )
+        commit_val = info.get("commit")
+        if isinstance(commit_val, str) and commit_val:
+            engine_commit = commit_val
+    return Provenance(
+        engine_commit=engine_commit,
+        binary_sha256=binary_sha,
+        model_sha256=model_sha,
+    )
+
+
+def settings(
+    *,
+    parallel: int = 1,
+    cache_ram: int = 0,
+    cache_prompt: bool = False,
+    **overrides: Any,
+) -> ServerSettings:
+    params: dict[str, Any] = {
+        "flash_attn": "off",
+        "parallel": parallel,
+        "fit": "off",
+        "kv_unified": False,
+        "cache_ram": cache_ram,
+        "cache_prompt": cache_prompt,
+        "cache_idle_slots": False,
+        "context_shift": False,
+        "cache_reuse": 0,
+        "checkpoint_min_step": 8192,
+        "swa_full": False,
+        "ctx_checkpoints": 0,
+        "ctx_size": 4096,
+        "gpu_layers": 0,
+        "device": "none",
+        "threads": 8,
+        "batch_size": 512,
+        "ubatch_size": 512,
+        "cache_type_k": "f16",
+        "cache_type_v": "f16",
+    }
+    params.update(overrides)
+    return ServerSettings(**params)
+
+
+def greedy_params(
+    *,
+    cache_prompt: bool,
+    n_predict: int,
+    id_slot: int = 0,
+    stream: bool = False,
+    ignore_eos: bool = False,
+) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "n_predict": n_predict,
+        "temperature": 0.0,
+        "samplers": ["temperature"],
+        "seed": DEFAULT_SEED,
+        "n_probs": DEFAULT_N_PROBS,
+        "cache_prompt": cache_prompt,
+        "id_slot": id_slot,
+        "return_tokens": True,
+    }
+    if stream:
+        params["stream"] = True
+    if ignore_eos:
+        params["ignore_eos"] = True
+    return params
+
+
+def completion_to_dict(reply: Completion) -> dict[str, Any]:
+    return {
+        "generated_token_ids": list(reply.generated_token_ids),
+        "generated_text": reply.generated_text,
+        "logprobs": list(reply.logprobs),
+        "top_logprobs": [
+            list(entry) if entry is not None else None for entry in reply.top_logprobs
+        ],
+        "alignment": reply.alignment,
+        "stop_type": reply.stop_type,
+        "truncated": reply.truncated,
+        "tokens_evaluated": reply.tokens_evaluated,
+        "tokens_cached": reply.tokens_cached,
+    }
+
+
+def _parse_top_list(raw_top: object) -> list[dict[str, Any]]:
+    if not isinstance(raw_top, list):
+        return []
+    parsed: list[dict[str, Any]] = []
+    for item in raw_top:
+        if isinstance(item, dict) and "id" in item:
+            lp = item.get("logprob")
+            parsed.append(
+                {
+                    "id": int(item["id"]),
+                    "logprob": None if lp is None else float(lp),
+                }
+            )
+    return parsed
+
+
+def extract_chunk_top_logprobs(
+    chunk: Mapping[str, Any],
+) -> tuple[list[float | None], list[list[dict[str, Any]] | None]]:
+    probs = chunk.get("completion_probabilities")
+    if not isinstance(probs, list):
+        return [], []
+    logprobs: list[float | None] = []
+    top_lists: list[list[dict[str, Any]] | None] = []
+    for item in probs:
+        if not isinstance(item, dict):
+            continue
+        lp = item.get("logprob")
+        logprobs.append(None if lp is None else float(lp))
+        top_lists.append(_parse_top_list(item.get("top_logprobs")))
+    return logprobs, top_lists
+
+
+def _lookup_token_logprob(
+    top_entries: Sequence[Mapping[str, Any]] | None, token_id: int
+) -> float | None:
+    if not top_entries:
+        return None
+    for entry in top_entries:
+        if entry.get("id") == token_id:
+            lp = entry.get("logprob")
+            return None if lp is None else float(lp)
+    return None
+
+
+def _top1_minus_top2_margin(top_entries: Sequence[Mapping[str, Any]] | None) -> float | None:
+    if not top_entries:
+        return None
+    lps = sorted(
+        (float(e["logprob"]) for e in top_entries if e.get("logprob") is not None),
+        reverse=True,
+    )
+    if len(lps) < 2:
+        return None
+    return lps[0] - lps[1]
+
+
+def _max_same_token_diff(
+    baseline_logprobs: Sequence[float | None],
+    stateful_logprobs: Sequence[float | None],
+    limit: int,
+) -> float | None:
+    max_diff: float | None = None
+    count = min(limit, len(baseline_logprobs), len(stateful_logprobs))
+    for i in range(count):
+        b_lp = baseline_logprobs[i]
+        s_lp = stateful_logprobs[i]
+        if b_lp is None or s_lp is None:
+            continue
+        diff = abs(s_lp - b_lp)
+        if max_diff is None or diff > max_diff:
+            max_diff = diff
+    return max_diff
+
+
+def _first_divergence_details(
+    index: int,
+    base_tokens: Sequence[int],
+    state_tokens: Sequence[int],
+    base_side: tuple[Sequence[float | None], Sequence[Sequence[Mapping[str, Any]] | None]],
+    state_side: tuple[Sequence[float | None], Sequence[Sequence[Mapping[str, Any]] | None]],
+) -> dict[str, Any]:
+    b_lps, b_tops = base_side
+    s_lps, s_tops = state_side
+    b_tok = base_tokens[index]
+    s_tok = state_tokens[index]
+    b_top = b_tops[index] if index < len(b_tops) else None
+    s_top = s_tops[index] if index < len(s_tops) else None
+    return {
+        "token_index": index,
+        "baseline_token_id": b_tok,
+        "stateful_token_id": s_tok,
+        "baseline_token_logprob_on_baseline": b_lps[index] if index < len(b_lps) else None,
+        "baseline_token_logprob_on_stateful": _lookup_token_logprob(s_top, b_tok),
+        "stateful_token_logprob_on_baseline": _lookup_token_logprob(b_top, s_tok),
+        "stateful_token_logprob_on_stateful": s_lps[index] if index < len(s_lps) else None,
+        "baseline_top1_minus_top2_margin": _top1_minus_top2_margin(b_top),
+        "stateful_top1_minus_top2_margin": _top1_minus_top2_margin(s_top),
+    }
+
+
+def compare_runs(
+    base_tokens: Sequence[int],
+    base_side: tuple[Sequence[float | None], Sequence[Sequence[Mapping[str, Any]] | None]],
+    state_tokens: Sequence[int],
+    state_side: tuple[Sequence[float | None], Sequence[Sequence[Mapping[str, Any]] | None]],
+) -> dict[str, Any]:
+    n_cmp = min(len(base_tokens), len(state_tokens))
+    first_div_idx: int | None = None
+    for i in range(n_cmp):
+        if base_tokens[i] != state_tokens[i]:
+            first_div_idx = i
+            break
+
+    first_div = (
+        _first_divergence_details(first_div_idx, base_tokens, state_tokens, base_side, state_side)
+        if first_div_idx is not None
+        else None
+    )
+    prefix_limit = first_div_idx if first_div_idx is not None else n_cmp
+    max_same_diff = _max_same_token_diff(base_side[0], state_side[0], prefix_limit)
+    return {
+        "tokens_match": first_div is None and len(base_tokens) == len(state_tokens),
+        "compared_tokens": n_cmp,
+        "baseline_count": len(base_tokens),
+        "stateful_count": len(state_tokens),
+        "max_same_token_logprob_diff_before_divergence": max_same_diff,
+        "first_divergence": first_div,
+    }
+
+
+def build_run_artifacts(out_path: Path, run_index: int, total_runs: int) -> RunArtifacts:
+    out_dir = out_path.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = out_path.stem
+    suffix = out_path.suffix or ".json"
+    out_json = out_path if total_runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
+    base_log = out_dir / f"{stem}-run{run_index}-baseline.log"
+    state_log = out_dir / f"{stem}-run{run_index}-stateful.log"
+    return RunArtifacts(out_json=out_json, baseline_log=base_log, stateful_log=state_log)
+
+
+def write_record(out_path: Path, record: Mapping[str, Any]) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+
+def run_fresh_trials(
+    *,
+    out_path: Path,
+    runs: int,
+    execute_one: Callable[[RunArtifacts], dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if runs < 1:
+        raise ValueError(f"--runs must be >= 1, got {runs}")
+    records: list[dict[str, Any]] = []
+    for run_index in range(1, runs + 1):
+        artifacts = build_run_artifacts(out_path, run_index, runs)
+        record = execute_one(artifacts)
+        write_record(artifacts.out_json, record)
+        records.append(record)
+        summary = {
+            "run": run_index,
+            "out": artifacts.out_json.name,
+            "baseline_log": artifacts.baseline_log.name,
+            "stateful_log": artifacts.stateful_log.name,
+            "engine_commit": record["engine_commit"],
+            "binary_sha256": record["binary_sha256"],
+            "model_sha256": record["model_sha256"],
+            "comparison": record["comparison"],
+        }
+        if "bos_prompts" in record:
+            summary["bos_prompts"] = record["bos_prompts"]
+        if isinstance(record.get("stateful"), dict) and "timing" in record["stateful"]:
+            summary["timing"] = record["stateful"]["timing"]
+        print(json.dumps(summary), flush=True)
+    return records

@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-17 — PR #6 review fixes for Candidate #10 — *Antigravity*
+
+**Done**
+- Extracted shared reproduction helpers into `regressions/common.py` (`settings`, `greedy_params`, `completion_to_dict`, `extract_chunk_top_logprobs`, `compare_runs`, `load_provenance`, `run_fresh_trials`) and refactored `regressions/10/repro.py` to run via `uv run python -m regressions.10.repro` with `--runs` and `--bos-prompts`.
+- Replaced cross-token log-prob differences with `max_same_token_logprob_diff_before_divergence`, cross-side token log-probs, and top-1 minus top-2 margins at `first_divergence`.
+- Added strict SSE error / HTTP / token-count (`>= 128`) assertions, `threading.Lock` mid-generation timing proof (`stream_tokens_when_pin_sent`, `pin_sent_at < last_stream_token_at`), persistent baseline/stateful server logs next to `--out`, and SHA-256/`build-info.json` provenance verification.
+- Reran 12 fresh trials (4 commands x 3 runs): default no-shared-BOS gave 3/3 token-2 divergence on `69f201a2051e` and 0/3 on `23b0202a189c` (`max_same_token_logprob_diff_before_divergence=0.0`); `--bos-prompts` gave 3/3 token-2 divergence on `69f201a2051e` and 3/3 token-50 divergence (`349` vs `350`, `baseline_top1_minus_top2_margin=0.002254`) on `23b0202a189c` due to the 1-token shared `BOS` cache entry.
+
 ## 2026-12-17 — T6 Candidate #10 reproduction — *Antigravity*
 
 **Done**

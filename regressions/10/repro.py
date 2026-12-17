@@ -7,303 +7,351 @@ import json
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sbv.client import Client, Completion
-from sbv.config import ServerSettings, server_argv
+from regressions.common import (
+    Provenance,
+    RunArtifacts,
+    compare_runs,
+    completion_to_dict,
+    extract_chunk_top_logprobs,
+    greedy_params,
+    load_provenance,
+    run_fresh_trials,
+    settings,
+)
+from sbv.client import Client
+from sbv.config import server_argv
 from sbv.server import Server
 
 STORY = "Once upon a time a dragon named Ember guarded a golden key in a deep cave. " * 8
 BREAD_PROMPT = "To bake bread, mix flour, water and salt, then"
 FOLLOWUP_PROMPT = STORY + "The dragon"
 N_PREDICT = 128
-N_PROBS = 5
-SEED = 0
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _settings(*, parallel: int, cache_ram: int, cache_prompt: bool) -> ServerSettings:
-    return ServerSettings(
-        flash_attn="off",
-        parallel=parallel,
-        fit="off",
-        kv_unified=False,
-        cache_ram=cache_ram,
-        cache_prompt=cache_prompt,
-        cache_idle_slots=False,
-        context_shift=False,
-        cache_reuse=0,
-        checkpoint_min_step=8192,
-        swa_full=False,
-        ctx_checkpoints=0,
-        ctx_size=4096,
-        gpu_layers=0,
-        device="none",
-        threads=8,
-        batch_size=512,
-        ubatch_size=512,
-        cache_type_k="f16",
-        cache_type_v="f16",
-    )
+@dataclass(frozen=True)
+class StreamContext:
+    base_url: str
+    bread_tokens: Sequence[int]
+    followup_tokens: Sequence[int]
+    client: Client
 
 
-def _greedy_params(*, cache_prompt: bool, n_predict: int, stream: bool = False) -> dict[str, Any]:
-    params: dict[str, Any] = {
-        "n_predict": n_predict,
-        "temperature": 0.0,
-        "samplers": ["temperature"],
-        "seed": SEED,
-        "n_probs": N_PROBS,
-        "cache_prompt": cache_prompt,
-        "id_slot": 0,
-        "return_tokens": True,
-    }
-    if stream:
-        params["stream"] = True
-        params["ignore_eos"] = True
-    else:
-        params["ignore_eos"] = True
-    return params
+class _TimingTracker:
+    def __init__(self, stream_started_at: float) -> None:
+        self._lock = threading.Lock()
+        self.stream_started_at = stream_started_at
+        self.first_stream_token_at: float | None = None
+        self.last_stream_token_at: float | None = None
+        self.stream_finished_at: float | None = None
+        self.stream_finished = False
+        self.stream_token_count = 0
+        self.stream_tokens_when_pin_sent = 0
+        self.pin_sent_at: float | None = None
+        self.pin_reply_at: float | None = None
+        self.stream_finished_when_pin_sent = False
+        self.stream_total_tokens_at_finish = 0
+
+    def record_tokens(self, count: int, now: float) -> int:
+        with self._lock:
+            if self.first_stream_token_at is None:
+                self.first_stream_token_at = now
+            self.last_stream_token_at = now
+            self.stream_token_count += count
+            return self.stream_token_count
+
+    def record_pin_sent(self) -> None:
+        with self._lock:
+            self.pin_sent_at = time.monotonic()
+            self.stream_tokens_when_pin_sent = self.stream_token_count
+            self.stream_finished_when_pin_sent = self.stream_finished
+
+    def record_pin_reply(self) -> None:
+        with self._lock:
+            self.pin_reply_at = time.monotonic()
+
+    def record_stream_finished(self) -> None:
+        with self._lock:
+            self.stream_finished_at = time.monotonic()
+            self.stream_finished = True
+            self.stream_total_tokens_at_finish = self.stream_token_count
+
+    def validate_and_export(self) -> dict[str, Any]:
+        with self._lock:
+            if self.first_stream_token_at is None or self.last_stream_token_at is None:
+                raise RuntimeError("stream closed with empty output")
+            if self.stream_finished_at is None:
+                raise RuntimeError("stream_finished_at was not recorded")
+            if self.pin_sent_at is None or self.pin_reply_at is None:
+                raise RuntimeError("pinned request did not complete")
+            if self.stream_tokens_when_pin_sent == 0:
+                raise RuntimeError("pin request sent before any stream token arrived")
+            if self.stream_finished_when_pin_sent:
+                raise RuntimeError("stream had already finished when pin request was sent")
+            if self.pin_sent_at >= self.last_stream_token_at:
+                raise RuntimeError(
+                    f"pin arrived too late: pin_sent_at={self.pin_sent_at:.6f} >= "
+                    f"last_stream_token_at={self.last_stream_token_at:.6f}"
+                )
+            t0 = self.stream_started_at
+            return {
+                "monotonic": {
+                    "stream_started_at": self.stream_started_at,
+                    "first_stream_token_at": self.first_stream_token_at,
+                    "pin_sent_at": self.pin_sent_at,
+                    "last_stream_token_at": self.last_stream_token_at,
+                    "stream_finished_at": self.stream_finished_at,
+                    "pin_reply_at": self.pin_reply_at,
+                },
+                "relative_s": {
+                    "first_stream_token": self.first_stream_token_at - t0,
+                    "pin_sent": self.pin_sent_at - t0,
+                    "last_stream_token": self.last_stream_token_at - t0,
+                    "stream_finished": self.stream_finished_at - t0,
+                    "pin_reply": self.pin_reply_at - t0,
+                },
+                "stream_tokens_when_pin_sent": self.stream_tokens_when_pin_sent,
+                "stream_finished_when_pin_sent": self.stream_finished_when_pin_sent,
+                "stream_total_tokens_at_finish": self.stream_total_tokens_at_finish,
+            }
 
 
-def _completion_to_dict(reply: Completion) -> dict[str, Any]:
-    return {
-        "generated_token_ids": list(reply.generated_token_ids),
-        "generated_text": reply.generated_text,
-        "logprobs": list(reply.logprobs),
-        "top_logprobs": [
-            list(entry) if entry is not None else None for entry in reply.top_logprobs
-        ],
-        "alignment": reply.alignment,
-        "stop_type": reply.stop_type,
-        "truncated": reply.truncated,
-        "tokens_evaluated": reply.tokens_evaluated,
-        "tokens_cached": reply.tokens_cached,
-    }
-
-
-def _extract_chunk_logprobs(chunk: Mapping[str, Any]) -> list[float | None]:
-    probs = chunk.get("completion_probabilities")
-    if not isinstance(probs, list):
-        return []
-    out: list[float | None] = []
-    for item in probs:
-        if isinstance(item, dict):
-            val = item.get("logprob")
-            out.append(None if val is None else float(val))
-    return out
+def _read_sse_chunks(
+    response: Any,
+    tracker: _TimingTracker,
+    on_first_token: threading.Event,
+    start_pin: Any,
+) -> list[dict[str, Any]]:
+    chunks: list[dict[str, Any]] = []
+    pin_started = False
+    for raw_line in response:
+        line = raw_line.decode("utf-8", errors="replace").strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if not payload or payload == "[DONE]":
+            continue
+        chunk: dict[str, Any] = json.loads(payload)
+        if "error" in chunk:
+            raise RuntimeError(f"SSE stream returned error chunk: {chunk['error']!r}")
+        chunks.append(chunk)
+        chunk_tokens = chunk.get("tokens")
+        if isinstance(chunk_tokens, list) and chunk_tokens:
+            total = tracker.record_tokens(len(chunk_tokens), time.monotonic())
+            if not pin_started and total > 0:
+                pin_started = True
+                start_pin()
+                on_first_token.wait(timeout=5.0)
+    return chunks
 
 
 def _stream_with_busy_pin(
-    base_url: str,
-    bread_tokens: Sequence[int],
-    followup_tokens: Sequence[int],
-    client: Client,
-) -> tuple[list[dict[str, Any]], dict[str, Any], float]:
+    ctx: StreamContext,
+) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     req_body = {
-        "prompt": list(bread_tokens),
-        **_greedy_params(cache_prompt=True, n_predict=N_PREDICT, stream=True),
+        "prompt": list(ctx.bread_tokens),
+        **greedy_params(cache_prompt=True, n_predict=N_PREDICT, stream=True, ignore_eos=True),
     }
     request = urllib.request.Request(
-        f"{base_url}/completion",
+        f"{ctx.base_url}/completion",
         json.dumps(req_body).encode(),
         {"Content-Type": "application/json"},
     )
-    chunks: list[dict[str, Any]] = []
     pin_result: dict[str, Any] = {}
     pin_error: list[BaseException] = []
+    pin_dispatched = threading.Event()
     pin_thread: threading.Thread | None = None
-    pin_sent_at = 0.0
+    tracker = _TimingTracker(time.monotonic())
 
     def send_pin() -> None:
         try:
-            reply = client.completion(
-                followup_tokens,
-                _greedy_params(cache_prompt=True, n_predict=4, stream=False),
+            tracker.record_pin_sent()
+            pin_dispatched.set()
+            reply = ctx.client.completion(
+                ctx.followup_tokens,
+                greedy_params(cache_prompt=True, n_predict=4, stream=False, ignore_eos=True),
             )
-            pin_result["reply"] = _completion_to_dict(reply)
+            tracker.record_pin_reply()
+            pin_result["reply"] = completion_to_dict(reply)
         except BaseException as exc:
+            pin_dispatched.set()
             pin_error.append(exc)
 
-    with _OPENER.open(request, timeout=300.0) as response:
-        for raw_line in response:
-            line = raw_line.decode("utf-8", errors="replace").strip()
-            if not line.startswith("data:"):
-                continue
-            payload = line[5:].strip()
-            if not payload or payload == "[DONE]":
-                continue
-            chunk: dict[str, Any] = json.loads(payload)
-            chunks.append(chunk)
-            if pin_thread is None and chunk.get("tokens"):
-                pin_sent_at = time.monotonic()
-                pin_thread = threading.Thread(target=send_pin, daemon=True)
-                pin_thread.start()
+    def start_pin() -> None:
+        nonlocal pin_thread
+        pin_thread = threading.Thread(target=send_pin, daemon=True)
+        pin_thread.start()
+
+    try:
+        with _OPENER.open(request, timeout=300.0) as response:
+            if getattr(response, "status", 200) != 200:
+                raise RuntimeError(f"SSE stream HTTP status {response.status}")
+            chunks = _read_sse_chunks(response, tracker, pin_dispatched, start_pin)
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"SSE stream failed: {exc}") from exc
+    finally:
+        tracker.record_stream_finished()
 
     if pin_thread is not None:
         pin_thread.join(timeout=300.0)
         if pin_thread.is_alive():
-            raise TimeoutError("pinned request thread did not finish within 300s")
+            raise RuntimeError("pinned request thread did not finish within 300s")
     if pin_error:
-        raise pin_error[0]
-    return chunks, pin_result, pin_sent_at
+        raise RuntimeError(f"pinned request failed: {pin_error[0]}") from pin_error[0]
+
+    timing = tracker.validate_and_export()
+    return chunks, pin_result, timing
 
 
-def _collect_stream_tokens(
+def _collect_stream_outputs(
     chunks: Sequence[Mapping[str, Any]],
-) -> tuple[list[int], list[float | None], str]:
+) -> tuple[list[int], list[float | None], list[list[dict[str, Any]] | None], str]:
     tokens: list[int] = []
     logprobs: list[float | None] = []
+    top_logprobs: list[list[dict[str, Any]] | None] = []
     text_parts: list[str] = []
     for chunk in chunks:
         chunk_tokens = chunk.get("tokens")
         if isinstance(chunk_tokens, list):
             tokens.extend(int(t) for t in chunk_tokens)
-        logprobs.extend(_extract_chunk_logprobs(chunk))
+        c_lps, c_tops = extract_chunk_top_logprobs(chunk)
+        logprobs.extend(c_lps)
+        top_logprobs.extend(c_tops)
         content = chunk.get("content")
         if isinstance(content, str):
             text_parts.append(content)
-    return tokens, logprobs, "".join(text_parts)
+    if not tokens:
+        raise RuntimeError("SSE stream closed with zero tokens")
+    if len(logprobs) != len(tokens) or len(top_logprobs) != len(tokens):
+        raise RuntimeError(
+            f"SSE token/probability count mismatch: {len(tokens)} tokens vs "
+            f"{len(logprobs)} logprob entries"
+        )
+    return tokens, logprobs, top_logprobs, "".join(text_parts)
 
 
-def _compare_runs(
-    baseline_tokens: Sequence[int],
-    baseline_logprobs: Sequence[float | None],
-    stateful_tokens: Sequence[int],
-    stateful_logprobs: Sequence[float | None],
+def _run_one_trial(
+    server_bin: Path,
+    model_path: Path,
+    provenance: Provenance,
+    artifacts: RunArtifacts,
+    *,
+    bos_prompts: bool,
 ) -> dict[str, Any]:
-    n_cmp = min(len(baseline_tokens), len(stateful_tokens))
-    first_div: dict[str, Any] | None = None
-    for i in range(n_cmp):
-        if baseline_tokens[i] != stateful_tokens[i]:
-            b_lp = baseline_logprobs[i] if i < len(baseline_logprobs) else None
-            s_lp = stateful_logprobs[i] if i < len(stateful_logprobs) else None
-            lp_diff = abs(s_lp - b_lp) if (b_lp is not None and s_lp is not None) else None
-            first_div = {
-                "token_index": i,
-                "baseline_token_id": baseline_tokens[i],
-                "stateful_token_id": stateful_tokens[i],
-                "baseline_logprob": b_lp,
-                "stateful_logprob": s_lp,
-                "logprob_diff": lp_diff,
-            }
-            break
+    artifacts.baseline_log.unlink(missing_ok=True)
+    artifacts.stateful_log.unlink(missing_ok=True)
 
-    max_lp_diff: float | None = None
-    n_lp = min(len(baseline_logprobs), len(stateful_logprobs))
-    for i in range(n_lp):
-        b_lp = baseline_logprobs[i]
-        s_lp = stateful_logprobs[i]
-        if b_lp is not None and s_lp is not None:
-            diff = abs(s_lp - b_lp)
-            if max_lp_diff is None or diff > max_lp_diff:
-                max_lp_diff = diff
-
-    return {
-        "tokens_match": first_div is None and len(baseline_tokens) == len(stateful_tokens),
-        "compared_tokens": n_cmp,
-        "baseline_count": len(baseline_tokens),
-        "stateful_count": len(stateful_tokens),
-        "first_divergence": first_div,
-        "max_logprob_diff": max_lp_diff,
-    }
-
-
-def run_repro(server_bin: Path, model_path: Path, out_path: Path) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="sbv_repro10_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="sbv_repro10_slots_") as tmp:
         tmp_dir = Path(tmp)
-        base_cfg = _settings(parallel=1, cache_ram=0, cache_prompt=False)
+        base_cfg = settings(parallel=1, cache_ram=0, cache_prompt=False)
         base_slots = tmp_dir / "base_slots"
         base_slots.mkdir()
-        base_log = tmp_dir / "base.log"
 
         with Server(
             lambda port: server_argv(
                 base_cfg, binary=server_bin, model=model_path, port=port, slot_dir=base_slots
             ),
-            log_path=base_log,
+            log_path=artifacts.baseline_log,
             startup_timeout_s=180.0,
             stop_timeout_s=10.0,
         ) as base_srv:
             base_client = Client(base_srv.port, 300.0, base_srv.exit_code)
-            story_tokens = base_client.tokenize(STORY, add_special=False, parse_special=False)
+            story_tokens = base_client.tokenize(STORY, add_special=bos_prompts, parse_special=False)
             bread_tokens = base_client.tokenize(BREAD_PROMPT, add_special=True, parse_special=False)
             followup_tokens = base_client.tokenize(
-                FOLLOWUP_PROMPT, add_special=False, parse_special=False
+                FOLLOWUP_PROMPT, add_special=bos_prompts, parse_special=False
             )
-            base_req = _greedy_params(cache_prompt=False, n_predict=N_PREDICT, stream=False)
+            base_req = greedy_params(cache_prompt=False, n_predict=N_PREDICT, ignore_eos=True)
             base_reply = base_client.completion(bread_tokens, base_req)
             base_argv = list(base_srv.argv)
 
-        state_cfg = _settings(parallel=2, cache_ram=1024, cache_prompt=True)
+        if len(base_reply.generated_token_ids) < N_PREDICT:
+            raise RuntimeError(
+                f"baseline generated {len(base_reply.generated_token_ids)} tokens (< {N_PREDICT})"
+            )
+
+        state_cfg = settings(parallel=2, cache_ram=1024, cache_prompt=True)
         state_slots = tmp_dir / "state_slots"
         state_slots.mkdir()
-        state_log = tmp_dir / "state.log"
 
         with Server(
             lambda port: server_argv(
                 state_cfg, binary=server_bin, model=model_path, port=port, slot_dir=state_slots
             ),
-            log_path=state_log,
+            log_path=artifacts.stateful_log,
             startup_timeout_s=180.0,
             stop_timeout_s=10.0,
         ) as state_srv:
             state_client = Client(state_srv.port, 300.0, state_srv.exit_code)
-            prime_req = _greedy_params(cache_prompt=True, n_predict=4, stream=False)
+            prime_req = greedy_params(cache_prompt=True, n_predict=4, ignore_eos=True)
             prime_reply = state_client.completion(story_tokens, prime_req)
-            chunks, pin_result, _ = _stream_with_busy_pin(
-                f"http://127.0.0.1:{state_srv.port}",
-                bread_tokens,
-                followup_tokens,
-                state_client,
+            chunks, pin_result, timing = _stream_with_busy_pin(
+                StreamContext(
+                    base_url=f"http://127.0.0.1:{state_srv.port}",
+                    bread_tokens=bread_tokens,
+                    followup_tokens=followup_tokens,
+                    client=state_client,
+                )
             )
             state_argv = list(state_srv.argv)
-            state_log_tail = state_srv.log_tail()
 
-    stateful_tokens, stateful_logprobs, stateful_text = _collect_stream_tokens(chunks)
-    comparison = _compare_runs(
+    state_tokens, state_lps, state_tops, state_text = _collect_stream_outputs(chunks)
+    if len(state_tokens) < N_PREDICT:
+        raise RuntimeError(f"stateful generated {len(state_tokens)} tokens (< {N_PREDICT})")
+
+    comparison = compare_runs(
         base_reply.generated_token_ids,
-        base_reply.logprobs,
-        stateful_tokens,
-        stateful_logprobs,
+        (base_reply.logprobs, base_reply.top_logprobs),
+        state_tokens,
+        (state_lps, state_tops),
     )
 
-    record = {
+    return {
         "candidate": 10,
+        "bos_prompts": bos_prompts,
+        "engine_commit": provenance.engine_commit,
+        "binary_sha256": provenance.binary_sha256,
+        "model_sha256": provenance.model_sha256,
         "server_bin": str(server_bin),
         "model": str(model_path),
+        "baseline_log": artifacts.baseline_log.name,
+        "stateful_log": artifacts.stateful_log.name,
         "prompts": {
-            "story_tokens": story_tokens,
-            "bread_tokens": bread_tokens,
-            "followup_tokens": followup_tokens,
+            "story_tokens": list(story_tokens),
+            "bread_tokens": list(bread_tokens),
+            "followup_tokens": list(followup_tokens),
         },
         "state_free": {
             "argv": base_argv,
             "request": base_req,
-            "reply": _completion_to_dict(base_reply),
+            "reply": completion_to_dict(base_reply),
         },
         "stateful": {
             "argv": state_argv,
             "prime_request": prime_req,
-            "prime_reply": _completion_to_dict(prime_reply),
-            "stream_request": _greedy_params(cache_prompt=True, n_predict=N_PREDICT, stream=True),
+            "prime_reply": completion_to_dict(prime_reply),
+            "stream_request": greedy_params(
+                cache_prompt=True, n_predict=N_PREDICT, stream=True, ignore_eos=True
+            ),
             "stream_chunks": chunks,
-            "stream_tokens": stateful_tokens,
-            "stream_logprobs": stateful_logprobs,
-            "stream_text": stateful_text,
-            "pin_request": _greedy_params(cache_prompt=True, n_predict=4, stream=False),
+            "stream_tokens": state_tokens,
+            "stream_logprobs": state_lps,
+            "stream_top_logprobs": state_tops,
+            "stream_text": state_text,
+            "pin_request": greedy_params(cache_prompt=True, n_predict=4, ignore_eos=True),
             "pin_reply": pin_result.get("reply"),
-            "log_tail": state_log_tail,
+            "timing": timing,
         },
         "comparison": comparison,
     }
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    return record
 
 
 def main() -> None:
@@ -311,11 +359,22 @@ def main() -> None:
     parser.add_argument("--server-bin", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--bos-prompts", action="store_true")
     args = parser.parse_args()
 
-    record = run_repro(args.server_bin, args.model, args.out)
-    cmp = record["comparison"]
-    print(json.dumps(cmp))
+    provenance = load_provenance(args.server_bin, args.model)
+    run_fresh_trials(
+        out_path=args.out,
+        runs=args.runs,
+        execute_one=lambda artifacts: _run_one_trial(
+            args.server_bin,
+            args.model,
+            provenance,
+            artifacts,
+            bos_prompts=args.bos_prompts,
+        ),
+    )
 
 
 if __name__ == "__main__":
