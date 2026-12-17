@@ -119,8 +119,11 @@ def _check_order(case_id: str, steps: Sequence[Step]) -> None:
     for index, name in enumerate(names):
         if name in ("restore", "corrupt") and "save" not in names[:index]:
             raise ConfigError(f"case {case_id}: step {index} ({name}) needs an earlier save")
-        if name == "corrupt" and "restore" not in names[index:]:
-            raise ConfigError(f"case {case_id}: step {index} (corrupt) needs a later restore")
+        # A save before the restore would overwrite the corrupted file.
+        following = (n for n in names[index + 1 :] if n in ("save", "restore"))
+        if name == "corrupt" and next(following, None) != "restore":
+            message = f"step {index} (corrupt) needs a later restore, with no save between them"
+            raise ConfigError(f"case {case_id}: {message}")
 
 
 def _steps(case_id: str, table: Mapping[str, Any]) -> tuple[Step, ...]:

@@ -134,11 +134,28 @@ def test_each_bad_step_is_named(bad: Any, message: str) -> None:
             ["complete", "save", "corrupt", "complete"],
             r"case c: step 2 \(corrupt\) needs a later restore",
         ),
+        (
+            # The second save would overwrite the corrupted file before the restore reads it.
+            ["complete", "save", "corrupt", "save", "restore", "complete"],
+            r"case c: step 2 \(corrupt\) needs a later restore, with no save between them",
+        ),
     ],
 )
 def test_each_bad_order_is_named(order: list[str], message: str) -> None:
     with pytest.raises(ConfigError, match=message):
         steps(*sequence(order))
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        ["complete", "save", "corrupt", "restore", "complete"],
+        ["complete", "save", "corrupt", "corrupt", "erase", "restore", "complete"],
+        ["complete", "save", "corrupt", "restore", "save", "restore", "complete"],
+    ],
+)
+def test_a_corrupt_followed_by_its_restore_is_accepted(order: list[str]) -> None:
+    assert [s.do for s in steps(*sequence(order)).steps] == order
 
 
 @pytest.mark.parametrize(
