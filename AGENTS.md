@@ -95,6 +95,10 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pyt
 - Branches: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 - Conventional commits, imperative mood: `feat: add slot restore to engine runner`.
 - Pull requests are squash-merged, so the PR title is also a conventional commit.
+- Finished work belongs to the project lead. In a contributor's pull request, do not change
+  existing files under `src/`, `tests/`, `configs/`, `docs/tasks/` or `.github/`, unless your
+  task's specification names the file. Never edit or remove another person's entry in
+  `SESSION-LOG.md`, including when you resolve a conflict. CI checks this.
 - Never force-push `main`. Never add AI-attribution trailers to commits.
 
 ## Never commit
