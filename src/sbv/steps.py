@@ -15,6 +15,7 @@ from sbv.errors import ProbeError
 from sbv.hashing import sha256_file
 from sbv.records import error_record, turn_record
 from sbv.server import Server, ServerError
+from sbv.slotfile import corrupt
 
 # The engine's answer to a slot file it will not load (server-context.cpp:3318).
 _REFUSED_RESTORE = "Unable to restore slot: "
@@ -186,7 +187,8 @@ def run_case(case: Case, setup: CaseSetup) -> CaseResult:
             if isinstance(step, Complete):
                 _complete(state, step)
             elif isinstance(step, Corrupt):
-                raise ProbeError("the corrupt step is not implemented yet")
+                path = setup.out / "slots" / state.slot_file
+                state.events.append(corrupt(path, step.offset, step.xor))
             else:
                 _ACTIONS[step.do](state)
 

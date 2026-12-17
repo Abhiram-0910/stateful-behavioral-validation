@@ -75,6 +75,7 @@ def _turn(text: str) -> str:
 
 
 C = '{ do = "complete", text = "x" }'
+CORRUPT_LAST = '{ do = "corrupt", offset = -1, xor = 255 }'
 SAVE, ERASE, RESTART, RESTORE = (
     f'{{ do = "{do}" }}' for do in ("save", "erase", "restart", "restore")
 )
@@ -293,15 +294,51 @@ def test_a_refused_restore_is_recorded_and_the_case_goes_on() -> None:
 def test_a_restore_that_fails_otherwise_is_an_error_record_with_its_pending_events(
     case_id: str, error_type: str, exit_code: int | None
 ) -> None:
-    write_steps((case_id, [C, SAVE, ERASE, RESTORE, C]))
+    write_steps((case_id, [C, SAVE, CORRUPT_LAST, ERASE, RESTORE, C]))
     assert run() == 1
     record = only_record()
     assert record["status"] == "error"
     assert len(record["turns"]) == 1
     error = record["error"]
     assert (error["type"], error["exit_code"], error["turn_index"]) == (error_type, exit_code, 0)
-    assert [e["event"] for e in record["pending_events"]] == ["save", "erase", "restore"]
+    events = ["save", "corrupt", "erase", "restore"]
+    assert [e["event"] for e in record["pending_events"]] == events
     assert record["pending_events"][-1] == {"event": "restore", "accepted": None}
+
+
+def test_a_corrupted_header_is_refused_and_the_case_goes_on() -> None:
+    write_steps(("c", [C, SAVE, '{ do = "corrupt", offset = 0, xor = 255 }', ERASE, RESTORE, C]))
+    assert run() == 0
+    record = only_record()
+    slot = OUT / "slots" / f"{record['config_id']}.c.0.slot"
+    save, corrupt, _erase, restore = record["turns"][1]["state_events"]
+    assert corrupt == {
+        "event": "corrupt",
+        "filename": slot.name,
+        "changes": [{"offset": 0, "old": ord("g"), "new": ord("g") ^ 255}],
+        "sha256_before": save["sha256"],
+        "sha256_after": hashlib.sha256(slot.read_bytes()).hexdigest(),
+    }
+    assert restore["accepted"] is False
+    assert record["turns"][1]["cache_n_expected"] == 0
+
+
+def test_a_corrupted_payload_byte_is_restored_when_the_engine_accepts_it() -> None:
+    write_steps(("c", [C, SAVE, CORRUPT_LAST, ERASE, RESTORE, C]))
+    assert run() == 0
+    events = only_record()["turns"][1]["state_events"]
+    (change,) = events[1]["changes"]
+    assert change["offset"] == (OUT / "slots" / events[0]["filename"]).stat().st_size - 1
+    assert events[3]["accepted"] is True
+
+
+def test_an_offset_outside_the_slot_file_is_an_error_record() -> None:
+    write_steps(("c", [C, SAVE, '{ do = "corrupt", offset = 4096, xor = 1 }', RESTORE, C]))
+    assert run() == 1
+    record = only_record()
+    assert record["error"]["type"] == "ProbeError"
+    assert "offset 4096 is outside" in record["error"]["message"]
+    assert [e["event"] for e in record["pending_events"]] == ["save"]
 
 
 def test_a_crash_in_the_first_turn_keeps_the_server_start_event() -> None:
