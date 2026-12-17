@@ -101,6 +101,13 @@ class Server:
         """The exit code, or None while the process is running."""
         return None if self._process is None else self._process.poll()
 
+    def log_text(self) -> str:
+        """This process's part of the log. Read it after the process stopped, because the
+        engine writes its log from another thread."""
+        with self._log_path.open("rb") as log:
+            log.seek(self.log_offset)
+            return log.read().decode(errors="replace")
+
     def log_tail(self, offset: int = 0) -> str:
         with self._log_path.open("rb") as log:
             log.seek(offset)

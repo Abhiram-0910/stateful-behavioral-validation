@@ -16,9 +16,14 @@ HEALTH_DELAY_S = 0.6
 GENERATED = [100, 101]
 MAGIC = b"ggsq"
 RESTORE_REFUSED = "Unable to restore slot: No available space in KV cache or invalid slot save file"
-# The tokens held in slot 0, and where --slot-save-path points.
+# A prompt with this token generates past the context and shifts, as with "__shift__".
+SHIFT_TOKEN = 999
+# The tokens held in slot 0, where --slot-save-path points, whether --context-shift was given,
+# and the last task id.
 slot: list[int] = []
 slot_dir = Path()
+context_shift = False
+task = -1
 
 
 def token_entry(token: int, text: str) -> dict[str, object]:
@@ -43,14 +48,24 @@ def error(message: str) -> tuple[int, dict[str, object]]:
 
 def tokenize(request: dict[str, Any]) -> tuple[int, dict[str, object]]:
     # A stand-in for BOS: present only with add_special.
-    return 200, {"tokens": [1, 2, 3] if request["add_special"] else [2, 3]}
+    tokens = [1, 2, 3] if request["add_special"] else [2, 3]
+    marker = [SHIFT_TOKEN] if request["content"] == "__shift__" else []
+    return 200, {"tokens": tokens + marker}
 
 
 def complete(request: dict[str, Any]) -> tuple[int, dict[str, object]]:
     """Like the engine: the cached prefix is reused, but at least one prompt token is
     decoded, and the last generated token is never decoded into the slot."""
-    global slot
+    global slot, task
     prompt = list(request["prompt"])
+    task += 10
+    # The real lines, with a fixed time stamp (tests/fixtures/shift.log).
+    line = f"0.00.000.000 I slot   operator(): id  0 | task {task} | new prompt, n_ctx_slot = 512"
+    print(f"{line}, n_keep = 0, task.n_tokens = {len(prompt)}", flush=True)
+    shifted = context_shift and SHIFT_TOKEN in prompt
+    if shifted:
+        line = f"0.00.000.000 W slot   operator(): id  0 | task {task} | slot context shift"
+        print(f"{line}, n_keep = 1, n_left = 254, n_discard = 127", flush=True)
     cached = 0
     if request.get("cache_prompt"):
         while cached < min(len(slot), len(prompt)) and slot[cached] == prompt[cached]:
@@ -59,7 +74,8 @@ def complete(request: dict[str, Any]) -> tuple[int, dict[str, object]]:
     slot = prompt + GENERATED[:-1]
     probabilities = [token_entry(100, "a"), token_entry(101, "b")]
     timings = {"cache_n": cached, "prompt_n": len(prompt) - cached}
-    return 200, {**COMPLETION, "timings": timings, "completion_probabilities": probabilities}
+    reply = {**COMPLETION, "truncated": shifted, "timings": timings}
+    return 200, {**reply, "completion_probabilities": probabilities}
 
 
 def save(request: dict[str, Any]) -> tuple[int, dict[str, object]]:
@@ -167,8 +183,9 @@ def main(argv: list[str]) -> int:
     if "--list-devices" in argv:
         print("Available devices:\n  (none)")
         return 0
-    global slot_dir
+    global slot_dir, context_shift
     port = int(argv[argv.index("--port") + 1])
+    context_shift = "--context-shift" in argv
     if "--slot-save-path" in argv:
         slot_dir = Path(argv[argv.index("--slot-save-path") + 1])
     print(f"fake llama-server pid={os.getpid()} port={port}", flush=True)

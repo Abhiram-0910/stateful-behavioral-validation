@@ -12,6 +12,7 @@ from sbv.cases import Case, Complete, Corrupt, replayed_turns
 from sbv.client import Client, ClientError, RequestFailed, completion_request
 from sbv.config import RunSettings, ServerSettings
 from sbv.errors import ProbeError
+from sbv.evidence import context_shifts, exercised
 from sbv.hashing import sha256_file
 from sbv.records import error_record, turn_record
 from sbv.server import Server, ServerError
@@ -48,6 +49,9 @@ class _State:
     server: Server
     replayed: tuple[int, ...]
     turns: list[dict[str, Any]] = field(default_factory=list)
+    # Every process started, and for each turn the position of the process that served it.
+    processes: list[Server] = field(default_factory=list)
+    turn_process: list[int] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
     turn_index: int | None = None
     restarts: int = 0
@@ -69,6 +73,7 @@ class _State:
 def _start(state: _State, server: Server, log: str) -> None:
     # Set before starting, so that a startup failure reads this process's log.
     state.server = server
+    state.processes.append(server)
     state.servers.enter_context(server)
     state.events.append({"event": "server_start", "pid": server.pid, "server_log": log})
 
@@ -76,6 +81,10 @@ def _start(state: _State, server: Server, log: str) -> None:
 def _complete(state: _State, step: Complete) -> None:
     run, server = state.setup.run, state.setup.server
     index = state.turn_index = len(state.turns)
+    # After a shift the conversation no longer fits in n_ctx, and nothing state-free could
+    # replay what follows it (T3 plan, section 2).
+    if state.turns and server.context_shift and state.turns[-1]["truncated"]:
+        raise ProbeError(f"turn {index} follows a context shift in turn {index - 1}")
     # BOS only at the start of the conversation, never in the middle of it.
     options = {"add_special": run.add_special and index == 0, "parse_special": run.parse_special}
     client = state.client
@@ -84,20 +93,35 @@ def _complete(state: _State, step: Complete) -> None:
     request = {**completion_request(run, server), "n_predict": n_predict}
     completion = client.completion(prompt, request)
     sent = {"prompt_text": step.text, "tokenize": options, "prompt_token_ids": prompt}
-    state.turns.append(
+    _add_turn(
+        state,
         {
             "index": index,
             **turn_record(completion, {**sent, "request": request}),
             "cache_n_expected": state.cache_n_expected if server.cache_prompt else 0,
             "expected": list(step.expect),
             "replayed": index in state.replayed,
-            "state_events": state.events,
-        }
+        },
     )
-    state.events = []
     state.history = (*prompt, *completion.generated_token_ids)
     # The last generated token is sampled but never decoded, so the slot lacks it.
     state.cache_n_expected = len(state.history) - 1
+
+
+def _add_turn(state: _State, turn: dict[str, Any]) -> None:
+    state.turns.append({**turn, "state_events": state.events})
+    state.turn_process.append(len(state.processes) - 1)
+    state.events = []
+
+
+def _add_evidence(state: _State, stateful: bool) -> None:
+    for number, server in enumerate(state.processes):
+        turns = [t for t, p in zip(state.turns, state.turn_process, strict=True) if p == number]
+        lengths = [len(turn["prompt_token_ids"]) for turn in turns]
+        for turn, shifts in zip(turns, context_shifts(server.log_text(), lengths), strict=True):
+            turn["context_shifts"] = shifts
+            if stateful:
+                turn.update(exercised(turn, state.setup.server))
 
 
 def _save(state: _State) -> None:
@@ -158,9 +182,10 @@ _ACTIONS: dict[str, Callable[[_State], None]] = {
 
 
 def _execute(
-    setup: CaseSetup, replayed: tuple[int, ...], body: Callable[[_State], None]
+    setup: CaseSetup, replayed: tuple[int, ...], body: Callable[[_State], None], stateful: bool
 ) -> CaseResult:
-    """Start the first server, run `body`, and turn any failure into an error record."""
+    """Start the first server, run `body`, add the evidence from the logs, and turn any
+    failure into an error record."""
     log = f"logs/{setup.stem}.log"
     failure: ClientError | ServerError | ProbeError | None = None
     with contextlib.ExitStack() as servers:
@@ -170,6 +195,12 @@ def _execute(
             _start(state, first, log)
             body(state)
         except (ServerError, ClientError, ProbeError) as error:
+            failure = error
+    if failure is None:
+        # The logs are complete only now that every process has stopped.
+        try:
+            _add_evidence(state, stateful)
+        except ProbeError as error:
             failure = error
     if failure is None:
         return CaseResult(state.turns, first, None, [])
@@ -192,7 +223,7 @@ def run_case(case: Case, setup: CaseSetup) -> CaseResult:
             else:
                 _ACTIONS[step.do](state)
 
-    return _execute(setup, replayed_turns(case), steps)
+    return _execute(setup, replayed_turns(case), steps, stateful=True)
 
 
 def run_replay(turn: Mapping[str, Any], setup: CaseSetup) -> CaseResult:
@@ -205,7 +236,6 @@ def run_replay(turn: Mapping[str, Any], setup: CaseSetup) -> CaseResult:
         request = {**turn["request"], "cache_prompt": False}
         completion = state.client.completion(turn["prompt_token_ids"], request)
         record = turn_record(completion, {**sent, "request": request})
-        state.turns.append({"index": turn["index"], **record, "state_events": state.events})
-        state.events = []
+        _add_turn(state, {"index": turn["index"], **record})
 
-    return _execute(setup, (), replay)
+    return _execute(setup, (), replay, stateful=False)

@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from sbv.cli import main
+from sbv.config import load_experiment
 from sbv.store import RunStore, run_lock
 
 FAKE = Path(__file__).resolve().parents[1] / "fake_llama_server.py"
@@ -81,10 +82,15 @@ SAVE, ERASE, RESTART, RESTORE = (
 )
 
 
-def write_steps(*cases: tuple[str, list[str]], cache_prompt: bool = True) -> None:
-    """Cases written as steps, one repeat each, with the server's prompt cache on or off."""
-    settings = SETTINGS.replace("repeats = 2", "repeats = 1").replace(
-        "cache_prompt = false", f"cache_prompt = {str(cache_prompt).lower()}"
+def write_steps(
+    *cases: tuple[str, list[str]], cache_prompt: bool = True, context_shift: bool = False
+) -> None:
+    """Cases written as steps, one repeat each, with the server's prompt cache and context
+    shift on or off."""
+    settings = (
+        SETTINGS.replace("repeats = 2", "repeats = 1")
+        .replace("cache_prompt = false", f"cache_prompt = {str(cache_prompt).lower()}")
+        .replace("context_shift = false", f"context_shift = {str(context_shift).lower()}")
     )
     tables = "".join(
         f'[[cases]]\nid = "{case_id}"\nsteps = [{", ".join(steps)}]\n' for case_id, steps in cases
@@ -486,6 +492,69 @@ def test_resume_between_a_stateful_record_and_its_replays(
 def test_a_t1_case_has_no_replays() -> None:
     run()
     assert {(r["kind"], tuple(r["replays"])) for r in records()} == {("stateful", ())}
+
+
+# The fake tokenizes this text with a marker token that makes it shift during generation.
+SHIFT = '{ do = "complete", text = "__shift__", expect = ["context_shift"] }'
+REAL_SHIFT = {"n_keep": 1, "n_left": 254, "n_discard": 127}
+
+
+def test_a_shift_is_found_in_the_log_and_in_the_replay() -> None:
+    write_steps(("c", [C, SHIFT]), context_shift=True)
+    assert run() == 0
+    stateful, replay = records()
+    turn = stateful["turns"][1]
+    assert turn["truncated"] is True
+    assert turn["context_shifts"] == [REAL_SHIFT]
+    assert "context_shift" in turn["exercised"]
+    assert turn["not_exercised"] is False
+    assert stateful["turns"][0]["context_shifts"] == []
+    assert replay["turns"][0]["context_shifts"] == [REAL_SHIFT]
+    assert "exercised" not in replay["turns"][0]
+
+
+def test_a_turn_after_a_context_shift_is_a_probe_error() -> None:
+    write_steps(("c", [C, SHIFT, C]), context_shift=True)
+    assert run() == 1
+    record = only_record()
+    assert record["error"]["type"] == "ProbeError"
+    assert "turn 2 follows a context shift in turn 1" in record["error"]["message"]
+    assert len(record["turns"]) == 2
+
+
+@pytest.mark.parametrize(
+    ("case_id", "steps", "cache_prompt", "exercised", "flag"),
+    [
+        ("c", [C, '{ do = "complete", text = "y", expect = ["prompt_cache"] }'], True,
+         ["prompt_cache"], False),
+        ("c", [C, '{ do = "complete", text = "y", expect = ["prompt_cache"] }'], False, [], True),
+        ("c", [C, SAVE, ERASE, RESTORE, '{ do = "complete", text = "y", expect = ["restore"] }'],
+         True, ["prompt_cache", "restore"], False),
+        ("x__bad_magic__", [C, SAVE, ERASE, RESTORE, C], True, ["restore_rejected"], False),
+        ("c", [C, ERASE, C], True, [], True),
+    ],
+)  # fmt: skip
+def test_each_replayed_turn_records_what_it_exercised(
+    case_id: str, steps: list[str], cache_prompt: bool, exercised: list[str], flag: bool
+) -> None:
+    write_steps((case_id, steps), cache_prompt=cache_prompt)
+    assert run() == 0
+    last = only_record()["turns"][-1]
+    assert (last["exercised"], last["not_exercised"]) == (exercised, flag)
+
+
+def test_log_lines_of_a_killed_attempt_are_not_counted() -> None:
+    write_steps(("c", [C, C]))
+    config_id = load_config_id()
+    (OUT / "logs").mkdir(parents=True)
+    killed = "id  0 | task 3 | new prompt, n_ctx_slot = 512, n_keep = 0, task.n_tokens = 99\n"
+    (OUT / "logs" / f"{config_id}.c.0.log").write_text(killed)
+    assert run() == 0
+    assert [t["context_shifts"] for t in only_record()["turns"]] == [[], []]
+
+
+def load_config_id() -> str:
+    return load_experiment(Path("config.toml"), Path("scripts/models.tsv")).configs[0].id
 
 
 def test_records_are_schema_2() -> None:
