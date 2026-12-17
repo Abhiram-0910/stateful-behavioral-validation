@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-17 — T6 Candidate #5 reproduction (`extra_env` + `regressions/5/repro.py`) — *Antigravity*
+
+**Done**
+- Added optional `extra_env: Mapping[str, str] | None = None` to `Server.__init__` in `src/sbv/server.py` (merged over `child_env(os.environ)` only when provided) and unit test `test_extra_env_reaches_subprocess_and_preserves_existing_env` in `tests/unit/test_server.py`.
+- Added `regressions/5/repro.py` testing Candidate #5 (`PR #28498`: KV cache rotation mismatch on slot save/restore with `-ctk q8_0 -ctv q8_0 -fa on` and `LLAMA_ATTN_ROT_DISABLE=1`), capturing raw restore HTTP status/body, `timings.cache_n`, `a_vs_c` and `b_vs_c` comparisons via `regressions.common.compare_runs`, persistent server logs, and SHA-256/`build-info.json` provenance.
+- Verified in server logs that TinyLlama 1.1B (`head_dim = 64`) activates KV rotation cleanly (`attn_rot_k = 1, attn_rot_v = 1` on `e5983d67043b`; `n_rot_k = 64, n_rot_v = 64` on `210791069bf5`) and disables it (`0`) when `LLAMA_ATTN_ROT_DISABLE=1`.
+- Ran 3 fresh trials on buggy `e5983d67043b` (`a` restore HTTP 200, `cache_n=242`, `a_vs_c` diverged 3/3 at token `0`: `4709` vs `29881`, `baseline_top1_minus_top2_margin=1.345601`, `baseline_token_logprob_on_stateful=null`; `b` control diverged 3/3 at token `8`: `29906` vs `29889`, `baseline_top1_minus_top2_margin=0.028332` under `cache_n=242` vs `0` batch split) and 3 fresh trials on fixed `210791069bf5` (`a` restore HTTP 400 with `incompatible key rotation (64 instead of 0)`, `cache_n=0`, `a_vs_c` matched 3/3 with `max_same_token_logprob_diff_before_divergence=0.0`; `b` control diverged 3/3 identically at token `8` with `baseline_top1_minus_top2_margin=0.028332`).
+
 ## 2026-12-17 — PR #6 review fixes for Candidate #10 — *Antigravity*
 
 **Done**

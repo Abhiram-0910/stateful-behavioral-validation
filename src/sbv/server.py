@@ -10,7 +10,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import TracebackType
 from typing import Self
@@ -79,12 +79,15 @@ class Server:
         log_path: Path,
         startup_timeout_s: float,
         stop_timeout_s: float,
+        extra_env: Mapping[str, str] | None = None,
     ) -> None:
         self._argv_for_port = argv_for_port
         self._log_path = log_path
         self._startup_timeout_s = startup_timeout_s
         self._stop_timeout_s = stop_timeout_s
         self._env, self.stripped_env = child_env(os.environ)
+        if extra_env is not None:
+            self._env = {**self._env, **extra_env}
         self._process: subprocess.Popen[bytes] | None = None
         self.port = 0
         self.argv: list[str] = []
