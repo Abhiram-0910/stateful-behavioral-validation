@@ -2,6 +2,43 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-17 — T3 commits 6–10 and acceptance — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `origin/main` (`3393fa7`, no rebase). `f4407cb` refuses a save between a corrupt step
+  and its restore. `a2e797a` slot-file corruption, `1b337c7` evidence from the server log,
+  `4c011a7` stateful-vs-replay and cross-config report sections, `4f529a2` the six
+  `configs/t3-*.toml` files with unit and engine tests. CI green on each commit.
+- Changes from the plan's file lists: token comparison moved to `src/sbv/tally.py` to keep
+  `report.py` under 400 lines; `tests/fixtures/` holds the real log excerpts.
+- P2 sized with the real `/tokenize`: 234, 165 and 38 new tokens; `p5-fault-partial` has a
+  6-token prompt, so its offset is −3084.
+- The `t3-*-a`/`-b` runs were made at `4c011a7` with the commit-9 configs in the working tree;
+  `sbv_source_sha256` is the same as at `4f529a2`.
+
+**Found** — TinyLlama Q4_K_M, CPU and CUDA (RTX 4050, 23/23 layers offloaded)
+- All 12 runs (`p1 p2 p4` × `cpu cuda` × `a b`) complete with no error record. Each `a`/`b`
+  pair is identical in tokens, logprobs and top-k (P1 2306 and 2402, P2 896 and 896, P4 2271
+  and 2656 tokens on CPU and CUDA).
+- Every expected mechanism was exercised: `not_exercised: 0` and `cache_n mismatches: 0` in
+  every run. P2 split the batch on turn 1 and shifted context on turn 2 in both K types; the
+  replays logged the same shift.
+- Stateful vs replay, identical pairs: P1 6/18 on CPU and 14/18 on CUDA; P2 3/4 on both; P4
+  4/20 on CPU and 14/20 on CUDA. All first-divergence margins are below 0.3. No claim is
+  made about the cause.
+- Slot faults, the same on CPU and CUDA under both FA values: the header fault (offset 0,
+  113 → 142) and the partial fault (offset 132760, 1 → 254) are refused with
+  `Unable to restore slot: No available space in KV cache or invalid slot save file`; the
+  payload fault (last byte, offset 293651, 185 → 70) is accepted. On CUDA its following turn
+  diverges from its replay at token 0, while the uncorrupted `p5-erase` and `p5-restart`
+  replays are identical.
+- T1 still gives identical 1776/1776 (CPU) and 1840/1840 (CUDA) against `runs/cpu-a` and
+  `runs/cuda-a`.
+- `sbv` killed with SIGKILL after the save in `p5-erase`: no `llama-server` left, the resume
+  completed 32/32 with no torn line and is identical to `runs/t3-p1-cpu-a`.
+
+**Next** — Abhiram reviews draft PR #4.
+
 ## 2026-12-16 — T3 commits 2–5, stopped at the review checkpoint — *Claude Code (Opus 5.5)*
 
 **Done**
