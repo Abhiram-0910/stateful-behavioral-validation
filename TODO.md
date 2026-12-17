@@ -5,7 +5,7 @@
 Full specifications are in `docs/tasks/`.
 
 - [ ] T3 (Abhiram): stateful probes P1–P5 and state-free replay
-- [ ] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
+- [x] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
       least two buggy/fixed commit pairs built
 
 ## Next
