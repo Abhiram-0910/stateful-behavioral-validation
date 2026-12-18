@@ -2,6 +2,18 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T4 round-3 state calibration — *Codex*
+
+**Done**
+- Match probe replays to reference replays by backend, server settings, ordered step kinds, turn
+  index and requested generation length. Ignore `corrupt` in the step pattern and test both P5
+  fault variants against healthy erase cases. T8 can use a fixed-commit reference on the same machine.
+- Report one-sided exact 95% Clopper–Pearson bounds for held-out false-positive rates and apply
+  the 5% pooled bound target from D24. Added synthetic tests for the bounds and replay matching.
+
+**Incomplete**
+- Real round-3 counts await the state calibration runs.
+
 ## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
 
 **Done** (branch `feat/controls`, draft PR #12)

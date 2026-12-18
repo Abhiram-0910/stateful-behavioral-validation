@@ -18,7 +18,7 @@ from sbv import __version__
 from sbv.cases import Complete, parse_cases
 from sbv.config import _expand_server
 from sbv.errors import ConfigError
-from sbv.heldout import BandCounts, evaluate_heldout
+from sbv.heldout import BandCounts, clopper_pearson_upper, evaluate_heldout
 from sbv.provenance import ProvenanceError
 from sbv.report import ComparisonRefused, _require_comparable, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
@@ -80,6 +80,7 @@ class _VerdictRun:
     configs: dict[str, Server]
     work: tuple[tuple[str, int], ...]
     turn_lengths: dict[str, tuple[int | None, ...]]
+    step_patterns: dict[str, tuple[str, ...]]
     replays: dict[tuple[str, int], str]
     sides: dict[tuple[str, int], Side]
 
@@ -199,6 +200,10 @@ def _read_verdict_run(path: Path) -> _VerdictRun:
             configs,
             work,
             lengths,
+            {
+                case.id: tuple(step.do for step in case.steps if step.do != "corrupt")
+                for case in cases
+            },
             _replay_links(plan, records),
             _sides(records),
         )
@@ -270,7 +275,12 @@ def _replay_pairs(run: _VerdictRun) -> Iterator[Pair]:
             not_exercised=_not_exercised(run, source, index),
             turn_index=index,
             planned_n_predict=run.turn_lengths[case][index],
+            step_pattern=run.step_patterns[case],
         )
+
+
+def _calibration_pairs(run: _VerdictRun) -> Iterator[Pair]:
+    return _replay_pairs(run) if run.replays else _cross_pairs(run, calibration=True)
 
 
 def _model_pairs(original: _VerdictRun, changed: _VerdictRun) -> Iterator[Pair]:
@@ -326,6 +336,7 @@ def _verdict_row(
         "key_a": a,
         "key_b": b,
         "turn_index": pair.turn_index,
+        "step_pattern": pair.step_pattern if pair.group.kind == "replay" else None,
         "n_predict": result.group.n_predict,
         **asdict(result.evidence),
         "outcome": result.outcome,
@@ -367,7 +378,7 @@ def _print_verdicts(
         print(
             f"{probe} {kind}: " + " ".join(f"{outcome}={outcomes[outcome]}" for outcome in Outcome)
         )
-    if any(group.kind in {"replay", "model"} for group in calibrations):
+    if any(group.kind == "model" for group in calibrations):
         print(
             "Pooled ubatch_size contrasts count a calibration prompt as divergent "
             "if any contrast diverges."
@@ -412,31 +423,36 @@ def _heldout_label(key: CalibrationKey) -> str:
         ", ".join(f"{name}={value}" for name, value in sorted(endpoint))
         for endpoint in key.settings
     )
-    return f"{key.backend} {key.kind} n_predict={key.n_predict} " + " vs ".join(endpoints)
+    label = f"{key.backend} {key.kind} n_predict={key.n_predict} " + " vs ".join(endpoints)
+    if key.step_pattern:
+        label += f" steps={','.join(key.step_pattern)} turn={key.turn_index}"
+    return label
 
 
-def _false_positive_line(name: str, counts: BandCounts, limit: int) -> str:
+def _false_positive_line(name: str, counts: BandCounts, *, pooled: bool = False) -> str:
     if not counts.total:
         return f"{name} 0/0 (no eligible applications)"
     rate = 100 * counts.false_positives / counts.total
-    status = "PASS" if 100 * counts.false_positives <= limit * counts.total else "MISS"
-    return (
-        f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%) target <= {limit}% {status}"
-    )
+    upper = clopper_pearson_upper(counts.false_positives, counts.total)
+    line = f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%, 95% upper {upper:.2%})"
+    if pooled:
+        status = "PASS" if upper <= 0.05 else "MISS"
+        line += f" target <= 5% {status}"
+    return line
 
 
 def _heldout(path: Path) -> int:
     run = _read_verdict_run(path)
-    sets, tests = evaluate_heldout(_cross_pairs(run, calibration=True))
+    sets, tests = evaluate_heldout(_calibration_pairs(run))
     print(f"held-out {path}")
     for item in sets:
         print(_heldout_label(item.key))
-        print("  " + _false_positive_line("delta", item.prefix, 10))
+        print("  " + _false_positive_line("delta", item.prefix))
         if item.calibration.delta_mu is None:
             print(f"  delta_mu uncalibrated ({item.calibration.delta_mu_samples} fitting samples)")
         else:
-            print("  " + _false_positive_line("delta_mu", item.margin, 10))
-        print("  " + _false_positive_line("either band", item.combined, 10))
+            print("  " + _false_positive_line("delta_mu", item.margin))
+        print("  " + _false_positive_line("either band", item.combined))
         for exclusion in item.calibration.excluded:
             print("  " + _excluded_line(None, exclusion))
         if item.excluded:
@@ -445,7 +461,7 @@ def _heldout(path: Path) -> int:
         sum(item.combined.false_positives for item in sets),
         sum(item.combined.total for item in sets),
     )
-    print(_false_positive_line("pooled", pooled, 2))
+    print(_false_positive_line("pooled", pooled, pooled=True))
     if tests:
         threshold = RATE_ALPHA / len(tests)
         print(f"rate test {len(tests)} groups (Bonferroni alpha={float(threshold):.6g})")
@@ -467,7 +483,8 @@ def _verdict(args: argparse.Namespace) -> int:
     run = _read_verdict_run(path)
     calibration_runs = {path: _read_verdict_run(path) for path in args.calibration}
     for calibration in calibration_runs.values():
-        _require_comparable(run.manifest, calibration.manifest)
+        # D25 uses the fixed engine as the reference for regression replays.
+        _require_comparable(run.manifest, calibration.manifest, same_engine=not calibration.replays)
     other = run
     if args.compare is None:
         pairs = [*_replay_pairs(run), *_cross_pairs(run)]
@@ -489,9 +506,20 @@ def _verdict(args: argparse.Namespace) -> int:
     samples = [
         sample
         for calibration in calibration_runs.values()
-        for sample in _cross_pairs(calibration, calibration=True)
+        for sample in _calibration_pairs(calibration)
     ]
-    pairs = [replace(pair, group=replace(pair.group, n_predict=pair.n_predict)) for pair in pairs]
+    pairs = [
+        replace(
+            pair,
+            group=replace(
+                pair.group,
+                n_predict=pair.n_predict,
+                step_pattern=pair.step_pattern,
+                turn_index=pair.turn_index if pair.group.kind == "replay" else None,
+            ),
+        )
+        for pair in pairs
+    ]
     calibrations = _fit_bands(pairs, samples)
     results = judge_pairs(pairs, calibrations)
     _write_verdicts(
