@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T6 Candidate #6 reproduction (`regressions/6/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/6/repro.py` reproducing Candidate #6 (`PR #14742`: multi-stream K-shift overwrites stream 0 and leaves streams > 0 unshifted) using commit-compatible 2025 server flags (`LLAMA_SET_ROWS=1`, `--parallel 2 --ctx-size 512` with `--kv-unified` and `--no-context-shift` omitted) against single-stream `--parallel 1 --ctx-size 256` control `(c)`.
+- Triggered 1 context shift (`n_keep=1, n_discard=127`) on Turn 1 (`253 -> 256` tokens) and ran a multi-token suffix continuation on Turn 2 (`n_predict=128`, forcing fresh compute graph allocation past `#14482` graph-reuse) across 3 fresh runs on buggy `01612b74090d` and 3 fresh runs on fixed `d6fb3f6b49b2`:
+  - Buggy `01612b74090d`: both multi-stream slot 1 `(a_vs_c)` and multi-stream slot 0 `(b_vs_c)` diverged 3/3 at token `0` (`450` vs `305`, `baseline_top1_minus_top2_margin=1.996336` for `(a)`; `450` vs `13`, `baseline_top1_minus_top2_margin=1.996336` for `(b)`).
+  - Fixed `d6fb3f6b49b2`: both `(a_vs_c)` and `(b_vs_c)` matched 3/3 bit-for-bit across all 128 tokens (`tokens_match=true`, `max_same_token_logprob_diff_before_divergence=0.0`).
+
 ## 2026-12-18 — T6 Candidate #1 check (`regressions/1/repro.py`, not reproduced on TinyLlama) — *Antigravity*
 
 **Done**
