@@ -2,6 +2,82 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T7 step 5, repro #13, #16 and #17 — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` (`f23fdff`, PR #6) into `feat/new-regressions`; `SESSION-LOG.md`
+  conflict resolved keeping every line of both sides, ours on top.
+- `regressions/13/repro.py`: the recipe from upstream's `test_lora.py`, on `common.py`
+  unchanged; margin side with `greedy_params()` and seed 42, state-free baselines, step-4
+  healthy control, and a separate test-exact side. 3 runs each on bad and fix.
+- `regressions/16/repro.py`: context shift on Gemma 3 1B Q8_0 with a commit-compatible argv
+  (10 modern flags dropped; listed in the doc). Turn 2 reuses the kept tokens after one logged
+  shift; state-free replay; healthy control reusing unshifted KV.
+- `regressions/17/repro.py`: the conversation from the script attached to PR #24411, sent as
+  token ids via `/apply-template` and `/tokenize`; attempt 1 `--cache-ram 0`, attempt 2
+  `--cache-ram 8192`, 3 runs each on bad and fix.
+
+**Found**
+- #13 is **not reproduced** on the pre-declared side (step 3): 0/3 bad, 0/3 fix.
+- Step 2 diverges 3/3 on bad (`cache_n` 46, scale-1 KV reused at scale 0) and 0/3 on fix;
+  step 5b likewise. Both are post-hoc, not the verdict. The upstream test fails 5 assertions
+  on bad and passes on fix (3/3 each).
+- #16 is **not reproduced** by the T6 rule: bad 3/3 (idx 0, margins 2.97/2.38) but fix also 3/3
+  (idx 5, margins 0.07/0.24, pre-divergence diff 0.51). Control 0/3 on both. A state-free replay
+  is not equivalent after any context shift, so this method cannot separate the bug from a
+  correct shift. Both sides generate degenerate text.
+- The 2025-03 server reports no `timings.cache_n`; reuse recorded as derived from `prompt_n`.
+- #17 is **not reproduced** in either attempt: 0/3 bad, 0/3 fix, difference `0`. A checkpoint
+  was restored on the final re-send on both commits (`cache_n` 1629 of 1634) and both returned
+  "pineapple". In attempt 2 the RAM cache was enabled but never used (one slot, one
+  conversation, `--no-cache-idle-slots`).
+- None of the three meets the T6 rule. #13 does at steps 2 and 5b, but those were chosen
+  after seeing the data.
+
+**Next** — Rohan decides whether to run a new attempt for #13 with step 2 declared in
+advance, a different design for #16, and a larger or Gemma 4 model for #17; then #14, #18.
+
+## 2026-12-18 — T7 step 4, builds and models — *Claude Code (Opus 5.5)*
+
+**Done**
+- Builds with `SBV_JOBS=2 scripts/build_at_commit.sh <commit> cpu`, one at a time; hashes
+  extracted from `docs/regressions-new.md` by script. All 10 commits of #13, #16, #17, #18
+  and #14 built; none failed. Results and every `build-info.json` are in "Build status".
+- #13 recipe from `tools/server/tests/unit/test_lora.py::test_lora_global_change_clears_slot_cache`
+  at the fix commit, added to the #13 entry.
+- Models downloaded to `models/` and hashed with `sha256sum`: stories15M_MOE F16 and its LoRA,
+  Gemma 3 1B Q8_0; TinyLlama Q4_K_M re-hashed. Table in "Models". `scripts/models.tsv` unchanged.
+
+**Found**
+- The upstream #13 test uses `ggml-org-dev/stories15M_MOE` and no `--lora-init-without-apply`;
+  the doc had `ggml-org/stories15M_MOE`. Both repos report identical LFS hashes.
+- All downloaded hashes match the LFS sha256 that Hugging Face reports.
+- #14 (2024) builds CMake target `server`; the script installs it as `bin/llama-server`. Its
+  `--help` (`docs/regressions-new/help/14-*.txt`) accepts only `--parallel`, `--ctx-size`,
+  `--threads` and `--batch-size` of the flags `AGENTS.md` requires.
+- Shiva's PR #6 is merged upstream (`f23fdff`); this branch is not rebased on it.
+- `gh pr edit` fails with a Projects (classic) GraphQL error; the PR body was set with
+  `gh api -X PATCH .../pulls/15 -F body=@<file>` instead.
+
+**Next** — builds of #15, #19, #20; then repro scripts on top of the merged PR #6.
+
+## 2026-12-18 — T7 steps 1–3, new regression candidates — *Claude Code (Sonnet 5.5)*
+
+**Done**
+- `docs/regressions-new.md`: 8 candidates (#13–#20) and the rejected PRs with reasons, from
+  `gh` searches of merged PRs, closed issues and file history. Nothing built or reproduced.
+- Checked against GitHub: every 40-character hash resolves, each fix is its PR's merge commit,
+  each bad commit is its only parent, and no PR repeats one of #1–#12.
+
+**Found**
+- All 8 fixes are already in `v1.1.1`.
+- No model is confirmed for 7 of the 8; only #13 has a report with a small model.
+- #18 and #20 have no report of wrong text, only the code path. Four candidates are from
+  2024, so their HTTP API differs from the one `sbv` uses.
+
+**Next** — Rohan reviews the list, then a draft PR (T7 says stop here) and builds, starting
+with #13, #14, #16 and #18.
+
 ## 2026-12-18 — T6 wrap-up (`#6` clean control, `#1` Gemma 3 1B, `#9` LoRA scale 64, `docs/regression-results.md`) — *Antigravity*
 
 **Done**
