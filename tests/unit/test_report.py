@@ -78,6 +78,17 @@ def record(key: str, turns: list[dict[str, Any]], error: Any = None) -> dict[str
     }
 
 
+def replay(key: str, turns: list[dict[str, Any]], status: str = "ok") -> dict[str, Any]:
+    stateful_key, _, name = key.rpartition(":")
+    return {
+        **record(stateful_key, turns),
+        "key": key,
+        "kind": "replay",
+        "status": status,
+        "replay_of": {"key": stateful_key, "turn_index": int(name.removeprefix("replay-"))},
+    }
+
+
 def write_run(path: Path, records: list[dict[str, Any]], **changes: Any) -> Path:
     store = RunStore.open(path, manifest([r["key"] for r in records], **changes))
     for item in records:
@@ -333,8 +344,169 @@ def test_a_run_without_repeats_does_not_claim_anything_was_identical(
     assert "identical" not in out
 
 
+def test_a_replay_is_not_counted_as_a_repeat(tmp_path: Path, report: Any) -> None:
+    records = [
+        {**record("aaaa:chat:0", [turn([5, 6])]), "kind": "stateful"},
+        replay("aaaa:chat:0:replay-1", [turn([5, 9], index=1)]),
+        {**record("aaaa:chat:1", [turn([5, 6])]), "kind": "stateful"},
+        replay("aaaa:chat:1:replay-1", [turn([5, 9], index=1)]),
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    assert "repeats: identical 2/2 tokens in 1 pair(s)" in out
+    assert "first divergent" not in out
+
+
+def test_summary_counts_stateful_and_replay_records_apart(tmp_path: Path, report: Any) -> None:
+    records = [
+        record("aaaa:chat:0", [turn([5])], {"type": "EngineCrashed", "message": "134"}),
+        replay("aaaa:chat:0:replay-1", [turn([5], index=1)]),
+        {**replay("aaaa:chat:0:replay-2", [], "skipped"), "reason": "turn 2 did not complete"},
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    assert "cases x repeats: 1 records, 0 ok, 1 error" in out
+    assert "replays: 2 records, 1 ok, 0 error, 1 skipped" in out
+    assert "skipped: aaaa:chat:0:replay-2: turn 2 did not complete" in out
+
+
+def test_compare_keeps_a_stateful_record_and_its_replay_apart(tmp_path: Path, report: Any) -> None:
+    a = [record("aaaa:chat:0", [turn([5, 6])]), replay("aaaa:chat:0:replay-1", [turn([7, 8])])]
+    b = [record("bbbb:chat:0", [turn([5, 6])]), replay("bbbb:chat:0:replay-1", [turn([7, 9])])]
+    _, out = report(write_run(tmp_path / "a", a), "--compare", write_run(tmp_path / "b", b))
+    assert "aaaa:chat:0:replay-1 turn 0: first divergent token at index 1: 8 vs 9" in out
+    assert "identical 3/4 tokens in 2 pair(s)" in out
+
+
+def test_a_skipped_replay_is_not_compared(tmp_path: Path, report: Any) -> None:
+    a = [record("aaaa:chat:0", [turn([5])]), replay("aaaa:chat:0:replay-1", [turn([7])])]
+    b = [record("aaaa:chat:0", [turn([5])]), replay("aaaa:chat:0:replay-1", [], "skipped")]
+    _, out = report(write_run(tmp_path / "a", a), "--compare", write_run(tmp_path / "b", b))
+    assert "aaaa:chat:0:replay-1: skipped in B, not compared" in out
+
+
 def test_a_different_number_of_turns_is_not_compared(tmp_path: Path, report: Any) -> None:
     b = write_run(tmp_path / "b", [record("aaaa:capital:0", [turn([5]), turn([6], index=1)])])
     code, out = report(simple_run(tmp_path / "a", [5]), "--compare", b)
     assert code == 0
     assert "aaaa:capital:0: 1 vs 2 turns, not compared" in out
+
+
+def chat(config: str, turns: list[dict[str, Any]], **changes: Any) -> dict[str, Any]:
+    """A schema 2 stateful record whose turn 1 is replayed."""
+    base = {**record(f"{config}:chat:0", turns), "kind": "stateful"}
+    return {**base, "replays": [f"{config}:chat:0:replay-1"], **changes}
+
+
+def stateful_turns(second: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    first = turn([5], cache_n=0, cache_n_expected=0, replayed=False, expected=[], exercised=[])
+    rest = {"cache_n": 3, "cache_n_expected": 3, "replayed": True, "expected": ["prompt_cache"]}
+    later = turn([6, 7], index=1, **{**rest, "exercised": ["prompt_cache"], **(second or {})})
+    return [first, {**later, "not_exercised": later["exercised"] == []}]
+
+
+def test_a_stateful_turn_and_its_replay_are_paired(tmp_path: Path, report: Any) -> None:
+    replayed = turn([6, 9], index=1, top_logprobs=[[{"id": 6, "logprob": -0.5}], None])
+    records = [chat("aaaa", stateful_turns()), replay("aaaa:chat:0:replay-1", [replayed])]
+    _, out = report(write_run(tmp_path / "a", records))
+    section = out.split("stateful vs replay:")[1]
+    assert (
+        "aaaa:chat:0:replay-1 turn 1: first divergent token at index 1: 7 vs 9; "
+        "top-1 minus top-2 margin 2.5 vs unknown"
+    ) in section
+    assert "identical pairs: 0/1" in section
+    assert "skipped replays: 0" in section
+    assert "not_exercised: 0 of 1 replayed turn(s)" in section
+
+
+def test_identical_pairs_and_skips_are_counted(tmp_path: Path, report: Any) -> None:
+    skipped = {**replay("aaaa:chat:1:replay-1", [], "skipped"), "reason": "turn 1 did not complete"}
+    records = [
+        chat("aaaa", stateful_turns()),
+        replay("aaaa:chat:0:replay-1", [turn([6, 7], index=1)]),
+        {**chat("aaaa", stateful_turns()[:1]), "key": "aaaa:chat:1", "repeat": 1},
+        skipped,
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    section = out.split("stateful vs replay:")[1]
+    assert "identical pairs: 1/1" in section
+    assert "skipped replays: 1" in section
+
+
+def test_findings_in_the_state_section(tmp_path: Path, report: Any) -> None:
+    second = {
+        "cache_n": 2,
+        "exercised": [],
+        "context_shifts": [{"n_keep": 1, "n_left": 254, "n_discard": 127}],
+    }
+    replayed = turn([6, 7], index=1, context_shifts=[])
+    records = [chat("aaaa", stateful_turns(second)), replay("aaaa:chat:0:replay-1", [replayed])]
+    _, out = report(write_run(tmp_path / "a", records))
+    section = out.split("stateful vs replay:")[1]
+    assert "not_exercised: 1 of 1 replayed turn(s)" in section
+    assert "aaaa:chat:0 turn 1: expected prompt_cache, exercised nothing" in section
+    assert "cache_n mismatches: 1" in section
+    assert "aaaa:chat:0 turn 1: cache_n 2, cache_n_expected 3" in section
+    assert "context shift mismatches: 1" in section
+    assert (
+        "aaaa:chat:0:replay-1 turn 1: stateful [{'n_keep': 1, 'n_left': 254, 'n_discard': 127}]"
+        " vs replay []"
+    ) in section
+
+
+def test_exercised_mechanisms_are_counted(tmp_path: Path, report: Any) -> None:
+    second = {"exercised": ["prompt_cache", "batch_split"]}
+    _, out = report(write_run(tmp_path / "a", [chat("aaaa", stateful_turns(second))]))
+    assert "exercised: prompt_cache 1, batch_split 1, context_shift 0, restore 0" in out
+
+
+def test_each_slot_fault_is_listed_with_the_restore_after_it(tmp_path: Path, report: Any) -> None:
+    corrupt = {
+        "event": "corrupt",
+        "filename": "aaaa.chat.0.slot",
+        "changes": [{"offset": 1234, "old": 1, "new": 254}],
+        "sha256_before": "1" * 64,
+        "sha256_after": "2" * 64,
+    }
+    refused = {"event": "restore", "accepted": False, "http_status": 400, "message": "Unable to x"}
+    events = [{"event": "save"}, corrupt, {"event": "erase"}, refused]
+    turns = stateful_turns({"state_events": events})
+    crashed = {**chat("aaaa", turns[:1]), "key": "aaaa:chat:1", "repeat": 1}
+    crashed["pending_events"] = [corrupt, {"event": "restore", "accepted": None}]
+    _, out = report(write_run(tmp_path / "a", [chat("aaaa", turns), crashed]))
+    assert "slot faults: 2" in out
+    assert (
+        "aaaa:chat:0: aaaa.chat.0.slot offset 1234: 1 -> 254; restore refused: Unable to x"
+    ) in out
+    assert "aaaa:chat:1: aaaa.chat.0.slot offset 1234: 1 -> 254; restore had no outcome" in out
+
+
+def test_a_schema_1_run_has_no_replays_to_pair(tmp_path: Path, report: Any) -> None:
+    code, out = report(simple_run(tmp_path / "a", [5]))
+    assert code == 0
+    assert "stateful vs replay: no replay records" in out
+
+
+def test_cross_config_pairs_each_config_with_the_first(tmp_path: Path, report: Any) -> None:
+    def config(name: str, flash: str, tokens: list[list[int]], prompts: list[int]) -> Any:
+        turns = [
+            turn(t, index=i, prompt_token_ids=[1, p])
+            for i, (t, p) in enumerate(zip(tokens, prompts, strict=True))
+        ]
+        args = ["llama-server", "--port", name, "--flash-attn", flash, "--no-cache-prompt"]
+        return {**record(f"{name}:chat:0", turns), "server_args": args}
+
+    records = [
+        config("aaaa", "off", [[5, 6], [7], [8]], [1, 2, 3]),
+        config("bbbb", "on", [[5, 9], [7], [8]], [1, 2, 4]),
+    ]
+    _, out = report(write_run(tmp_path / "a", records))
+    section = out.split("cross-config:")[1]
+    assert "aaaa vs bbbb" in section
+    assert "--flash-attn: off vs on" in section
+    assert "--port" not in section
+    assert "bbbb:chat:0 turn 0: first divergent token at index 1: 6 vs 9" in section
+    assert "comparable turns: 2; prompt ids differ: 1" in section
+
+
+def test_cross_config_needs_two_configs(tmp_path: Path, report: Any) -> None:
+    _, out = report(simple_run(tmp_path / "a", [5]))
+    assert "cross-config: one configuration" in out

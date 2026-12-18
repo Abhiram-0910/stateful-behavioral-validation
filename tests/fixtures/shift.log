@@ -1,0 +1,36 @@
+0.00.760.584 I slot       select: id  0 | task -1 | selected slot by id (0)
+0.00.760.641 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.00.760.682 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> temp-ext -> dist 
+0.00.760.698 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.00.760.701 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.00.760.713 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 256, n_keep = 0, task.n_tokens = 72
+0.00.760.773 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.00.760.839 I slot init_sampler: id  0 | task 0 | init sampler, took 0.02 ms, tokens: text = 72, total = 72
+0.04.032.678 I slot print_timing: id  0 | task 0 | n_gen =    136, tg =  44.78 t/s, tg_3s =  45.11 t/s
+0.05.042.804 W slot   operator(): id  0 | task 0 | slot context shift, n_keep = 1, n_left = 254, n_discard = 127
+0.05.391.227 I slot print_timing: id  0 | task 0 | prompt eval time =     256.78 ms /    72 tokens (    3.57 ms per token,   280.39 tokens per second)
+0.05.391.242 I slot print_timing: id  0 | task 0 |        eval time =    4373.58 ms /   200 tokens (   21.98 ms per token,    45.50 tokens per second)
+0.05.391.242 I slot print_timing: id  0 | task 0 |       total time =    4630.36 ms /   272 tokens
+0.05.391.243 I slot print_timing: id  0 | task 0 |    graphs reused =        198
+0.05.391.243 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.05.391.317 I slot      release: id  0 | task 0 | stop processing: n_tokens = 144, truncated = 1
+0.05.391.330 I srv  update_slots: all slots are idle
+0.05.407.590 I srv  server_strea: conv_id= (empty=1)
+0.05.407.729 I slot       select: id  0 | task -1 | selected slot by id (0)
+0.05.407.744 I slot       select: id  0 | task -1 |  - checking sim = 0.007 (2/284) > 0.100
+0.05.407.760 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> temp-ext -> dist 
+0.05.407.764 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.05.407.765 I slot launch_slot_: id  0 | task 201 | processing task, is_child = 0
+0.05.407.770 I slot   operator(): id  0 | task 201 | new prompt, n_ctx_slot = 256, n_keep = 0, task.n_tokens = 284
+0.05.407.781 E srv    send_error: task id = 201, error: request (284 tokens) exceeds the available context size (256 tokens), try increasing it
+0.05.407.791 I slot      release: id  0 | task 201 | stop processing: n_tokens = 144, truncated = 0
+0.05.407.796 I srv  update_slots: all slots are idle
+0.05.407.819 W srv          stop: cancel task, id_task = 201

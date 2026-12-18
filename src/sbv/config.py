@@ -10,11 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sbv.cases import Case, parse_cases
+from sbv.errors import ConfigError
 from sbv.hashing import canonical_digest
-
-
-class ConfigError(ValueError):
-    """The configuration file or the model manifest is invalid."""
 
 
 @dataclass(frozen=True)
@@ -77,12 +75,6 @@ class EngineConfig:
 
 
 @dataclass(frozen=True)
-class Case:
-    id: str
-    turns: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class Experiment:
     run: RunSettings
     engine: EngineRef
@@ -110,6 +102,8 @@ _AT_LEAST_ONE = {
     "server.ubatch_size",
 }
 _POSITIVE = {"run.startup_timeout_s", "run.request_timeout_s", "run.stop_timeout_s"}
+# ggml_is_quantized() for the KV-cache types that common/arg.cpp:281-292 accepts.
+_QUANTIZED_KV = {"q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"}
 
 
 def _check_keys(where: str, table: Mapping[str, Any], expected: set[str]) -> None:
@@ -184,37 +178,13 @@ def _expand_server(table: object) -> list[ServerSettings]:
         server = ServerSettings(**_table("server", point, ServerSettings))
         if server.cache_idle_slots and server.cache_ram == 0:
             raise ConfigError("server.cache_idle_slots = true needs server.cache_ram other than 0")
+        # src/llama-context.cpp:4580 refuses to create the context otherwise.
+        if server.cache_type_v in _QUANTIZED_KV and server.flash_attn == "off":
+            raise ConfigError(
+                f'server.cache_type_v = {server.cache_type_v} needs server.flash_attn = "on"'
+            )
         points.append(server)
     return points
-
-
-def _case(table: object) -> Case:
-    if not isinstance(table, dict):
-        raise ConfigError(f"cases: expected a table, got {table!r}")
-    _check_keys("cases", table, {"id", "turns"})
-    case_id, turns = table["id"], table["turns"]
-    # The id becomes part of a record key and of a log filename.
-    if not isinstance(case_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", case_id):
-        raise ConfigError(f"cases.id: use letters, digits, '_' and '-', got {case_id!r}")
-    if not isinstance(turns, list) or not turns:
-        raise ConfigError(f"case {case_id}: turns must be a non-empty list, got {turns!r}")
-    for turn in turns:
-        if not isinstance(turn, dict):
-            raise ConfigError(f"case {case_id}: each turn must be a table, got {turn!r}")
-        _check_keys(f"cases.{case_id}.turns", turn, {"text"})
-        _check_value(f"cases.{case_id}.turns.text", turn["text"], str)
-    return Case(case_id, tuple(turn["text"] for turn in turns))
-
-
-def _cases(value: object) -> tuple[Case, ...]:
-    if not isinstance(value, list) or not value:
-        raise ConfigError(f"cases: expected at least one [[cases]] table, got {value!r}")
-    cases = tuple(_case(table) for table in value)
-    ids = [case.id for case in cases]
-    for case_id in ids:
-        if ids.count(case_id) > 1:
-            raise ConfigError(f"duplicate case id: {case_id}")
-    return cases
 
 
 def _config_id(run: RunSettings, engine: EngineRef, model: ModelRef, server: ServerSettings) -> str:
@@ -246,7 +216,7 @@ def load_experiment(path: Path, manifest: Path) -> Experiment:
         for server in _expand_server(data["server"])
     )
     return Experiment(
-        run, engine, model, configs, _cases(data["cases"]), text, canonical_digest(data)
+        run, engine, model, configs, parse_cases(data["cases"]), text, canonical_digest(data)
     )
 
 

@@ -27,6 +27,7 @@ def reply(tokens: list[int], entries: list[dict[str, Any]] | None, content: str)
         "truncated": False,
         "tokens_evaluated": 6,
         "tokens_cached": 0,
+        "timings": {"cache_n": 0, "prompt_n": 6},
     }
     if entries is not None:
         body["completion_probabilities"] = entries

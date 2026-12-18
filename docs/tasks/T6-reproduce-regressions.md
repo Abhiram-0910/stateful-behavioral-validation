@@ -20,9 +20,7 @@ thought to give wrong output through `llama-server` with a small model, so there
 3. **Order of work.** #10 busy slot, #1 SWA checkpoint, #9 LoRA prompt cache, #3 failed restore,
    then #6 K-shift.
 4. **Runs.** Buggy and fixed commit, 3 fresh runs each, on CPU.
-5. **More candidates.** Find at least 3 more regressions that give wrong output, are reachable
-   over HTTP and work with a model of about 1.5B parameters or less. Add them to
-   `docs/regressions.md` and build both commits.
+5. **More candidates.** Moved to T7 (Rohan).
 6. **Results.** `docs/regression-results.md`: one row per candidate and commit with divergent
    runs out of 3, first divergent token, and the exact command.
 
@@ -48,7 +46,6 @@ thought to give wrong output through `llama-server` with a small model, so there
 
 - [ ] All 5 candidates attempted, with raw output kept outside git and summarised in the results
 - [ ] Every `reproduced` claim meets the rule above and can be rerun with one command
-- [ ] At least 3 new candidates, both commits built, every hash 40 characters and checked
 - [ ] CI is green
 
 If the total falls short of 5, report that plainly. It decides what the paper can claim.

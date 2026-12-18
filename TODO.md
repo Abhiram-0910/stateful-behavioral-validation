@@ -4,7 +4,8 @@
 
 Full specifications are in `docs/tasks/`.
 
-- [ ] T3 (Abhiram): stateful probes P1–P5 and state-free replay
+- [ ] T3 (Abhiram): stateful probes P1–P5 and state-free replay — built and accepted in
+      draft PR #4, awaiting review
 - [x] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
       least two buggy/fixed commit pairs built
 
@@ -29,6 +30,9 @@ None known in merged code.
   cache hits must read them from somewhere else.
 - `sbv report --compare` pairs configurations by their position in the matrix, because a
   configuration id includes the backend.
+- T3 runs are deterministic per configuration (every `a`/`b` pair identical), so a
+  stateful/replay divergence repeats exactly. T4 must count distinct inputs, not repeats.
+- A one-byte change at the end of a slot file is accepted by restore (`p5-fault-payload`).
 
 ## Done
 
