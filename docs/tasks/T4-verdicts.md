@@ -35,8 +35,11 @@ divergence that normal arithmetic noise explains from divergence it does not.
 - **Cross-rank:** the rank of B's token in A's top-k list, and the reverse; `null` when absent.
 - **Same-token difference:** `|logprob_A - logprob_B|` at an index where both sides chose the same
   token.
-- **Noise band `delta`:** the 99th percentile of same-token differences over the shared prefixes
-  of the calibration pairs that match the pair (below).
+- **Pair maximum `d`:** the largest same-token difference over a pair's shared prefix (the whole
+  sequence when the tokens are the same).
+- **Noise band `delta`:** the nearest-rank 99th percentile of `d` over the matching calibration
+  samples: sort the values and take the `ceil(0.99 * n)`-th smallest. One value per sample, not
+  per token, so a 64-token pair is not tested 64 times.
 - **Calibration rate `r0`:** the fraction of matching calibration prompts whose pair diverges.
 
 ## Calibration (Claude Code)
@@ -52,10 +55,17 @@ State-free runs with the existing harness and new configs, no code change:
 - At least 40 distinct prompts per calibration set. Every `delta` is computed from one half of
   the prompts and checked on the other half, so the band is never tested on the data that set it.
 
-Matching rule: a pair's calibration pairs come from the same backend and differ in the same
-server fields as the pair does. For a `replay` pair that means pairs differing only in
-`ubatch_size`, with the probe configuration's FA and cache types. No match is an error, never a
-default band.
+Matching rule: a pair's calibration pairs come from the same backend and differ in exactly the
+same server fields with the same two values, in either order (`flash_attn` off and on, for
+example). For a `replay` pair, they are the pairs differing only in `ubatch_size`, with the probe
+configuration's FA and cache types. All `ubatch_size` contrasts are pooled: each prompt and
+contrast is one sample for `delta`, and a prompt counts as divergent for `r0` if any of its
+contrasts diverges. That makes `r0` higher and the rate test harder to fail, and the report says
+so. No match is an error, never a default band.
+
+Halves: a prompt goes to the fitting half when the first hex digit of the SHA-256 of its case id
+is even, otherwise to the held-out half. `delta` and `r0` come from the fitting half only. The
+held-out half is a negative control.
 
 ## Verdicts (Codex)
 
@@ -66,21 +76,31 @@ Reuse `tally.py` for divergence finding. Standard library only, including the Fi
 
 Per pair, in this order:
 
-1. `ERROR`: either record has an error or a missing side.
-2. `INPUT_MISMATCH`: prompt token ids differ.
-3. `UNSTABLE`: repeats of the same record disagree. They are deterministic, so this is a finding.
-4. `CONSISTENT`: same tokens and every same-token difference `<= delta`.
-5. `EXPECTED`: a divergence with `mu <= delta`, or same tokens with a same-token difference above
-   `delta` that calibration also shows (report which).
-6. `ANOMALOUS`: a divergence with `mu > delta`, or a same-token difference above `delta` that the
-   calibration does not show. Mark `logprob_only` when the tokens are the same.
+1. `ERROR`: either record has an error, a side is missing, or evidence the rule needs is missing
+   (a log-prob in the shared prefix, or a top-2 list at `t*`). Store `reason`, for example
+   `missing_evidence`. Never guess a missing value.
+2. `INPUT_MISMATCH`: prompt token ids or request parameters other than `cache_prompt` differ,
+   including `n_predict`.
+3. `UNSTABLE`: repeats of the same record differ in a token id or a chosen-token log-prob, compared
+   exactly. They are deterministic, so this is a finding. Top-k lists are not compared.
+4. `CONSISTENT`: same tokens and `d <= delta`.
+5. `EXPECTED`: a divergence with `mu <= delta` and `d <= delta`.
+6. `ANOMALOUS`: a divergence with `mu > delta` or `d > delta`, or same tokens with `d > delta`.
+   Mark `logprob_only` when the tokens are the same.
 7. `UNATTRIBUTED`: would be `ANOMALOUS`, but the stateful turn is `not_exercised`, so no state
    event explains it.
 
+Unequal lengths: compare up to the shorter sequence. If its tokens all match and one side stopped
+on end-of-sequence while the other went on, `t*` is the shorter length and the stopping side's
+token is end-of-sequence. Use that side's top list at `t*` if the record has it; otherwise
+`ERROR` with `missing_evidence`.
+
 Per group (probe, pair kind, configuration pair): a one-sided Fisher exact test of the group's
 divergent-prompt count against the calibration count. Count distinct prompts, never repeats.
-`alpha = 0.01`, Bonferroni over the number of groups. A significant group turns its `EXPECTED`
-pairs into `ANOMALOUS (rate)`.
+`alpha = 0.01`, Bonferroni over the number of groups that have at least one eligible prompt.
+Eligible means `CONSISTENT`, `EXPECTED` or `ANOMALOUS`; a prompt is divergent if any of its eligible
+pairs has a token divergence. Groups with no eligible prompt are listed and not tested. A
+significant group turns its `EXPECTED` pairs into `ANOMALOUS (rate)`.
 
 Every verdict line stores: the pair keys, kind, `t*`, both token ids, `mu_A`, `mu_B`, both
 cross-ranks, the largest same-token difference before `t*`, `delta`, how many calibration
