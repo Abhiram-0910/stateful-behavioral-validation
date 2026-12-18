@@ -1,0 +1,118 @@
+# T3 P1, P3 and P5 on CUDA: multi-turn prompt cache, flash attention off against on, slot
+# save/erase/restart/restore and slot-file faults. TinyLlama Q4_K_M.
+# The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "p1-chat"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three colours.</s>\n<|assistant|>\n", n_predict = 8, reply = "Red, blue and green. These three colours are easy to name, and you can find each of them in a rainbow or in a box of crayons." },
+  { do = "complete", text = "</s>\n<|user|>\nName three animals.</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A horse, an owl and a dolphin. One lives on land, one flies through the air at night, and one swims in the sea." },
+  { do = "complete", text = "</s>\n<|user|>\nName three cities.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-story"
+steps = [
+  { do = "complete", text = "The lighthouse keeper had kept the same routine for thirty years.", n_predict = 8, reply = " Every morning he climbed the spiral stairs, polished the great lens, and wrote the weather in a thick leather logbook before breakfast." },
+  { do = "complete", text = " One autumn evening, a stranger knocked at the door of the lighthouse and asked to stay the night.", expect = ["prompt_cache"], reply = " The keeper hesitated, then opened the door wider and set a second plate on the table, because the storm outside was growing worse." },
+  { do = "complete", text = " The next morning, the keeper found that the stranger had left a letter on the table.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p5-erase"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-restart"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives", expect = ["restore"] },
+]
+
+# Fault cases set no expect: refused and accepted restores are both results.
+[[cases]]
+id = "p5-fault-header"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = 0, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+# The last byte is V data of the last layer, which restore does not check.
+[[cases]]
+id = "p5-fault-payload"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -1, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+# n_predict 1 leaves the KV with the prompt only: n = 6 tokens (real /tokenize, BOS included).
+# The last layer's V type field starts at -(512 * n + 12) = -3084 with flash attention off or on
+# (T3 plan, section 5), so restore copies layers 0-20 before it finds the bad type.
+[[cases]]
+id = "p5-fault-partial"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -3084, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]

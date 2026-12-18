@@ -76,6 +76,7 @@ def test_turn_record_holds_the_request_context_and_everything_from_the_reply() -
             "truncated": True,
             "tokens_evaluated": 3,
             "tokens_cached": 0,
+            "timings": {"cache_n": 2, "prompt_n": 1},
         }
     )
     context = {"index": 0, "prompt_text": "hi", "prompt_token_ids": [1, 2, 3]}
@@ -93,4 +94,6 @@ def test_turn_record_holds_the_request_context_and_everything_from_the_reply() -
         "truncated": True,
         "tokens_evaluated": 3,
         "tokens_cached": 0,
+        "cache_n": 2,
+        "prompt_n": 1,
     }

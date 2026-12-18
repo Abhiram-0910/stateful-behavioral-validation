@@ -1,0 +1,63 @@
+0.00.757.865 I slot       select: id  0 | task -1 | selected slot by id (0)
+0.00.757.881 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.00.757.900 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> temp-ext -> dist 
+0.00.757.909 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.00.757.911 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.00.757.920 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 37
+0.00.757.923 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.00.757.935 I slot init_sampler: id  0 | task 0 | init sampler, took 0.01 ms, tokens: text = 37, total = 37
+0.01.025.782 I slot print_timing: id  0 | task 0 | prompt eval time =     120.65 ms /    37 tokens (    3.26 ms per token,   306.66 tokens per second)
+0.01.025.798 I slot print_timing: id  0 | task 0 |        eval time =     147.06 ms /     8 tokens (   21.01 ms per token,    47.60 tokens per second)
+0.01.025.799 I slot print_timing: id  0 | task 0 |       total time =     267.72 ms /    45 tokens
+0.01.025.799 I slot print_timing: id  0 | task 0 |    graphs reused =          7
+0.01.025.800 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.01.025.823 I slot      release: id  0 | task 0 | stop processing: n_tokens = 44, truncated = 0
+0.01.025.830 I srv  update_slots: all slots are idle
+0.01.028.086 I srv  server_strea: conv_id= (empty=1)
+0.01.028.231 I slot       select: id  0 | task -1 | selected slot by id (0)
+0.01.028.244 I slot       select: id  0 | task -1 |  - checking sim = 0.638 (44/69) > 0.100
+0.01.028.255 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> temp-ext -> dist 
+0.01.028.259 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.01.028.260 I slot launch_slot_: id  0 | task 9 | processing task, is_child = 0
+0.01.028.264 I slot   operator(): id  0 | task 9 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 69
+0.01.028.267 I slot   operator(): id  0 | task 9 | cached n_tokens = 44, memory_seq_rm [44, end)
+0.01.028.278 I slot init_sampler: id  0 | task 9 | init sampler, took 0.01 ms, tokens: text = 69, total = 69
+0.02.469.500 I slot print_timing: id  0 | task 9 | prompt eval time =      90.84 ms /    25 tokens (    3.63 ms per token,   275.21 tokens per second)
+0.02.469.525 I slot print_timing: id  0 | task 9 |        eval time =    1350.22 ms /    64 tokens (   21.43 ms per token,    46.66 tokens per second)
+0.02.469.526 I slot print_timing: id  0 | task 9 |       total time =    1441.06 ms /    89 tokens
+0.02.469.528 I slot print_timing: id  0 | task 9 |    graphs reused =         69
+0.02.469.529 I slot print_timing: id  0 | task 9 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.02.469.571 I slot      release: id  0 | task 9 | stop processing: n_tokens = 132, truncated = 0
+0.02.469.586 I srv  update_slots: all slots are idle
+0.02.475.846 I srv  server_strea: conv_id= (empty=1)
+0.02.475.943 I slot       select: id  0 | task -1 | selected slot by id (0)
+0.02.475.946 I slot       select: id  0 | task -1 |  - checking sim = 0.841 (132/157) > 0.100
+0.02.475.960 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> temp-ext -> dist 
+0.02.475.964 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.02.475.965 I slot launch_slot_: id  0 | task 74 | processing task, is_child = 0
+0.02.475.969 I slot   operator(): id  0 | task 74 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 157
+0.02.475.972 I slot   operator(): id  0 | task 74 | cached n_tokens = 132, memory_seq_rm [132, end)
+0.02.475.988 I slot init_sampler: id  0 | task 74 | init sampler, took 0.01 ms, tokens: text = 157, total = 157
+0.03.908.729 I slot print_timing: id  0 | task 74 | prompt eval time =      94.83 ms /    25 tokens (    3.79 ms per token,   263.64 tokens per second)
+0.03.908.764 I slot print_timing: id  0 | task 74 |        eval time =    1337.69 ms /    64 tokens (   21.23 ms per token,    47.10 tokens per second)
+0.03.908.764 I slot print_timing: id  0 | task 74 |       total time =    1432.52 ms /    89 tokens
+0.03.908.765 I slot print_timing: id  0 | task 74 |    graphs reused =        131
+0.03.908.766 I slot print_timing: id  0 | task 74 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.03.908.826 I slot      release: id  0 | task 74 | stop processing: n_tokens = 220, truncated = 0
+0.03.908.839 I srv  update_slots: all slots are idle
+0.03.915.570 I srv    operator(): operator(): cleaning up before exit...
+0.03.916.311 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free    self   model   context   compute    unaccounted |
+0.03.916.322 I common_memory_breakdown_print: |   - Host               |                  382 =   181 +      44 +     157                |
+0.03.916.322 I common_memory_breakdown_print: |   - CPU_REPACK         |                  455 =   455 +       0 +       0                |

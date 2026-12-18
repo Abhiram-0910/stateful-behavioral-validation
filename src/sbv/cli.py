@@ -9,7 +9,7 @@ from pathlib import Path
 from types import FrameType
 
 from sbv import __version__
-from sbv.config import ConfigError
+from sbv.errors import ConfigError
 from sbv.provenance import ProvenanceError
 from sbv.report import ComparisonRefused, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment

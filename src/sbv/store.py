@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from sbv import __version__
+from sbv.cases import Case, replayed_turns
 from sbv.config import Experiment
 from sbv.hashing import canonical_digest
 from sbv.provenance import (
@@ -24,7 +25,7 @@ from sbv.provenance import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA = 1
+SCHEMA = 2
 # What must be unchanged for new records to belong with the existing ones.
 _RESUME_FIELDS = {
     "config_digest": ("config_digest",),
@@ -64,14 +65,21 @@ def run_lock(directory: Path) -> Iterator[None]:
         yield
 
 
+def replay_keys(key: str, case: Case) -> tuple[str, ...]:
+    """The replay record keys that follow the stateful record `key` of `case`."""
+    return tuple(f"{key}:replay-{turn}" for turn in replayed_turns(case))
+
+
 def work_plan(experiment: Experiment) -> tuple[str, ...]:
-    """Record keys in execution order: by configuration, then case, then repeat."""
-    return tuple(
-        f"{config.id}:{case.id}:{repeat}"
-        for config in experiment.configs
-        for case in experiment.cases
-        for repeat in range(experiment.run.repeats)
-    )
+    """Record keys in execution order: by configuration, then case, then repeat. Each stateful
+    key is followed by its replay keys, which need the stateful record."""
+    keys: list[str] = []
+    for config in experiment.configs:
+        for case in experiment.cases:
+            for repeat in range(experiment.run.repeats):
+                key = f"{config.id}:{case.id}:{repeat}"
+                keys += [key, *replay_keys(key, case)]
+    return tuple(keys)
 
 
 def build_manifest(experiment: Experiment, engine: Engine, checkout: Path) -> dict[str, Any]:

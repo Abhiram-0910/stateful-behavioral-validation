@@ -7,7 +7,7 @@ from this file alone.
 
 ## Goal
 
-Turn stored pairs into one outcome per pair (decision D9 in the paper plan), with every number a
+Turn stored pairs into one outcome per pair (D9 in `docs/decisions.md`), with every number a
 reader needs to check the outcome. A divergence is not a bug by itself. The job is to separate
 divergence that normal arithmetic noise explains from divergence it does not.
 

@@ -1,0 +1,71 @@
+# T3 P4 on CUDA: KV-cache types f16 and q8_0 for K and V (4 configurations). A quantized V
+# cache needs flash attention in the pinned engine, so it is fixed on. q8_0 also turns on
+# attention rotation for TinyLlama (src/llama-kv-cache.cpp:311-326).
+# The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = "on"
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = ["f16", "q8_0"]
+cache_type_v = ["f16", "q8_0"]
+
+[[cases]]
+id = "p1-chat"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three colours.</s>\n<|assistant|>\n", n_predict = 8, reply = "Red, blue and green. These three colours are easy to name, and you can find each of them in a rainbow or in a box of crayons." },
+  { do = "complete", text = "</s>\n<|user|>\nName three animals.</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A horse, an owl and a dolphin. One lives on land, one flies through the air at night, and one swims in the sea." },
+  { do = "complete", text = "</s>\n<|user|>\nName three cities.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-story"
+steps = [
+  { do = "complete", text = "The lighthouse keeper had kept the same routine for thirty years.", n_predict = 8, reply = " Every morning he climbed the spiral stairs, polished the great lens, and wrote the weather in a thick leather logbook before breakfast." },
+  { do = "complete", text = " One autumn evening, a stranger knocked at the door of the lighthouse and asked to stay the night.", expect = ["prompt_cache"], reply = " The keeper hesitated, then opened the door wider and set a second plate on the table, because the storm outside was growing worse." },
+  { do = "complete", text = " The next morning, the keeper found that the stranger had left a letter on the table.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p5-restart"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives", expect = ["restore"] },
+]

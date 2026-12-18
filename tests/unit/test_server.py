@@ -50,6 +50,16 @@ def test_waits_through_a_health_delay(make: ServerFactory) -> None:
         assert is_running(server.pid)
 
 
+def test_log_offset_is_where_this_attempt_starts_in_the_log(
+    make: ServerFactory, tmp_path: Path
+) -> None:
+    (tmp_path / "server.log").write_bytes(b"left by a killed attempt\n")
+    with make() as server:
+        assert server.log_offset == len(b"left by a killed attempt\n")
+        assert "pid=" in server.log_tail(server.log_offset)
+        assert "killed attempt" not in server.log_tail(server.log_offset)
+
+
 def test_argv_carries_the_port_in_use(make: ServerFactory) -> None:
     with make() as server:
         assert server.argv == argv_for_port(server.port)

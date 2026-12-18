@@ -314,6 +314,33 @@ def test_work_plan_orders_by_config_then_case_then_repeat(experiment: Experiment
     )
 
 
+def test_each_replayed_turn_follows_its_stateful_key(tmp_path: Path) -> None:
+    steps = (
+        '[[cases]]\nid = "p5"\nsteps = [{ do = "complete", text = "a" }, { do = "save" }, '
+        '{ do = "restart" }, { do = "restore" }, { do = "complete", text = "b" }, '
+        '{ do = "complete", text = "c" }]\n'
+    )
+    (tmp_path / "models.tsv").write_text(
+        f"tiny\tQ4_K_M\torg/tiny\t{'a' * 40}\ttiny.gguf\t{'c' * 64}\n"
+    )
+    single = CONFIG.replace('flash_attn = ["off", "on"]', 'flash_attn = "off"')
+    (tmp_path / "config.toml").write_text(single + steps)
+    experiment = load_experiment(tmp_path / "config.toml", tmp_path / "models.tsv")
+    (config,) = experiment.configs
+    assert work_plan(experiment)[-7:] == tuple(
+        f"{config.id}:{key}"
+        for key in (
+            "list:1",
+            "p5:0",
+            "p5:0:replay-1",
+            "p5:0:replay-2",
+            "p5:1",
+            "p5:1:replay-1",
+            "p5:1:replay-2",
+        )
+    )
+
+
 @pytest.fixture
 def engine(tmp_path: Path, experiment: Experiment) -> Engine:
     fake = Path(__file__).resolve().parents[1] / "fake_llama_server.py"
@@ -351,7 +378,7 @@ def test_manifest_contents(
 ) -> None:
     monkeypatch.setenv("GGML_CUDA_FORCE_MMQ", "1")
     manifest = build_manifest(experiment, engine, checkout)
-    assert manifest["schema"] == 1
+    assert manifest["schema"] == 2
     assert manifest["sbv_version"] == __version__
     assert len(manifest["sbv_git_commit"]) == 40
     assert manifest["sbv_source_sha256"] == source_digest()

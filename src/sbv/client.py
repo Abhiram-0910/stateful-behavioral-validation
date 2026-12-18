@@ -30,6 +30,12 @@ class RequestTimeout(ClientError):
 class RequestFailed(ClientError):
     """llama-server is running but refused the request or dropped the connection."""
 
+    def __init__(self, message: str, status: int | None = None, body: bytes = b"") -> None:
+        super().__init__(message)
+        # The HTTP status and reply body, so a caller can tell one refusal from another.
+        self.status = status
+        self.body = body
+
 
 class MalformedResponse(ClientError):
     """llama-server answered with something that is not a valid reply."""
@@ -60,6 +66,10 @@ class Completion:
     truncated: bool
     tokens_evaluated: int
     tokens_cached: int
+    # timings.cache_n: prompt tokens taken from the slot's KV instead of being decoded.
+    cache_n: int
+    # timings.prompt_n: prompt tokens decoded for this request.
+    prompt_n: int
 
 
 def validate_utf8(text: bytes) -> int:
@@ -239,6 +249,7 @@ def parse_completion(reply: object) -> Completion:
     )
     entries = [_entry(raw) for raw in raw_entries]
     assigned, ambiguous, non_finite = _align(tokens, entries, content)
+    timings = _field(reply, "timings", dict)
     nulls = tuple(i for i, entry in enumerate(assigned) if entry is None)
     alignment = "ambiguous" if ambiguous else "utf8_gaps" if nulls else "exact"
     return Completion(
@@ -254,6 +265,8 @@ def parse_completion(reply: object) -> Completion:
         truncated=_flag(reply, "truncated"),
         tokens_evaluated=_field(reply, "tokens_evaluated", int),
         tokens_cached=_field(reply, "tokens_cached", int),
+        cache_n=_field(timings, "cache_n", int),
+        prompt_n=_field(timings, "prompt_n", int),
     )
 
 
@@ -274,6 +287,9 @@ def completion_request(run: RunSettings, server: ServerSettings) -> dict[str, An
         "cache_prompt": server.cache_prompt,
         "id_slot": 0,
         "return_tokens": True,
+        # Their defaults come from the server's own parameters (common/common.h:482).
+        "n_keep": 0,
+        "n_discard": 0,
     }
 
 
@@ -291,21 +307,22 @@ class Client:
         body = {"prompt": list(prompt_token_ids), **request}
         return self._request("/completion", body, parse_completion)
 
-    def save_slot(self, filename: str) -> int:
-        return self._slot("save", {"filename": filename}, "n_saved")
+    def save_slot(self, filename: str) -> dict[str, int]:
+        """`n_saved` tokens and `n_written` bytes."""
+        return self._slot("save", {"filename": filename}, ("n_saved", "n_written"))
 
-    def restore_slot(self, filename: str) -> int:
-        return self._slot("restore", {"filename": filename}, "n_restored")
+    def restore_slot(self, filename: str) -> dict[str, int]:
+        """`n_restored` tokens and `n_read` bytes."""
+        return self._slot("restore", {"filename": filename}, ("n_restored", "n_read"))
 
-    def erase_slot(self) -> int:
-        return self._slot("erase", {}, "n_erased")
+    def erase_slot(self) -> dict[str, int]:
+        return self._slot("erase", {}, ("n_erased",))
 
-    def _slot(self, action: str, body: Mapping[str, str], count_key: str) -> int:
-        def parse(reply: object) -> int:
+    def _slot(self, action: str, body: Mapping[str, str], keys: Sequence[str]) -> dict[str, int]:
+        def parse(reply: object) -> dict[str, int]:
             if not isinstance(reply, dict):
                 raise MalformedResponse(f"slot {action} reply is not an object: {reply!r}")
-            count: int = _field(reply, count_key, int)
-            return count
+            return {key: _field(reply, key, int) for key in keys}
 
         return self._request(f"/slots/0?action={action}", body, parse)
 
@@ -329,8 +346,9 @@ class Client:
             with _opener.open(request, timeout=self._timeout_s) as response:
                 raw: bytes = response.read()
         except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")
-            raise RequestFailed(f"{path} returned HTTP {error.code}: {detail}") from error
+            refusal = error.read()
+            message = f"{path} returned HTTP {error.code}: {refusal.decode(errors='replace')}"
+            raise RequestFailed(message, error.code, refusal) from error
         except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
             reason = error.reason if isinstance(error, urllib.error.URLError) else error
             if isinstance(reason, TimeoutError):

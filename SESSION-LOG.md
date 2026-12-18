@@ -14,6 +14,90 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 **Incomplete**
 - CLI and T3 record integration are pending the T3 merge and the project lead's go-ahead.
 
+## 2026-12-18 — T3 commit 11, scripted replies — *Claude Code (Opus 5.5)*
+
+**Done**
+- A complete step may have a `reply`. The next turn's prompt is then the previous prompt ids,
+  the reply and the new text, each tokenized without BOS; generated tokens are never
+  re-tokenized. A reply on the last turn is refused.
+- `cache_n_expected` is the common prefix of the slot tokens and the new prompt, less one
+  when it is the whole prompt (`server-context.cpp:4106`, `:4292`). The slot is the last
+  prompt and its generated ids less one, empty after a restart, erase or refused restore,
+  and the saved tokens after an accepted restore. The existing tests pass unchanged.
+- Every turn but the last in `t3-p1-*` and `t3-p4-*` has a reply of 29–36 tokens (real
+  `/tokenize`). Each turn records its `reply_text`.
+- Reran P1 and P4 on CPU and CUDA, twice each (`runs/t3r-*`), from the working tree that
+  became this commit; earlier `runs/t3-*` are kept.
+
+**Found**
+- Cross-config `prompt ids differ: 0` in every run (P1 16 comparable turns, P4 8 per pair),
+  and `cache_n mismatches: 0`, `not_exercised: 0` everywhere. Each `a`/`b` pair is identical
+  in tokens, logprobs and top-k.
+- Stateful vs replay, identical pairs: P1 5/18 on CPU and 9/18 on CUDA; P4 5/20 and 10/20.
+- With shared prompts the turn after the accepted payload fault diverges from its replay
+  exactly as `p5-erase` and `p5-restart` do, on CPU and CUDA. The token-0 divergence seen
+  on CUDA without replies is not seen here. No claim is made about the cause.
+
+**Next** — PR #4 marked ready for review; Abhiram reviews.
+
+## 2026-12-17 — T3 commits 6–10 and acceptance — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `origin/main` (`3393fa7`, no rebase). `f4407cb` refuses a save between a corrupt step
+  and its restore. `a2e797a` slot-file corruption, `1b337c7` evidence from the server log,
+  `4c011a7` stateful-vs-replay and cross-config report sections, `4f529a2` the six
+  `configs/t3-*.toml` files with unit and engine tests. CI green on each commit.
+- Changes from the plan's file lists: token comparison moved to `src/sbv/tally.py` to keep
+  `report.py` under 400 lines; `tests/fixtures/` holds the real log excerpts.
+- P2 sized with the real `/tokenize`: 234, 165 and 38 new tokens; `p5-fault-partial` has a
+  6-token prompt, so its offset is −3084.
+- The `t3-*-a`/`-b` runs were made at `4c011a7` with the commit-9 configs in the working tree;
+  `sbv_source_sha256` is the same as at `4f529a2`.
+
+**Found** — TinyLlama Q4_K_M, CPU and CUDA (RTX 4050, 23/23 layers offloaded)
+- All 12 runs (`p1 p2 p4` × `cpu cuda` × `a b`) complete with no error record. Each `a`/`b`
+  pair is identical in tokens, logprobs and top-k (P1 2306 and 2402, P2 896 and 896, P4 2271
+  and 2656 tokens on CPU and CUDA).
+- Every expected mechanism was exercised: `not_exercised: 0` and `cache_n mismatches: 0` in
+  every run. P2 split the batch on turn 1 and shifted context on turn 2 in both K types; the
+  replays logged the same shift.
+- Stateful vs replay, identical pairs: P1 6/18 on CPU and 14/18 on CUDA; P2 3/4 on both; P4
+  4/20 on CPU and 14/20 on CUDA. All first-divergence margins are below 0.3. No claim is
+  made about the cause.
+- Slot faults, the same on CPU and CUDA under both FA values: the header fault (offset 0,
+  113 → 142) and the partial fault (offset 132760, 1 → 254) are refused with
+  `Unable to restore slot: No available space in KV cache or invalid slot save file`; the
+  payload fault (last byte, offset 293651, 185 → 70) is accepted. On CUDA its following turn
+  diverges from its replay at token 0, while the uncorrupted `p5-erase` and `p5-restart`
+  replays are identical.
+- T1 still gives identical 1776/1776 (CPU) and 1840/1840 (CUDA) against `runs/cpu-a` and
+  `runs/cuda-a`.
+- `sbv` killed with SIGKILL after the save in `p5-erase`: no `llama-server` left, the resume
+  completed 32/32 with no torn line and is identical to `runs/t3-p1-cpu-a`.
+
+**Next** — Abhiram reviews draft PR #4.
+
+## 2026-12-16 — T3 commits 2–5, stopped at the review checkpoint — *Claude Code (Opus 5.5)*
+
+**Done**
+- Draft PR #4. `245fe2e` case steps, `e18b164` prompt timings with `n_keep`/`n_discard`,
+  `d6369b6` steps with token-id continuation, `697e1b8` state-free replay and `kind` in the
+  report. CI green on each commit.
+- Changes from the plan's file lists: `src/sbv/errors.py` holds `ConfigError` and `ProbeError`,
+  so `cases.py` and `config.py` do not import each other; client slot calls return both counts
+  (`n_written`, `n_read`), which the events need. `corrupt` raises `ProbeError` until commit 6.
+
+**Found** — CPU, TinyLlama Q4_K_M, `p1-chat` with flash attention off and on, from a scratch
+config that is not committed (`runs/t3-smoke-p1`)
+- `cache_n == cache_n_expected` on turns 1 and 2: 44 and 132 in both configurations. Turn 1
+  with flash attention off ended on `eos` at its 64th token, and turn 2 still matched.
+- Replay of turn 1 diverges from its stateful turn at token 2 (FA off) and token 4 (FA on).
+  Turn 2 has identical tokens in both; logprobs differ at 62/64 and 16/16. No claim is made
+  about the cause.
+- `sbv report runs/cpu-a --compare runs/cpu-b` still gives identical 1776/1776.
+
+**Next** — Abhiram reviews the checkpoint; commit 6 waits for the go-ahead.
+
 ## 2026-12-16 — PR #2 review fixes — *Antigravity*
 
 **Done**

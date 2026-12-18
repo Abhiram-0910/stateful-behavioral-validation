@@ -88,6 +88,8 @@ class Server:
         self._process: subprocess.Popen[bytes] | None = None
         self.port = 0
         self.argv: list[str] = []
+        # Where this process's lines start in the log, which earlier attempts also wrote to.
+        self.log_offset = 0
 
     @property
     def pid(self) -> int:
@@ -98,6 +100,13 @@ class Server:
     def exit_code(self) -> int | None:
         """The exit code, or None while the process is running."""
         return None if self._process is None else self._process.poll()
+
+    def log_text(self) -> str:
+        """This process's part of the log. Read it after the process stopped, because the
+        engine writes its log from another thread."""
+        with self._log_path.open("rb") as log:
+            log.seek(self.log_offset)
+            return log.read().decode(errors="replace")
 
     def log_tail(self, offset: int = 0) -> str:
         with self._log_path.open("rb") as log:
@@ -131,7 +140,7 @@ class Server:
         self.argv = self._argv_for_port(self.port)
         parent_pid = os.getpid()
         with self._log_path.open("ab") as log:
-            offset = log.tell()
+            self.log_offset = log.tell()
             self._process = subprocess.Popen(
                 self.argv,
                 stdin=subprocess.DEVNULL,
@@ -143,7 +152,7 @@ class Server:
             )
         # __exit__ does not run if __enter__ raises, so startup cleans up after itself.
         try:
-            self._wait_until_healthy(offset)
+            self._wait_until_healthy(self.log_offset)
         except BaseException:
             self.stop()
             raise
