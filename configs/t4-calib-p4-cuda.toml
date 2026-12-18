@@ -1,0 +1,255 @@
+# T4 state-free calibration on CUDA: FA on x K f16/q8_0 x V f16/q8_0 x ubatch 512/64/16
+# (12 configurations). Calibrates the
+# t3-p4 run (K, V and K+V contrasts, replay with each K/V type). A quantized V cache needs
+# flash attention in the pinned engine, which is why this is not one file with t4-calib-p1.
+# Every case is one request to a fresh server with the prompt cache off, as a T3 replay is,
+# so pairs of configurations differ only in the server fields above. ubatch 512 is listed
+# first, so the first configuration is the T3 baseline. Every other field is as in
+# t3-p1-<b>.toml except cache_prompt.
+# The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+#
+# 48 distinct prompts, half chat-template text and half prose. Lengths follow the T3 replayed
+# turns (46, 74, 95, 123 and 155 tokens, BOS included), each within 2 tokens of its target,
+# measured with the real /tokenize of the pinned CPU build; the length is in the case id.
+# Every case generates run.n_predict = 64 tokens. T3 cross pairs also include turn 0 (6, 15
+# and 37 tokens, n_predict 8): 64-token samples give those turns a larger band and rate,
+# which is conservative. P2 replays (440-480 tokens, context shift) match these by server
+# fields only, not by length.
+#
+# Halves (T4 spec): the fitting half is the case ids whose SHA-256 starts with an even hex
+# digit. Four ids were renamed to balance the halves per length, which was allowed only
+# because no calibration data existed yet. Never rename an id after a run. Final split,
+# fitting/held-out: 24/24 overall; by length 46: 5/5, 74: 5/5, 95: 5/5, 123: 4/5, 155: 5/4.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = "on"
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = false
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = [512, 64, 16]
+cache_type_k = ["f16", "q8_0"]
+cache_type_v = ["f16", "q8_0"]
+
+[[cases]]
+id = "cal-046-archive"
+steps = [{ do = "complete", text = "In the basement of the city archive, a junior clerk found a box of letters that had been misfiled for almost a century, each one tied with faded ribbon and addressed in the same careful hand." }]
+
+[[cases]]
+id = "cal-046-bicycle"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nThe chain on my bicycle keeps slipping when I climb</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-046-ferry"
+steps = [{ do = "complete", text = "The last ferry of the evening left the harbour twenty minutes late, its deck crowded with tired commuters, a cyclist with a broken wheel and a woman carrying a cage of three nervous" }]
+
+[[cases]]
+id = "cal-046-kettle"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhy does a kettle make a rumbling noise just before</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-046-market"
+steps = [{ do = "complete", text = "On Saturday mornings the square outside the cathedral became a market, with stalls selling cheese, honey, knitted hats, second hand books and bread that was still warm from the" }]
+
+[[cases]]
+id = "cal-046-orchard"
+steps = [{ do = "complete", text = "Every autumn the old orchard behind the school filled with the smell of fallen apples, and the children who cut through it on their way home would fill their pockets until the farmer's dog came" }]
+
+[[cases]]
+id = "cal-046-passport"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nI need to renew my passport before a trip in the spring.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-046-sourdough"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nMy sourdough starter smells like nail polish</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-046-storm"
+steps = [{ do = "complete", text = "By noon the sky over the plains had turned the colour of a bruise, and the farmers drove their cattle toward the barns while the first heavy drops of rain began to darken the dust on the" }]
+
+[[cases]]
+id = "cal-046-tides"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhy are there two high tides every day instead of one,</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-074-aquarium"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhat do I need for a small freshwater aquarium?</s>\n<|assistant|>\nYou need a tank of at least sixty litres, a filter rated for that volume, a heater with a thermostat," }]
+
+[[cases]]
+id = "cal-074-bridge"
+steps = [{ do = "complete", text = "When the old stone bridge finally collapsed into the river after the spring floods, nobody in the village was hurt, but the nearest crossing was now twelve miles downstream. For a month the baker rowed across each morning with loaves stacked in the bow of his boat, and the schoolteacher held lessons on both banks on alternate" }]
+
+[[cases]]
+id = "cal-074-clockmaker"
+steps = [{ do = "complete", text = "The clockmaker on Bridge Street had not sold a clock in eleven years, yet every morning he unlocked the shop at eight, wound each of the forty clocks on the walls, and set them all to the same minute. Neighbours joked that he was the only man in town who always knew the exact time, and the only one with" }]
+
+[[cases]]
+id = "cal-074-compost"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do I start a compost heap?</s>\n<|assistant|>\nPick a shady corner with good drainage and build the heap directly on bare soil so worms can move in. Alternate layers of green" }]
+
+[[cases]]
+id = "cal-074-glacier-flow"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do glaciers move?</s>\n<|assistant|>\nA glacier moves in two ways. The ice itself deforms slowly under its own weight, flowing like an extremely thick liquid, and the whole mass can also" }]
+
+[[cases]]
+id = "cal-074-harvest"
+steps = [{ do = "complete", text = "The rice harvest in the valley began at dawn, when the mist still lay low over the terraces and the water in the paddies reflected a pale sky. Families worked side by side, cutting the stalks with short curved knives and tying them into bundles that the children carried to the drying racks by the road. By" }]
+
+[[cases]]
+id = "cal-074-interview"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow should I prepare for a job interview?</s>\n<|assistant|>\nRead the job description twice and write down the three skills it stresses most. For each one, prepare a short story from your own work that shows the skill" }]
+
+[[cases]]
+id = "cal-074-library"
+steps = [{ do = "complete", text = "The mobile library visited the island once a fortnight, arriving on the morning ferry in a green van with shelves bolted to its walls. The driver, who was also the librarian, parked by the harbour wall and opened the back doors to a queue that had often formed an hour before. Fishermen borrowed" }]
+
+[[cases]]
+id = "cal-074-monthly-budget"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do I make a monthly budget?</s>\n<|assistant|>\nStart by writing down your income after tax. Then list fixed costs such as rent, insurance and loan payments, followed by variable costs like" }]
+
+[[cases]]
+id = "cal-074-observatory"
+steps = [{ do = "complete", text = "The observatory stood alone on the ridge, three hours by car from the nearest town, its white dome closed against the afternoon sun. Inside, the night assistant checked the cooling system, cleaned the mirror covers and read the weather forecast twice, because clouds were expected after midnight. The visiting astronomer arrived just before" }]
+
+[[cases]]
+id = "cal-095-expedition"
+steps = [{ do = "complete", text = "The expedition set out from the coast in early March with six sledges, forty dogs and enough food for one hundred days. For the first two weeks the weather was kind, and the team covered twenty miles a day across flat sea ice under a low sun that never quite set. Then the wind changed. A storm pinned them in their tents for four days, and when it cleared they found that a wide crack had opened in the ice" }]
+
+[[cases]]
+id = "cal-095-lighthouse"
+steps = [{ do = "complete", text = "Before the automatic lamps arrived, the keepers of the northern lighthouse worked in shifts of four hours, climbing one hundred and twelve steps to trim the wicks, polish the brass and wind the clockwork that turned the great lens. In winter the spray from the waves reached the lantern room windows, freezing into a crust that had to be scraped away by hand. The logbook they kept recorded" }]
+
+[[cases]]
+id = "cal-095-marathon"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow should I train for my first marathon?</s>\n<|assistant|>\nGive yourself at least sixteen weeks and build up gradually. Run four days a week, with one</s>\n<|user|>\nWhat should I eat the night before?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-095-pottery"
+steps = [{ do = "complete", text = "Her grandmother had made pottery in the same small workshop for fifty years, and the place still smelled of wet clay and wood smoke long after the kiln had gone cold. On the shelves stood rows of unfinished bowls, some still showing the marks of her thumbs, and a notebook full of glaze recipes written in a mixture of three languages. Mira spent the first week simply" }]
+
+[[cases]]
+id = "cal-095-railway"
+steps = [{ do = "complete", text = "The branch line had been closed for thirty years when a group of volunteers decided to reopen it. They began by clearing the track bed of brambles and young trees, working at weekends with borrowed tools and a tractor lent by a local farmer. Over the next five years they relaid two miles of rail, rebuilt a signal box from photographs, and restored a steam engine that had spent decades rusting in a" }]
+
+[[cases]]
+id = "cal-095-sleep"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhy do I wake up at three in the morning every night?</s>\n<|assistant|>\nWaking in the early hours is common and often harmless. Sleep</s>\n<|user|>\nShould I get up or stay in bed?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-095-spreadsheet"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow can I find duplicate rows in a large spreadsheet?</s>\n<|assistant|>\nThe quickest way is to add a helper column that joins the key fields of each row into one piece of</s>\n<|user|>\nCan I do this without formulas?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-095-theatre"
+steps = [{ do = "complete", text = "The touring theatre company travelled in two vans and a borrowed horse trailer that carried their sets, costumes and a folding stage. They performed in village halls, school gymnasiums and once in a barn where the audience sat on bales of straw. Each actor played at least three parts, changing hats and accents behind a curtain made from an old bedsheet. The play was a comedy about a lost" }]
+
+[[cases]]
+id = "cal-095-violin"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nIs it too late to learn the violin at forty?</s>\n<|assistant|>\nNot at all. Adults often progress quickly at first because they practise with purpose and</s>\n<|user|>\nHow much should a beginner violin cost?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-095-volcano"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do scientists predict volcanic eruptions?</s>\n<|assistant|>\nThey watch for several warning signs at once. Swarms of small earthquakes show magma</s>\n<|user|>\nWhich volcano is watched most closely?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-123-beekeeper"
+steps = [{ do = "complete", text = "The beekeeper opened the first hive just after nine in the morning, when the sun had warmed the boxes and most of the foragers had already left for the fields. She moved slowly, lifting each frame by its edges and holding it up to the light to look for eggs, larvae and capped brood, the signs of a healthy queen. On the fourth frame she found what she had been hoping for, a cluster of queen cells hanging from the bottom bar like small peanuts, which meant the colony was preparing to swarm. She had" }]
+
+[[cases]]
+id = "cal-123-bread"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhy did my bread come out dense and flat?</s>\n<|assistant|>\nDense bread usually comes from one of four problems. The yeast may have been old or killed by water that was too hot, so the dough never rose properly. The dough may not have been kneaded enough to develop the</s>\n<|user|>\nHow do I know when it has proofed enough?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-123-cartographer"
+steps = [{ do = "complete", text = "In the year the survey began, the cartographer and his two assistants walked the length of the coastline with a measuring chain, a compass and a brass theodolite that had to be carried in a padded wooden box. Each day they fixed the positions of headlands, church towers and isolated trees, recording angles and distances in a leather notebook that never left the cartographer's coat. In the evenings, by lamplight in whatever inn or farmhouse would take them, he drew the day's work onto large sheets of paper, checking" }]
+
+[[cases]]
+id = "cal-123-cellist"
+steps = [{ do = "complete", text = "The youth orchestra had rehearsed the symphony for six months, but on the afternoon of the concert the principal cellist woke with a fever and could barely hold her bow. The conductor gathered the cello section in a corridor behind the stage and asked who knew the solo in the second movement. After a long silence, the youngest player, who usually sat at the back desk and had only joined the orchestra that year, raised her hand. She had learned the part on her own, she explained, simply because she loved it. They ran the" }]
+
+[[cases]]
+id = "cal-123-garden"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do I plan a vegetable garden for a small yard?</s>\n<|assistant|>\nStart by watching where the sun falls during the day, because most vegetables need at least six hours of direct light. Raised beds about a metre wide let you reach the middle without stepping on the soil, which</s>\n<|user|>\nWhat should I plant first in spring?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-123-glassblower"
+steps = [{ do = "complete", text = "The glassblower gathered a glowing ball of molten glass on the end of a long steel pipe and turned it slowly, keeping it centred as it cooled from white to orange. He blew a short breath into the pipe, just enough to form a small bubble, then rolled the glass across a flat steel table to shape it into a cylinder. Every few seconds it went back into the furnace to stay soft. His apprentice stood ready with wet wooden paddles and a pair of shears, watching for the moment when the vase needed a" }]
+
+[[cases]]
+id = "cal-123-printer"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhy does my printer say it is offline when it is switched on?</s>\n<|assistant|>\nAn offline printer is usually a network problem rather than a fault in the printer. The printer may have joined a different wireless network, or the router may have given it a new address that the computer does not know about.</s>\n<|user|>\nWould a cable be more reliable?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-123-roman"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow did the Romans build roads that lasted so long?</s>\n<|assistant|>\nRoman engineers dug a trench down to firm ground and filled it in layers. At the bottom went large stones, then smaller stones mixed with lime mortar, then a layer of gravel or crushed brick packed</s>\n<|user|>\nAre any still used today?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-123-telescope"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhat telescope should I buy for looking at planets?</s>\n<|assistant|>\nFor planets, a telescope with a long focal length and a good aperture works best. A six or eight inch reflector on a simple rocking base, often called a Dobsonian, gives sharp views of</s>\n<|user|>\nCan I photograph them with my phone?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-155-chess-study"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow can I get better at chess as an adult beginner?</s>\n<|assistant|>\nThe fastest improvement comes from tactics. Spend most of your practice solving short puzzles where one side can win material or give checkmate in a few moves, because most games between beginners are decided by a missed tactic rather than deep strategy. Learn a small set of openings for both colours and focus on the ideas behind them, such as controlling the</s>\n<|user|>\nShould I use a chess engine to check my games?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-155-climbers"
+steps = [{ do = "complete", text = "The two climbers left the hut at four in the morning, when the snow was still frozen hard and the risk of falling rock was lowest. They moved quickly up the glacier by the light of their head torches, roped together and stepping carefully around crevasses that showed only as faint grey lines in the snow. By sunrise they had reached the foot of the ridge, where they stopped to eat, drink and look up at the route that had brought them across half of Europe. The guidebook described it as sustained but never desperate, which experience had taught them to read as hard. They climbed through the morning, taking turns to lead, and by noon they could" }]
+
+[[cases]]
+id = "cal-155-language"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nWhat is the best way to learn a new language as an adult?</s>\n<|assistant|>\nCombine three things: input you understand, regular speaking and spaced review. Input means listening and reading a lot of material that is just slightly above your level, such as podcasts for learners, graded readers or television shows with subtitles in the target language. Speaking matters because it forces you to find words under</s>\n<|user|>\nHow long until I can hold a conversation?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-155-moving"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nHow do I organise a house move without losing my mind?</s>\n<|assistant|>\nStart eight weeks ahead with a written list that you split into weeks. Early on, book the removal company or van, tell your landlord or estate agent the date, and start clearing out things you do not want to carry, because every box you avoid packing saves time at both ends. Collect boxes and packing tape in advance and pack one room at a time, labelling each box</s>\n<|user|>\nWhat do people usually forget?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-155-nightshift"
+steps = [{ do = "complete", text = "At three in the morning the hospital corridors were quiet except for the hum of the drinks machine and the soft squeak of shoes on polished floors. The nurse in charge of the ward walked her round slowly, checking each patient in turn, writing down temperatures and pulse rates, and adjusting the drip in bed six, where an elderly man had been admitted that afternoon after a fall. In the side room, a young mother sat awake beside her son, who was recovering from an operation on his appendix and had finally fallen asleep. The nurse brought her a cup of tea and sat with her for a few minutes, talking quietly about nothing in particular." }]
+
+[[cases]]
+id = "cal-155-shipwreck"
+steps = [{ do = "complete", text = "The divers reached the wreck on the third morning, when the swell finally dropped and the water cleared enough to see the seabed from the surface. The ship lay on its side at a depth of thirty metres, its wooden hull mostly eaten away but its outline still marked by rows of iron fittings and the great curved ribs of the frame. Near the stern they found a scatter of pottery, some of it still stacked as it had been packed in the hold, and a bronze bell crusted with shells. The archaeologist in charge insisted that nothing be lifted until every object had been photographed and its position recorded on the site plan, so the first week was spent laying out a grid of measuring" }]
+
+[[cases]]
+id = "cal-155-solar"
+steps = [{ do = "complete", text = "<|system|>\nYou are a helpful assistant.</s>\n<|user|>\nAre solar panels worth it for an ordinary house?</s>\n<|assistant|>\nIt depends on how much sun your roof gets, what you pay for electricity and how long you plan to stay. A south facing roof without shade from trees or nearby buildings produces the most power in the northern hemisphere, while east and west facing roofs produce somewhat less but spread it more evenly over the day. Most of the saving comes from using the electricity yourself rather than</s>\n<|user|>\nHow long do the panels themselves last?</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "cal-155-translator"
+steps = [{ do = "complete", text = "The translator worked from a narrow room at the top of the house, with a desk under the window, three dictionaries that were older than she was, and a stack of manuscript pages held together with a bulldog clip. The novel she was translating had been written sixty years earlier by an author who loved long sentences, rare words and jokes that only worked in his own language. Some days she finished ten pages; other days she spent the whole morning on a single paragraph, reading it aloud in both languages until the rhythm felt right. She kept a notebook of words she could not yet translate, and every few weeks she wrote to the author's daughter, who was the only living person who might know" }]
+
+[[cases]]
+id = "cal-155-village"
+steps = [{ do = "complete", text = "The village had been built where two valleys met, and for most of its history it had lived from sheep, slate and a small woollen mill that used the river to drive its looms. When the quarry closed, the young people left for the cities one by one, and for a time it seemed that the place would empty entirely. Then a retired teacher started an evening class in weaving in the old mill, using two looms that had been rescued from a museum's storeroom. The class grew into a cooperative, the cooperative began selling blankets to shops in the capital, and within ten years the mill employed eighteen people. Visitors came to watch the looms at work," }]
