@@ -2,6 +2,21 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T4 verdicts, step 2 — *Codex*
+
+**Done**
+- Merged T3 and the margin and calibration clarifications from PR #11. Reports and verdicts now
+  share first-divergence and margin calculations. All eight local `t3r-*` reports were byte-for-byte
+  identical to their pre-change output.
+- Wired `sbv verdict` to T3 replay and cross-configuration records, and `--compare` to the model
+  control's original and changed runs. Repeat `--calibration` for separate replay and cross-config
+  calibration runs. Each run supplies all of its configuration contrasts.
+- Added a fixture excerpt from `t3r-p1-cuda-a`, `p5-erase` turn 1, through the first divergence.
+  A real T3 run without matching calibration exited 2 with `no matching calibration pairs`.
+
+**Incomplete**
+- Real T4 verdict counts and control detection rates require matching recorded calibration runs.
+
 ## 2026-12-18 — T4 verdicts, step 1 — *Codex*
 
 **Done**

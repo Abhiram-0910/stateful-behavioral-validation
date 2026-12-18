@@ -1,0 +1,426 @@
+"""Verdict CLI integration with schema-2 run records."""
+
+import json
+import signal
+from collections.abc import Iterator
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sbv.cli import main
+from sbv.store import SCHEMA, RunStore
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+SETTINGS: dict[str, bool | int | str] = {
+    "flash_attn": "off",
+    "parallel": 1,
+    "fit": "off",
+    "kv_unified": True,
+    "cache_ram": 0,
+    "cache_prompt": False,
+    "cache_idle_slots": False,
+    "context_shift": False,
+    "cache_reuse": 0,
+    "checkpoint_min_step": 64,
+    "swa_full": False,
+    "ctx_checkpoints": 0,
+    "ctx_size": 1024,
+    "gpu_layers": 0,
+    "device": "none",
+    "threads": 2,
+    "batch_size": 512,
+    "ubatch_size": 512,
+    "cache_type_k": "f16",
+    "cache_type_v": "f16",
+}
+REQUEST = {
+    "n_predict": 2,
+    "temperature": 0.0,
+    "samplers": ["temperature"],
+    "seed": 42,
+    "n_probs": 5,
+    "cache_prompt": False,
+    "id_slot": 0,
+    "return_tokens": True,
+}
+ENGINE = {"backend": "cpu", "commit": "a" * 40}
+MODEL = {"name": "tiny", "quant": "Q4_K_M", "sha256": "b" * 64}
+
+
+@pytest.fixture(autouse=True)
+def restore_signals() -> Iterator[None]:
+    saved = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
+    yield
+    for number, handler in saved.items():
+        signal.signal(number, handler)
+
+
+def turn(index: int, prompt: int, *, chosen: int = 10, shift: float = 0.0) -> dict[str, Any]:
+    return {
+        "index": index,
+        "request": REQUEST.copy(),
+        "prompt_token_ids": [prompt],
+        "generated_token_ids": [chosen, 12],
+        "logprobs": [-0.5 - shift, -0.5],
+        "top_logprobs": [[{"id": chosen, "logprob": -0.5}, {"id": 20, "logprob": -0.625}]],
+        "stop_type": "limit",
+        "not_exercised": False,
+    }
+
+
+def record(config: str, case: str, turns: list[dict[str, Any]], repeat: int = 0) -> dict[str, Any]:
+    return {
+        "schema": SCHEMA,
+        "kind": "stateful",
+        "key": f"{config}:{case}:{repeat}",
+        "config_id": config,
+        "case_id": case,
+        "repeat": repeat,
+        "status": "ok",
+        "error": None,
+        "seed": 42,
+        "model": MODEL,
+        "engine": ENGINE,
+        "server_args": ["llama-server"],
+        "turns": turns,
+        "replays": [],
+    }
+
+
+def replay(source: dict[str, Any], index: int, generation: dict[str, Any]) -> dict[str, Any]:
+    key = f"{source['key']}:replay-{index}"
+    source["replays"].append(key)
+    return {
+        **source,
+        "key": key,
+        "kind": "replay",
+        "turns": [generation],
+        "replay_of": {"key": source["key"], "turn_index": index},
+    }
+
+
+def config_text(rows: list[dict[str, Any]], settings: dict[str, Any]) -> str:
+    cases: dict[str, int] = {}
+    for row in rows:
+        cases[row["case_id"]] = max(
+            cases.get(row["case_id"], 0), *(t["index"] + 1 for t in row["turns"]), 1
+        )
+    blocks = ["[server]"]
+    blocks += [f"{key} = {json.dumps(value)}" for key, value in {**SETTINGS, **settings}.items()]
+    for case, steps in cases.items():
+        blocks += ["[[cases]]", f'id = "{case}"']
+        blocks += ['[[cases.steps]]\ndo = "complete"\ntext = "example"'] * steps
+    return "\n".join(blocks)
+
+
+def write_run(
+    path: Path, rows: list[dict[str, Any]], settings: dict[str, Any], **fields: Any
+) -> Path:
+    manifest = {
+        "schema": SCHEMA,
+        "plan": [row["key"] for row in rows],
+        "config_toml": config_text(rows, settings),
+        "build": {"build_info": {**ENGINE, "cmake_args": ["-DGGML_CUDA=OFF"]}},
+        "model": MODEL,
+        "machine": {"cpu_model": "synthetic", "gpu_name": None, "gpu_driver_version": None},
+        "machine_fingerprint": "synthetic",
+        **fields,
+    }
+    store = RunStore.open(path, manifest)
+    for row in rows:
+        store.append(row)
+    return path
+
+
+def calibration(
+    path: Path, field: str, values: list[Any], *, invalid: bool = False, **manifest: Any
+) -> Path:
+    cases = [f"cal-{index}" for index in range(80)]
+    rows = [
+        record(f"cal{position}", case, [turn(0, -index, shift=position * 0.25)])
+        for position in range(len(values))
+        for index, case in enumerate(cases)
+    ]
+    if invalid:
+        bad = next(row for row in rows if row["config_id"] == "cal0" and fitting(row["case_id"]))
+        bad["turns"][0]["logprobs"][0] = None
+    return write_run(path, rows, {field: values}, **manifest)
+
+
+def fitting(case: str) -> bool:
+    return int(sha256(case.encode()).hexdigest()[0], 16) % 2 == 0
+
+
+def verdicts(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in (path / "verdicts.jsonl").read_text().splitlines()]
+
+
+def test_cli_pairs_each_probe_configuration_with_the_first(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    a, b, c = [record(name, "p4-case", [turn(0, 1), turn(1, 2)]) for name in ("a", "b", "c")]
+    changed = ["f16", "q8_0", "q4_0"]
+    run = write_run(tmp_path / "probe", [a, b, c], {"cache_type_k": changed})
+    cal = calibration(tmp_path / "cal", "cache_type_k", changed, invalid=True)
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    output = verdicts(run)
+    assert {(item["key_a"], item["key_b"], item["turn_index"]) for item in output} == {
+        (a["key"], r["key"], index) for r in (b, c) for index in (0, 1)
+    }
+    assert {(item["probe"], item["kind"], item["outcome"]) for item in output} == {
+        ("P4", "cross_config", "CONSISTENT")
+    }
+    assert {item["delta"] for item in output} == {0.25, 0.5}
+    assert all(item["p_value"] == 1.0 for item in output)
+    assert output[0]["provenance_a"]["server_args"] == a["server_args"]
+    summary = capsys.readouterr().out
+    assert "P4 cross_config" in summary and "CONSISTENT=4" in summary
+    assert "excluded" in summary and "missing_evidence" in summary
+
+
+def test_cross_config_can_use_calibration_contrast_excluding_its_first_config(
+    tmp_path: Path,
+) -> None:
+    run = write_run(
+        tmp_path / "probe",
+        [record(c, "p4-case", [turn(0, 1)]) for c in ("a", "b")],
+        {"cache_type_k": ["q8_0", "q4_0"]},
+    )
+    cal = calibration(tmp_path / "cal", "cache_type_k", ["f16", "q8_0", "q4_0"])
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    assert verdicts(run)[0]["delta"] == 0.25
+
+
+def test_replay_uses_linked_turn_and_reports_missing_planned_replay(tmp_path: Path) -> None:
+    a = record("a", "p1-case", [turn(0, 1), turn(1, 2), turn(2, 3)])
+    b = replay(a, 2, turn(2, 3, chosen=13))
+    a["replays"].insert(0, f"{a['key']}:replay-1")
+    run = write_run(tmp_path / "probe", [a, b], {"cache_prompt": True})
+    cal = calibration(tmp_path / "cal", "ubatch_size", [512, 64, 16])
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    by_turn = {item["turn_index"]: item for item in verdicts(run)}
+    assert (by_turn[1]["outcome"], by_turn[1]["reason"]) == ("ERROR", "missing_side")
+    paired = by_turn[2]
+    assert (paired["kind"], paired["key_a"], paired["key_b"]) == ("replay", a["key"], b["key"])
+    assert (paired["outcome"], paired["t_star"], paired["token_a"], paired["token_b"]) == (
+        "EXPECTED",
+        0,
+        10,
+        13,
+    )
+    assert paired["d"] is None
+
+
+def test_cli_can_calibrate_both_pair_kinds_from_separate_runs(tmp_path: Path) -> None:
+    a, b = [record(name, "p1-case", [turn(0, 1)]) for name in ("a", "b")]
+    linked = replay(a, 0, turn(0, 1))
+    run = write_run(tmp_path / "probe", [a, linked, b], {"flash_attn": ["off", "on"]})
+    partition = calibration(tmp_path / "partition", "ubatch_size", [512, 64])
+    cross = calibration(tmp_path / "cross", "flash_attn", ["off", "on"])
+    assert (
+        main(
+            [
+                "verdict",
+                str(run),
+                "--calibration",
+                str(partition),
+                "--calibration",
+                str(cross),
+            ]
+        )
+        == 0
+    )
+    assert {(item["kind"], item["outcome"]) for item in verdicts(run)} == {
+        ("replay", "CONSISTENT"),
+        ("cross_config", "CONSISTENT"),
+    }
+
+
+def test_pairing_repeats_is_exact_within_configuration_and_turn(tmp_path: Path) -> None:
+    rows = [
+        record(config, "p4-case", [turn(0, 1, shift=shift)], repeat)
+        for config, repeat, shift in (
+            ("a", 0, 0.0),
+            ("a", 1, 0.25),
+            ("b", 0, 0.0),
+            ("b", 1, 0.0),
+        )
+    ]
+    run = write_run(tmp_path / "probe", rows, {"cache_type_k": ["f16", "q8_0"]})
+    cal = calibration(tmp_path / "cal", "cache_type_k", ["f16", "q8_0"])
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    assert [(item["outcome"], item["p_value"]) for item in verdicts(run)] == [
+        ("UNSTABLE", None)
+    ] * 2
+
+
+def test_missing_calibration_match_has_error_and_preserves_prior_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = write_run(
+        tmp_path / "probe",
+        [record(c, "p4-case", [turn(0, 1)]) for c in ("a", "b")],
+        {"cache_type_k": ["f16", "q8_0"]},
+    )
+    cal = calibration(tmp_path / "cal", "ubatch_size", [512, 64])
+    existing = run / "verdicts.jsonl"
+    existing.write_text("prior verdicts\n")
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 2
+    assert "no matching calibration pairs" in capsys.readouterr().err
+    assert existing.read_text() == "prior verdicts\n"
+
+
+def test_insufficient_calibration_prints_exclusion_reasons(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = write_run(
+        tmp_path / "probe",
+        [record(c, "p4-case", [turn(0, 1)]) for c in ("a", "b")],
+        {"cache_type_k": ["f16", "q8_0"]},
+    )
+    case = next(name for name in (f"cal-{i}" for i in range(80)) if fitting(name))
+    bad = turn(0, 1)
+    bad["logprobs"][0] = None
+    cal = write_run(
+        tmp_path / "cal",
+        [record("x", case, [bad]), record("y", case, [turn(0, 1)])],
+        {"cache_type_k": ["f16", "q8_0"]},
+    )
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 2
+    error = capsys.readouterr().err
+    assert "fitting half kept 0 distinct prompts" in error
+    assert f"x:{case}:0" in error and "missing_evidence" in error
+
+
+def test_cli_reads_slice_of_real_t3_replay(tmp_path: Path) -> None:
+    # t3r-p1-cuda-a, p5-erase turn 1, token and probability arrays through t*=1.
+    source, replayed = map(
+        json.loads, (FIXTURES / "t3r-p5-erase-verdict.jsonl").read_text().splitlines()
+    )
+    run = write_run(
+        tmp_path / "slice",
+        [source, replayed],
+        {"cache_prompt": True},
+        build={"build_info": {**ENGINE, "backend": "cuda"}},
+    )
+    cal = calibration(
+        tmp_path / "cal",
+        "ubatch_size",
+        [512, 64],
+        build={"build_info": {**ENGINE, "backend": "cuda"}},
+    )
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    (result,) = verdicts(run)
+    assert (result["probe"], result["kind"], result["t_star"]) == ("P5", "replay", 1)
+    assert (result["token_a"], result["token_b"]) == (1407, 12384)
+    assert result["rank_b_in_a"] == result["rank_a_in_b"] == 2
+    assert result["mu_a"] == 0.029833078384399414
+    assert result["mu_b"] == 0.034005165100097656
+
+
+def test_cli_pairs_original_and_changed_model_by_settings(tmp_path: Path) -> None:
+    original_row = record("original-cfg", "one", [turn(0, 1)])
+    changed_model = {**MODEL, "sha256": "c" * 64}
+    changed_row = {**record("changed-cfg", "one", [turn(0, 1, chosen=13)]), "model": changed_model}
+    original = write_run(tmp_path / "original", [original_row], {})
+    changed = write_run(tmp_path / "changed", [changed_row], {}, model=changed_model)
+    cal = calibration(tmp_path / "cal", "ubatch_size", [512, 64, 16])
+    assert (
+        main(["verdict", str(original), "--compare", str(changed), "--calibration", str(cal)]) == 0
+    )
+    (result,) = verdicts(original)
+    assert (result["kind"], result["key_a"], result["key_b"]) == (
+        "model",
+        original_row["key"],
+        changed_row["key"],
+    )
+    assert result["outcome"] == "EXPECTED"
+    assert result["provenance_a"]["model"]["sha256"] == MODEL["sha256"]
+    assert result["provenance_b"]["model"]["sha256"] == changed_model["sha256"]
+
+
+def test_model_comparison_lists_unmatched_server_settings(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = write_run(tmp_path / "original", [record("a", "one", [turn(0, 1)])], {})
+    changed = write_run(
+        tmp_path / "changed",
+        [record("b", "one", [turn(0, 1)])],
+        {"threads": 4},
+        model={**MODEL, "sha256": "c" * 64},
+    )
+    cal = calibration(tmp_path / "cal", "ubatch_size", [512, 64])
+    assert (
+        main(["verdict", str(original), "--compare", str(changed), "--calibration", str(cal)]) == 0
+    )
+    output = capsys.readouterr().out
+    assert "original configuration a has no match" in output
+    assert "changed configuration b has no match" in output
+    assert verdicts(original) == []
+
+
+@pytest.mark.parametrize(
+    "changed_sha, calibration_sha, error",
+    [
+        (MODEL["sha256"], MODEL["sha256"], "model SHA-256 must differ"),
+        ("c" * 64, "c" * 64, "calibration must use the original model SHA-256"),
+    ],
+    ids=["same_model", "wrong_calibration_model"],
+)
+def test_model_comparison_checks_model_sha256(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    changed_sha: str,
+    calibration_sha: str,
+    error: str,
+) -> None:
+    original = write_run(tmp_path / "original", [record("a", "one", [turn(0, 1)])], {})
+    changed = write_run(
+        tmp_path / "changed",
+        [record("b", "one", [turn(0, 1)])],
+        {},
+        model={**MODEL, "sha256": changed_sha},
+    )
+    cal = calibration(
+        tmp_path / "cal", "ubatch_size", [512, 64], model={**MODEL, "sha256": calibration_sha}
+    )
+    assert (
+        main(["verdict", str(original), "--compare", str(changed), "--calibration", str(cal)]) == 2
+    )
+    assert error in capsys.readouterr().err
+
+
+def test_model_comparison_does_not_pair_by_config_position_or_prompt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = write_run(
+        tmp_path / "original",
+        [
+            record("a", "one", [turn(0, 1), turn(1, 2)]),
+            record("unmatched", "one", [turn(0, 1), turn(1, 2)]),
+        ],
+        {"threads": [2, 4]},
+    )
+    changed = write_run(
+        tmp_path / "changed",
+        [
+            record("other", "one", [turn(0, 1), turn(1, 2)]),
+            record("b", "one", [turn(0, 1), turn(1, 3)]),
+        ],
+        {"threads": [8, 2]},
+        model={**MODEL, "sha256": "c" * 64},
+    )
+    cal = calibration(tmp_path / "cal", "ubatch_size", [512, 64])
+    assert (
+        main(["verdict", str(original), "--compare", str(changed), "--calibration", str(cal)]) == 0
+    )
+    results = verdicts(original)
+    assert [(item["configs"], item["turn_index"], item["outcome"]) for item in results] == [
+        (["a", "b"], 0, "CONSISTENT"),
+        (["a", "b"], 1, "INPUT_MISMATCH"),
+    ]
+    output = capsys.readouterr().out
+    assert "original configuration unmatched has no match" in output
+    assert "changed configuration other has no match" in output

@@ -1,19 +1,42 @@
 """Command-line entry point."""
 
 import argparse
+import json
 import logging
 import signal
 import sys
-from collections.abc import Sequence
+import tomllib
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import asdict, dataclass
+from itertools import combinations
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import FrameType
 
 from sbv import __version__
+from sbv.cases import Complete, parse_cases
+from sbv.config import _expand_server
 from sbv.errors import ConfigError
 from sbv.provenance import ProvenanceError
-from sbv.report import ComparisonRefused, comparison, summary
+from sbv.report import ComparisonRefused, _require_comparable, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
-from sbv.store import StoreError
+from sbv.store import StoreError, read_run
+from sbv.tally import Record
+from sbv.verdict import (
+    Calibration,
+    CalibrationError,
+    ExcludedSample,
+    Generation,
+    Group,
+    Outcome,
+    Pair,
+    Server,
+    Side,
+    Verdict,
+    fit_calibration,
+    judge_pairs,
+)
 
 
 def _exit_on_signal(number: int, _frame: FrameType | None) -> None:
@@ -46,6 +69,331 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+@dataclass(frozen=True)
+class _VerdictRun:
+    manifest: Record
+    records: dict[str, Record]
+    configs: dict[str, Server]
+    work: tuple[tuple[str, int], ...]
+    turn_counts: dict[str, int]
+    replays: dict[tuple[str, int], str]
+    sides: dict[tuple[str, int], Side]
+
+    def side(self, key: str, turn: int) -> Side:
+        side = self.sides.get((key, turn))
+        return side if side is not None else Side(key, error=_record_error(self.records.get(key)))
+
+    def provenance(self, key: str) -> Record | None:
+        record = self.records.get(key)
+        if record is None:
+            return None
+        return {
+            **{field: record.get(field) for field in ("engine", "model", "seed", "server_args")},
+            "cmake_args": self.manifest["build"]["build_info"].get("cmake_args"),
+        }
+
+
+def _record_error(record: Record | None) -> str | None:
+    if record is None or (record.get("error") is None and record["status"] != "error"):
+        return None
+    return str(record.get("error") or "error record")
+
+
+def _generation(turn: Record) -> Generation:
+    tokens = tuple(turn["generated_token_ids"])
+    eos = turn.get("eos_token_id") if turn.get("stop_type") == "eos" else None
+    if eos is None and tokens and turn.get("stop_type") == "eos":
+        # T3 stores the sampled EOS in the token stream, including when it emits no text.
+        eos = tokens[-1]
+    return Generation(
+        tuple(turn["prompt_token_ids"]),
+        turn["request"],
+        tokens,
+        tuple(turn["logprobs"]),
+        tuple(
+            None
+            if top is None
+            else tuple((candidate["id"], candidate["logprob"]) for candidate in top)
+            for top in turn["top_logprobs"]
+        ),
+        eos_token_id=eos,
+    )
+
+
+def _sides(records: Sequence[Record]) -> dict[tuple[str, int], Side]:
+    groups: dict[tuple[str, str, str, int], list[tuple[Record, Generation]]] = {}
+    for record in records:
+        if record["status"] != "ok" or _record_error(record) is not None:
+            continue
+        for turn in record["turns"]:
+            group = (
+                record["config_id"],
+                record["case_id"],
+                record.get("kind", "stateful"),
+                turn["index"],
+            )
+            groups.setdefault(group, []).append((record, _generation(turn)))
+    return {
+        (record["key"], index): Side(
+            record["key"],
+            generation,
+            repeats=tuple(other for row, other in turns if row["repeat"] != record["repeat"]),
+        )
+        for (_, _, _, index), turns in groups.items()
+        for record, generation in turns
+    }
+
+
+def _replay_links(plan: Sequence[str], records: Sequence[Record]) -> dict[tuple[str, int], str]:
+    actual = {
+        (row["replay_of"]["key"], row["replay_of"]["turn_index"]): row["key"]
+        for row in records
+        if row.get("kind") == "replay"
+    }
+    seen = set(actual.values())
+    keys = (*plan, *(key for row in records for key in row.get("replays", ())))
+    links: dict[tuple[str, int], str] = {}
+    for key in keys:
+        source, _, suffix = key.rpartition(":replay-")
+        if source and key not in seen:
+            links[source, int(suffix)] = key
+    # The actual link takes precedence over the planned replay key.
+    return links | actual
+
+
+def _read_verdict_run(path: Path) -> _VerdictRun:
+    manifest, records, _ = read_run(path)
+    plan: list[str] = manifest["plan"]
+    try:
+        config = tomllib.loads(manifest["config_toml"])
+        settings = _expand_server(config["server"])
+        cases = parse_cases(config["cases"])
+        stateful = [key.split(":") for key in plan if key.count(":") == 2]
+        config_ids = dict.fromkeys(config_id for config_id, _, _ in stateful)
+        backend: str = manifest["build"]["build_info"]["backend"]
+        configs = {
+            config_id: Server(backend, asdict(server))
+            for config_id, server in zip(config_ids, settings, strict=True)
+        }
+        work = tuple(dict.fromkeys((case_id, int(repeat)) for _, case_id, repeat in stateful))
+        counts = {case.id: sum(isinstance(step, Complete) for step in case.steps) for case in cases}
+        return _VerdictRun(
+            manifest,
+            {r["key"]: r for r in records},
+            configs,
+            work,
+            counts,
+            _replay_links(plan, records),
+            _sides(records),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise StoreError(f"{path}: invalid verdict input: {error}") from error
+
+
+def _case_probe(case: str) -> str:
+    prefix = case.partition("-")[0]
+    return prefix.upper() if prefix.startswith("p") and prefix[1:].isdigit() else case
+
+
+def _cross_probe(left: Server, right: Server, case: str) -> str:
+    if any(
+        left.settings[field] != right.settings[field] for field in ("cache_type_k", "cache_type_v")
+    ):
+        return "P4"
+    if left.settings["flash_attn"] != right.settings["flash_attn"]:
+        return "P3"
+    return _case_probe(case)
+
+
+def _not_exercised(run: _VerdictRun, key: str, index: int) -> bool:
+    record = run.records.get(key)
+    return record is not None and any(
+        turn["index"] == index and turn.get("not_exercised", False) for turn in record["turns"]
+    )
+
+
+def _cross_pairs(run: _VerdictRun, *, calibration: bool = False) -> Iterator[Pair]:
+    configs = list(run.configs)
+    config_pairs = (
+        combinations(configs, 2) if calibration else ((configs[0], b) for b in configs[1:])
+    )
+    for a, b in config_pairs:
+        server_a, server_b = run.configs[a], run.configs[b]
+        for case, repeat in run.work:
+            group = Group(_cross_probe(server_a, server_b, case), "cross_config", (a, b))
+            key_a, key_b = f"{a}:{case}:{repeat}", f"{b}:{case}:{repeat}"
+            for index in range(run.turn_counts[case]):
+                not_exercised = _not_exercised(run, key_a, index) or _not_exercised(
+                    run, key_b, index
+                )
+                yield Pair(
+                    group,
+                    case,
+                    server_a,
+                    server_b,
+                    run.side(key_a, index),
+                    run.side(key_b, index),
+                    not_exercised=not_exercised,
+                    turn_index=index,
+                )
+
+
+def _replay_pairs(run: _VerdictRun) -> Iterator[Pair]:
+    for (source, index), replay in run.replays.items():
+        config, case, _ = source.split(":")
+        server = run.configs[config]
+        group = Group(_case_probe(case), "replay", (config, config))
+        yield Pair(
+            group,
+            case,
+            server,
+            server,
+            run.side(source, index),
+            run.side(replay, index),
+            not_exercised=_not_exercised(run, source, index),
+            turn_index=index,
+        )
+
+
+def _model_pairs(original: _VerdictRun, changed: _VerdictRun) -> Iterator[Pair]:
+    matches = {
+        a: b
+        for a, left in original.configs.items()
+        for b, right in changed.configs.items()
+        if left == right
+    }
+    for config in sorted(original.configs.keys() - matches.keys()):
+        print(f"model: original configuration {config} has no match")
+    for config in sorted(changed.configs.keys() - set(matches.values())):
+        print(f"model: changed configuration {config} has no match")
+    work = dict.fromkeys((*original.work, *changed.work))
+    for a, b in matches.items():
+        group = Group("bit-flip", "model", (a, b))
+        for case, repeat in work:
+            key_a, key_b = f"{a}:{case}:{repeat}", f"{b}:{case}:{repeat}"
+            count = max(original.turn_counts.get(case, 0), changed.turn_counts.get(case, 0))
+            for index in range(count):
+                yield Pair(
+                    group,
+                    case,
+                    original.configs[a],
+                    changed.configs[b],
+                    original.side(key_a, index),
+                    changed.side(key_b, index),
+                    turn_index=index,
+                )
+
+
+def _excluded_line(group: Group | None, exclusion: ExcludedSample) -> str:
+    prefix = f"{group.probe} {group.kind} " if group else ""
+    a, b = exclusion.keys
+    return f"{prefix}excluded {a} vs {b}: {exclusion.outcome} ({exclusion.reason})"
+
+
+def _verdict_row(
+    run: _VerdictRun, other: _VerdictRun, pair: Pair, result: Verdict, calibration: Calibration
+) -> Record:
+    a, b = result.keys
+    return {
+        "probe": result.group.probe,
+        "kind": result.group.kind,
+        "configs": result.group.configs,
+        "key_a": a,
+        "key_b": b,
+        "turn_index": pair.turn_index,
+        **asdict(result.evidence),
+        "outcome": result.outcome,
+        "reason": result.reason,
+        "logprob_only": result.logprob_only,
+        "delta": result.delta,
+        "calibration_prompts": result.calibration_prompts,
+        "calibration_rate": calibration.r0,
+        "calibration_rate_prompts": calibration.prompts,
+        "calibration_divergent_prompts": calibration.divergent_prompts,
+        "p_value": result.p_value,
+        "provenance_a": run.provenance(a),
+        "provenance_b": other.provenance(b),
+    }
+
+
+def _print_verdicts(results: Sequence[Verdict], calibrations: dict[Group, Calibration]) -> None:
+    counts: dict[tuple[str, str], Counter[Outcome]] = {}
+    tested: set[Group] = set()
+    for verdict in results:
+        summary_key = verdict.group.probe, verdict.group.kind
+        counts.setdefault(summary_key, Counter())[verdict.outcome] += 1
+        if verdict.p_value is not None:
+            tested.add(verdict.group)
+    for (probe, kind), outcomes in counts.items():
+        print(
+            f"{probe} {kind}: " + " ".join(f"{outcome}={outcomes[outcome]}" for outcome in Outcome)
+        )
+    if any(group.kind in {"replay", "model"} for group in calibrations):
+        print(
+            "Pooled ubatch_size contrasts count a calibration prompt as divergent "
+            "if any contrast diverges."
+        )
+    for group in calibrations:
+        if group not in tested:
+            print(f"{group.probe} {group.kind} {group.configs}: no eligible prompts for rate test")
+
+
+def _write_verdicts(path: Path, rows: Iterable[Record]) -> None:
+    with TemporaryDirectory(prefix=".verdict-", dir=path) as temporary:
+        staged = Path(temporary) / "verdicts.jsonl"
+        with staged.open("w", encoding="utf-8") as file:
+            for row in rows:
+                file.write(json.dumps(row, allow_nan=False) + "\n")
+        staged.replace(path / staged.name)
+
+
+def _verdict(args: argparse.Namespace) -> int:
+    path: Path = args.run
+    run = _read_verdict_run(path)
+    calibration_runs = {path: _read_verdict_run(path) for path in args.calibration}
+    for calibration in calibration_runs.values():
+        _require_comparable(run.manifest, calibration.manifest)
+    other = run
+    if args.compare is None:
+        pairs = [*_replay_pairs(run), *_cross_pairs(run)]
+        if not pairs:
+            raise StoreError(f"{path}: no verdict pairs")
+    else:
+        other = _read_verdict_run(args.compare)
+        _require_comparable(run.manifest, other.manifest)
+        original_sha = run.manifest["model"]["sha256"]
+        if other.manifest["model"]["sha256"] == original_sha:
+            raise StoreError(f"model SHA-256 must differ between {path} and {args.compare}")
+        for calibration_path, calibration in calibration_runs.items():
+            if calibration.manifest["model"]["sha256"] != original_sha:
+                raise StoreError(
+                    f"{calibration_path}: calibration must use the original model SHA-256 "
+                    f"{original_sha}"
+                )
+        pairs = list(_model_pairs(run, other))
+    samples = [
+        sample
+        for calibration in calibration_runs.values()
+        for sample in _cross_pairs(calibration, calibration=True)
+    ]
+    calibrations: dict[Group, Calibration] = {}
+    for pair in pairs:
+        if pair.group not in calibrations:
+            band = calibrations[pair.group] = fit_calibration(pair, samples)
+            for exclusion in band.excluded:
+                print(_excluded_line(pair.group, exclusion))
+    results = judge_pairs(pairs, calibrations)
+    _write_verdicts(
+        path,
+        (
+            _verdict_row(run, other, pair, result, calibrations[pair.group])
+            for pair, result in zip(pairs, results, strict=True)
+        ),
+    )
+    _print_verdicts(results, calibrations)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sbv", description=__doc__)
     parser.add_argument("--version", action="version", version=f"sbv {__version__}")
@@ -63,6 +411,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--compare", type=Path, metavar="OTHER", help="compare token by token with another run"
     )
     report.set_defaults(handler=_report)
+    verdict = commands.add_parser("verdict", help="judge stored pairs against a calibration run")
+    verdict.add_argument("run", type=Path, help="run directory")
+    verdict.add_argument(
+        "--calibration",
+        type=Path,
+        action="append",
+        required=True,
+        metavar="CALRUN",
+        help="calibration run directory (repeat for separate calibration runs)",
+    )
+    verdict.add_argument(
+        "--compare", type=Path, metavar="CHANGED", help="run with the changed model"
+    )
+    verdict.set_defaults(handler=_verdict)
     return parser
 
 
@@ -78,6 +440,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         code: int = args.handler(args)
     except ComparisonRefused as refusal:
         print(f"sbv: {refusal}", file=sys.stderr)
+        return 2
+    except CalibrationError as error:
+        print(f"sbv: error: {error}", file=sys.stderr)
+        for exclusion in error.excluded:
+            print(_excluded_line(None, exclusion), file=sys.stderr)
         return 2
     except (ConfigError, ProvenanceError, StoreError, OSError) as error:
         print(f"sbv: error: {error}", file=sys.stderr)

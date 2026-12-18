@@ -15,7 +15,8 @@ Full specifications are in `docs/tasks/`.
 - [ ] T4: baseline statistics, discriminator, report generator, negative controls, model bit
       flips
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
-  - [ ] Codex step 2: wire `sbv verdict` to T3 records after PR #4 merges.
+  - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
+  - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.
 
 ## Later
 
