@@ -25,9 +25,12 @@ commit not. T6's own divergence checks do not decide that; T4's verdict code doe
    JSON files into the pair records that `sbv verdict` reads (PR #13 defines them). Kind `replay`
    for a stateful run against its state-free run. Both sides in full: token ids, log-probs,
    top log-probs, the prompt ids and the request. Never fill a missing value.
-4. **Calibration and verdicts.** A calibration config per candidate's engine and model, built the
-   same way as `configs/t4-calib-*` (ubatch contrasts, at least 48 prompts), run on the **fixed**
-   commit, and the verdicts for every candidate's buggy and fixed pairs. Results go into
+4. **Calibration and verdicts (state calibration, D25).** Give every `repro.py` a
+   `--prompts FILE` option. For each candidate, write 48 fresh prompts (not the T6 ones), balanced
+   into halves by the rule in `docs/tasks/T4-verdicts.md`, and commit them **before** running. Run
+   the same repro on the **fixed** commit with those prompts: its healthy pairs are the
+   calibration. Then judge the T6 buggy and fixed pairs against it with `sbv verdict`, and report
+   the held-out false-positive rate with its 95% upper bound (D24). Results go into
    `docs/regression-verdicts.md`: one row per candidate and commit with the outcome counts, and a
    final line stating how many candidates meet D8.
 

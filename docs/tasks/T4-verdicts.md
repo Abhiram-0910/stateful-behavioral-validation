@@ -34,8 +34,8 @@ divergence that normal arithmetic noise explains from divergence it does not.
   index before it.
 - **Margin `mu`:** at `t*`, top-1 minus top-2 log-prob on each side; `mu = max(mu_A, mu_B)`.
   If either side's top-1 or top-2 log-prob is missing or not finite, that margin is unknown. The
-  report shows it as `unknown` and the verdict is `ERROR` with `missing_evidence`. `tally.py` and
-  `verdict.py` share one function for this, so the report and the verdict can never disagree.
+  report shows it as `unknown`. `tally.py` and `verdict.py` share the margin calculation. The
+  verdict distinguishes a missing value from a recorded non-finite value under D18.
 - **Cross-rank:** the rank of B's token in A's top-k list, and the reverse; `null` when absent.
 - **Same-token difference:** `|logprob_A - logprob_B|` at an index where both sides chose the same
   token.
@@ -44,6 +44,11 @@ divergence that normal arithmetic noise explains from divergence it does not.
 - **Noise band `delta`:** the nearest-rank 99th percentile of `d` over the matching calibration
   samples: sort the values and take the `ceil(0.99 * n)`-th smallest. One value per sample, not
   per token, so a 64-token pair is not tested 64 times.
+- **Margin band `delta_mu`:** the nearest-rank 99th percentile of `mu` over the matching
+  calibration samples that diverge (fitting half only). It needs at least 20 such samples. With
+  fewer, the margin test is not applied: the row says `margin_uncalibrated`, and the pair is judged
+  on `d` and the rate test only. `delta` is never used for `mu`, because it is fitted on a
+  different quantity.
 - **Calibration rate `r0`:** the fraction of matching calibration prompts whose pair diverges.
 
 ## Calibration (Claude Code)
@@ -51,14 +56,24 @@ divergence that normal arithmetic noise explains from divergence it does not.
 State-free runs with the existing harness and new configs, no code change:
 
 - `configs/t4-calib-replay-<b>.toml`: single-turn cases with the P1 and P5 prompts and lengths,
-  cache off, `ubatch_size` axis `[512, 64, 16]`, one config set per FA and K/V type used in T3.
-  These pairs differ only in batch partitioning. If replay divergence is partition noise, its
-  margins should fall inside this distribution. Report whether they do.
+  cache off, `ubatch_size` axis `[512, 64, 16, 1]`, one config set per FA and K/V type used in T3.
+  Result of the first round (without `1`): on CPU, `ubatch_size` 512, 64 and 16 give bit-identical
+  output for five of six FA/K/V combinations, so batch partitioning does not explain the healthy
+  CPU replay divergence. A stateful turn's cached tokens were partly computed one token at a time
+  (generated tokens), while its replay computes them all in one batch; `ubatch_size = 1` forces
+  the one-token path. Hypothesis H2: the contrasts with `ubatch_size = 1` cover the healthy CPU
+  replay margins. Report whether they do. If they do not, CPU replay verdicts are reported as
+  uncalibrated, never judged against a band that does not fit them.
+- `configs/t4-calib-p2-<b>.toml`: P2's server settings (context 512, context shift on, FA off,
+  K `f16`/`q8_0`), single-turn prompts of P2's lengths, with `n_predict` 16 and 200, and the same
+  `ubatch_size` axis.
 - `configs/t4-calib-cross-<b>.toml`: single-turn state-free cases with the T3 prompts, with the
   same server fields that T3's cross-config pairs vary (FA off/on, K and V `f16`/`q8_0`).
 - `configs/t4-calib-short-<b>.toml`: the same matrices as the probe calibration files, with 48
   prompts of 6 to 40 tokens and `n_predict = 8`, for the T3 first turns. Pairs with `n_predict = 1`
-  (the setup turn of the fault cases) have no calibration and are reported as unmatched.
+  (the setup turn of the fault cases) have no calibration. The command writes each unmatched
+  setup turn as `ERROR` with `no_matching_calibration`, a `null` `delta` and a `null` p-value,
+  lists it in the summary, and continues judging the remaining turns.
 - At least 40 distinct prompts per calibration set. Every `delta` is computed from one half of
   the prompts and checked on the other half, so the band is never tested on the data that set it.
 
@@ -74,14 +89,18 @@ contrasts diverges. That makes `r0` higher and the rate test harder to fail, and
 so. A `model` pair uses the `ubatch_size` contrasts of its own configuration: the smallest
 numerical change the engine makes on a healthy model. No match is an error, never a default band.
 
+Development data: the T3 runs were used to find the problems above and to choose these
+calibrations. Their verdicts are development results and are never reported as evidence that the
+method is specific. The evidence is the held-out halves, the controls and the T8 regressions.
+
 Halves: a prompt goes to the fitting half when the first hex digit of the SHA-256 of its case id
-is even, otherwise to the held-out half. `delta` and `r0` come from the fitting half only. The
-held-out half is a negative control.
+is even, otherwise to the held-out half. `delta`, `delta_mu`, and `r0` come from the fitting half
+only. The held-out half is a negative control.
 
 Calibration samples:
 - A sample that diverges at token 0 has no shared prefix. It gives no value to `delta` and counts
-  as divergent for `r0`. A probe pair that diverges at token 0 is judged on `mu` alone; store `d`
-  as `null`.
+  as divergent for `r0`. A probe pair that diverges at token 0 uses the rate test and the margin
+  test when `delta_mu` is calibrated. Store `d` as `null`.
 - A calibration sample that would be `ERROR`, `INPUT_MISMATCH` or `UNSTABLE` is left out of both
   `delta` and `r0`. Every excluded sample is listed in the output with its reason. Calibration
   fails with that list if the fitting half keeps fewer than 20 distinct prompts.
@@ -95,16 +114,19 @@ Reuse `tally.py` for divergence finding. Standard library only, including the Fi
 
 Per pair, in this order:
 
-1. `ERROR`: either record has an error, a side is missing, or evidence the rule needs is missing
-   (a log-prob in the shared prefix, or a top-2 list at `t*`). Store `reason`, for example
-   `missing_evidence`. Never guess a missing value.
+1. `ERROR`: either record has an error or a side is missing. With both records present, a
+   non-finite chosen-token log-prob used in the comparison (including the shared prefix or an
+   exact repeat check), or a non-finite top-1 or top-2 log-prob at `t*`, gives `ANOMALOUS` with
+   `reason = non_finite` under D18, regardless of state evidence. An absent required value gives
+   `ERROR` with `reason = missing_evidence`. In T3 records `non_finite_indexes` marks `null`
+   values from the engine. An unassigned probability entry is missing evidence.
 2. `INPUT_MISMATCH`: prompt token ids or request parameters other than `cache_prompt` differ,
    including `n_predict`.
 3. `UNSTABLE`: repeats of the same record differ in a token id or a chosen-token log-prob, compared
    exactly. They are deterministic, so this is a finding. Top-k lists are not compared.
 4. `CONSISTENT`: same tokens and `d <= delta`.
-5. `EXPECTED`: a divergence with `mu <= delta` and `d <= delta`.
-6. `ANOMALOUS`: a divergence with `mu > delta` or `d > delta`, or same tokens with `d > delta`.
+5. `EXPECTED`: a divergence with `mu <= delta_mu` (or `margin_uncalibrated`) and `d <= delta`.
+6. `ANOMALOUS`: a divergence with `mu > delta_mu` or `d > delta`, or same tokens with `d > delta`.
    Mark `logprob_only` when the tokens are the same.
 7. `UNATTRIBUTED`: would be `ANOMALOUS`, but the stateful turn is `not_exercised`, so no state
    event explains it.
@@ -114,25 +136,59 @@ on end-of-sequence while the other went on, `t*` is the shorter length and the s
 token is end-of-sequence. Use that side's top list at `t*` if the record has it; otherwise
 `ERROR` with `missing_evidence`.
 
-Per group (probe, pair kind, configuration pair): a one-sided Fisher exact test of the group's
-divergent-prompt count against the calibration count. Count distinct prompts, never repeats.
-`alpha = 0.01`, Bonferroni over the number of groups that have at least one eligible prompt.
+Per group (probe, pair kind, configuration pair, `n_predict`), use a one-sided Fisher exact test
+of the group's divergent-prompt count against its own matching calibration count. Count distinct
+prompts, never repeats. `alpha = 0.01`, with Bonferroni over every tested group.
 Eligible means `CONSISTENT`, `EXPECTED` or `ANOMALOUS`; a prompt is divergent if any of its eligible
 pairs has a token divergence. Groups with no eligible prompt are listed and not tested. A
 significant group turns its `EXPECTED` pairs into `ANOMALOUS (rate)`.
 
-Every verdict line stores: the pair keys, kind, `t*`, both token ids, `mu_A`, `mu_B`, both
+Every verdict line stores: the pair keys, kind, `n_predict`, `t*`, both token ids, `mu_A`, `mu_B`, both
 cross-ranks, the largest same-token difference before `t*`, `delta`, how many calibration
-prompts set it, and the group's p-value.
+prompts set it, `delta_mu`, `delta_mu_samples`, whether the margin is uncalibrated, and the group's
+p-value.
 
 Unit tests use synthetic pairs only, one test per outcome and per boundary (`mu` equal to
-`delta`, an empty calibration set, a pair whose repeats disagree).
+`delta_mu`, an empty calibration set, a pair whose repeats disagree).
+
+## Round 3: state calibration (D23 to D25)
+
+Written on 2026-12-18, before any round-3 data exists.
+
+- **Round 2 stands.** Its results are reported as recorded. CPU replay verdicts from the
+  `ubatch_size` calibration are uncalibrated (H2 failed: 4 of 32 healthy CPU replay pairs fell
+  outside their bands).
+- **State calibration (Claude Code: configs; Codex: matching).** For each probe's step pattern,
+  `configs/t4-statecal-<probe>-<b>.toml` runs the same steps on 48 fresh multi-turn cases on the
+  reference engine, with replays. Case ids are balanced into halves before any run. Its replay
+  pairs are the calibration samples for that probe's replay pairs. They match on backend,
+  configuration, step pattern, turn index and `n_predict`. Bands, `delta_mu`, `r0` and the rate test
+  are computed exactly as before.
+- **Regressions (T8).** The reference engine is each regression's fixed commit: the same repro
+  script on 48 fresh prompts gives the healthy pairs. The buggy commit's pairs are judged against
+  them.
+- **Negative-control criterion (D24).** The held-out false-positive rate with its exact 95%
+  Clopper–Pearson upper bound; the bound must be at most 5%. `sbv verdict --heldout` prints the
+  point estimate, the bound, and the number of pairs.
+- **Fresh data only.** Round-3 bands are judged on their own held-out halves, on the controls and
+  on the T8 regressions. No round-3 rule changes after any of those results is seen.
 
 ## Controls (Claude Code)
 
-Negative controls must give zero `ANOMALOUS`:
-- every T3 run against its `-b` repeat, and `runs/cpu-a` against `runs/cpu-b`;
-- the held-out half of each calibration set.
+Negative controls:
+- every T3 run against its `-b` repeat, and `runs/cpu-a` against `runs/cpu-b`: zero `ANOMALOUS`;
+- `sbv verdict --heldout CALRUN` judges each held-out matching set against its fitting half. Pool
+  pure `ubatch_size` contrasts by replay FA/K/V profile. Match other contrasts by their joint
+  endpoints. Keep backends and `n_predict` values separate. Use the same samples and bands as
+  probe verdicts.
+- For each matching set, report the false-positive count and rate for `delta` among eligible
+  pairs with a `d`, and for `delta_mu` among eligible pairs with a finite divergence margin and a
+  fitted margin band. The 10% target applies to each matching set. In the pooled rate, count each
+  eligible held-out pair once, flagged if either band flags it. Apply the 2% target to this pooled
+  pair rate. The targets were fixed before any margin-band result existed. Report misses without
+  changing the bands, rules or thresholds.
+- Test each held-out matching set's divergence rate against its fitting half with the same Fisher
+  test and Bonferroni correction. Report significant groups separately from band false positives.
 
 Positive controls, reported as detection rates, never tuned until they pass:
 - slot-payload faults at 10 offsets spread over K and V and over layers, CPU and CUDA;
@@ -142,7 +198,8 @@ Positive controls, reported as detection rates, never tuned until they pass:
 
 ## Acceptance criteria
 
-- [ ] Negative controls: zero `ANOMALOUS`, pasted output.
+- [ ] Negative controls: repeats zero `ANOMALOUS`; held-out false-positive rates per band and
+      pooled, against the targets above, pasted output.
 - [ ] A table of positive-control detection rates, with the misses listed.
 - [ ] A verdict for every pair in the T3 runs, and a per-outcome count per probe.
 - [ ] The partition hypothesis stated as supported or not, with the numbers.

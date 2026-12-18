@@ -18,6 +18,9 @@ Full specifications are in `docs/tasks/`.
   - [ ] Decide on the misses (Abhiram, Codex): H2 is no on CPU (4/32 healthy replay pairs
         outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%)
   - [ ] Controls after PR #13 merges (Claude Code): fault sweep, bit flips, T3 repeats
+  - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
+  - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
+  - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.
 
 ## Later
 
