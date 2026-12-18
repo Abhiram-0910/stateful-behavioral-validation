@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sbv.cases import Complete
+from sbv.cases import Action, Complete, Corrupt
 from sbv.config import Experiment, ServerSettings, load_experiment
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,3 +92,31 @@ def test_one_calibration_run_covers_each_t3_pair(backend: str, probe: str) -> No
                 for a in run
                 for b in run
             ), wanted
+
+
+# Slot file of the fault cases (src/llama-kv-cache.cpp:2550-2645 at the pinned commit): after the
+# header, all 22 K sections, then all 22 V sections, nothing after. With n = 6 saved cells each
+# section is a 12-byte header and 512 * 6 data bytes, with FA on or off.
+LAYERS, SECTION = 22, 12 + 512 * 6
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_fault_sweep_hits_data_bytes_over_k_v_and_layers(backend: str) -> None:
+    sweep = _load(f"t4-fault-sweep-{backend}")
+    t3 = _load(f"t3-p1-{backend}")
+    assert [c.server for c in sweep.configs] == [c.server for c in t3.configs]
+    assert sweep.run == t3.run
+    assert sweep.cases == _load("t4-fault-sweep-cpu").cases
+    partial = next(case for case in t3.cases if case.id == "p5-fault-partial")
+    hits = set()
+    for case in sweep.cases:
+        first, save, corrupt, erase, restore, last = case.steps
+        # Same first turn as p5-fault-partial, whose prompt is 6 tokens in the T3 records.
+        assert (first, last) == (partial.steps[0], partial.steps[-1])
+        assert (save, erase, restore) == (Action("save"), Action("erase"), Action("restore"))
+        assert isinstance(corrupt, Corrupt) and corrupt.xor == 255
+        section, byte = divmod(2 * LAYERS * SECTION + corrupt.offset, SECTION)
+        assert 0 <= section < 2 * LAYERS
+        assert byte >= 12 and (byte - 12) % 2 == 1  # high byte of an f16 element
+        hits.add(("KV"[section // LAYERS], section % LAYERS))
+    assert hits == {(kind, layer) for kind in "KV" for layer in (0, 5, 11, 16, 21)}

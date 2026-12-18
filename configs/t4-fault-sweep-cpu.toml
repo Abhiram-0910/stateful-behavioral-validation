@@ -1,0 +1,167 @@
+# T4 positive control on CPU: slot-payload faults at 10 offsets, over K and V and over
+# layers 0, 5, 11, 16 and 21. Server, run and model as t3-p1-cpu.toml (FA off and on, f16 K/V).
+# The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+#
+# Each case is p5-fault-partial with another offset: turn 0 with n_predict 1, so the slot holds
+# the 6 prompt tokens only (real /tokenize, BOS included) and the next turn reuses all 6 cells.
+# Slot file layout (src/llama-kv-cache.cpp:2550-2645 at the pinned commit): a header, then the
+# K section of each of the 22 layers, then the V section of each, and nothing after. Every
+# section is 12 + 512 * 6 = 3084 bytes with FA on or off, so from the end of the file:
+#   K layer l starts at -(44 - l) * 3084, V layer l at -(22 - l) * 3084.
+# Checked on runs/t3r-p1-{cpu,cuda}-a/slots/*.p5-fault-partial.0.slot: a 148-byte header and
+# 44 sections with type f16 and row size 512 (or element size 2 and width 256), where expected.
+# Every fault is at data byte 1737 of its section (12-byte section header + 1737), the high byte of
+# f16 element 868: token 3, dimension 100 in K, and in V with FA on. With FA off V is stored
+# transposed, so the same byte is dimension 144, token 4. xor = 255 as in T3. Offsets were
+# fixed from the layout before any run and are never moved to change a detection rate.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cpu"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = 0
+device = "none"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "fault-k-l00"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -133947, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-k-l05"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -118527, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-k-l11"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -100023, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-k-l16"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -84603, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-k-l21"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -69183, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-v-l00"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -66099, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-v-l05"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -50679, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-v-l11"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -32175, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-v-l16"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -16755, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
+
+[[cases]]
+id = "fault-v-l21"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "corrupt", offset = -1335, xor = 255 },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
