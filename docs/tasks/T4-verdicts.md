@@ -151,6 +151,28 @@ p-value.
 Unit tests use synthetic pairs only, one test per outcome and per boundary (`mu` equal to
 `delta_mu`, an empty calibration set, a pair whose repeats disagree).
 
+## Round 3: state calibration (D23 to D25)
+
+Written on 2026-12-18, before any round-3 data exists.
+
+- **Round 2 stands.** Its results are reported as recorded. CPU replay verdicts from the
+  `ubatch_size` calibration are uncalibrated (H2 failed: 4 of 32 healthy CPU replay pairs fell
+  outside their bands).
+- **State calibration (Claude Code: configs; Codex: matching).** For each probe's step pattern,
+  `configs/t4-statecal-<probe>-<b>.toml` runs the same steps on 48 fresh multi-turn cases on the
+  reference engine, with replays. Case ids are balanced into halves before any run. Its replay
+  pairs are the calibration samples for that probe's replay pairs. They match on backend,
+  configuration, step pattern, turn index and `n_predict`. Bands, `delta_mu`, `r0` and the rate test
+  are computed exactly as before.
+- **Regressions (T8).** The reference engine is each regression's fixed commit: the same repro
+  script on 48 fresh prompts gives the healthy pairs. The buggy commit's pairs are judged against
+  them.
+- **Negative-control criterion (D24).** The held-out false-positive rate with its exact 95%
+  Clopper–Pearson upper bound; the bound must be at most 5%. `sbv verdict --heldout` prints the
+  point estimate, the bound, and the number of pairs.
+- **Fresh data only.** Round-3 bands are judged on their own held-out halves, on the controls and
+  on the T8 regressions. No round-3 rule changes after any of those results is seen.
+
 ## Controls (Claude Code)
 
 Negative controls:
