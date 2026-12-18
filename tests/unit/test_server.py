@@ -6,7 +6,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
@@ -23,10 +23,21 @@ def argv_for_port(port: int) -> list[str]:
 
 @pytest.fixture
 def make(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ServerFactory:
-    def _make(mode: str = "ok", startup_timeout_s: float = 10, stop_timeout_s: float = 5) -> Server:
+    def _make(
+        mode: str = "ok",
+        startup_timeout_s: float = 10,
+        stop_timeout_s: float = 5,
+        extra_env: Mapping[str, str] | None = None,
+    ) -> Server:
         monkeypatch.setenv("FAKE_MODE", mode)
         monkeypatch.setenv("FAKE_MARKER", str(tmp_path / "bind-marker"))
-        return Server(argv_for_port, tmp_path / "server.log", startup_timeout_s, stop_timeout_s)
+        return Server(
+            argv_for_port,
+            tmp_path / "server.log",
+            startup_timeout_s,
+            stop_timeout_s,
+            extra_env=extra_env,
+        )
 
     return _make
 
@@ -177,3 +188,23 @@ def test_killing_the_parent_kills_the_server(tmp_path: Path) -> None:
     while is_running(pid) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not is_running(pid)
+
+
+def _child_env(pid: int) -> dict[str, str]:
+    entries = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+    return dict(entry.decode().split("=", 1) for entry in entries if entry and b"=" in entry)
+
+
+def test_extra_env_reaches_subprocess_and_preserves_existing_env(
+    make: ServerFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LLAMA_ARG_CTX_SIZE", "512")
+    monkeypatch.setenv("SBV_EXISTING_VAR", "keep-me")
+    with make(extra_env={"LLAMA_ATTN_ROT_DISABLE": "1", "SBV_EXTRA": "added"}) as server:
+        env = _child_env(server.pid)
+        assert env.get("PATH") == os.environ.get("PATH")
+        assert env.get("SBV_EXISTING_VAR") == "keep-me"
+        assert env.get("SBV_EXTRA") == "added"
+        assert env.get("LLAMA_ATTN_ROT_DISABLE") == "1"
+        assert "LLAMA_ARG_CTX_SIZE" not in env
+        assert "LLAMA_ARG_CTX_SIZE" in server.stripped_env
