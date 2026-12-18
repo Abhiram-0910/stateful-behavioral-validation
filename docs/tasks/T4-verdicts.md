@@ -56,12 +56,17 @@ State-free runs with the existing harness and new configs, no code change:
   margins should fall inside this distribution. Report whether they do.
 - `configs/t4-calib-cross-<b>.toml`: single-turn state-free cases with the T3 prompts, with the
   same server fields that T3's cross-config pairs vary (FA off/on, K and V `f16`/`q8_0`).
+- `configs/t4-calib-short-<b>.toml`: the same matrices as the probe calibration files, with 48
+  prompts of 6 to 40 tokens and `n_predict = 8`, for the T3 first turns. Pairs with `n_predict = 1`
+  (the setup turn of the fault cases) have no calibration and are reported as unmatched.
 - At least 40 distinct prompts per calibration set. Every `delta` is computed from one half of
   the prompts and checked on the other half, so the band is never tested on the data that set it.
 
-Matching rule: a pair's calibration pairs come from the same backend and differ in exactly the
-same server fields with the same two values, in either order (`flash_attn` off and on, for
-example). A calibration run's pairs are every two configurations of that run, for each case,
+Matching rule: a pair's calibration pairs come from the same backend, use the same `n_predict`,
+and have the same two endpoints on the differing fields, taken together and in either order. For
+a pair (K `f16`, V `f16`) vs (K `q8_0`, V `q8_0`), only that contrast matches, never the other
+diagonal (K `f16`, V `q8_0`) vs (K `q8_0`, V `f16`). Each sample is stored under its prompt and its
+exact pair of configurations, so no sample can replace another. A calibration run's pairs are every two configurations of that run, for each case,
 repeat and turn, not only pairs with its first configuration. For a `replay` pair, they are the pairs differing only in `ubatch_size`, with the probe
 configuration's FA and cache types. All `ubatch_size` contrasts are pooled: each prompt and
 contrast is one sample for `delta`, and a prompt counts as divergent for `r0` if any of its
