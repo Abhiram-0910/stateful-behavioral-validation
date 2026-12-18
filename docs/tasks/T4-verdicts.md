@@ -27,11 +27,15 @@ divergence that normal arithmetic noise explains from divergence it does not.
 ## Definitions
 
 - **Pair:** two generations from the same prompt token ids and `n_predict`: side A and side B.
-  Kinds: `replay` (stateful turn vs its replay) and `cross_config` (a configuration vs the first
-  configuration of its run, same case, repeat and turn).
+  Kinds: `replay` (stateful turn vs its replay), `cross_config` (a configuration vs the first
+  configuration of its run, same case, repeat and turn) and `model` (the same configuration and
+  prompts with an original and a changed model file, for the bit-flip control).
 - **First divergence `t*`:** the first index where the token ids differ. The shared prefix is every
   index before it.
 - **Margin `mu`:** at `t*`, top-1 minus top-2 log-prob on each side; `mu = max(mu_A, mu_B)`.
+  If either side's top-1 or top-2 log-prob is missing or not finite, that margin is unknown. The
+  report shows it as `unknown` and the verdict is `ERROR` with `missing_evidence`. `tally.py` and
+  `verdict.py` share one function for this, so the report and the verdict can never disagree.
 - **Cross-rank:** the rank of B's token in A's top-k list, and the reverse; `null` when absent.
 - **Same-token difference:** `|logprob_A - logprob_B|` at an index where both sides chose the same
   token.
@@ -57,11 +61,13 @@ State-free runs with the existing harness and new configs, no code change:
 
 Matching rule: a pair's calibration pairs come from the same backend and differ in exactly the
 same server fields with the same two values, in either order (`flash_attn` off and on, for
-example). For a `replay` pair, they are the pairs differing only in `ubatch_size`, with the probe
+example). A calibration run's pairs are every two configurations of that run, for each case,
+repeat and turn, not only pairs with its first configuration. For a `replay` pair, they are the pairs differing only in `ubatch_size`, with the probe
 configuration's FA and cache types. All `ubatch_size` contrasts are pooled: each prompt and
 contrast is one sample for `delta`, and a prompt counts as divergent for `r0` if any of its
 contrasts diverges. That makes `r0` higher and the rate test harder to fail, and the report says
-so. No match is an error, never a default band.
+so. A `model` pair uses the `ubatch_size` contrasts of its own configuration: the smallest
+numerical change the engine makes on a healthy model. No match is an error, never a default band.
 
 Halves: a prompt goes to the fitting half when the first hex digit of the SHA-256 of its case id
 is even, otherwise to the held-out half. `delta` and `r0` come from the fitting half only. The
