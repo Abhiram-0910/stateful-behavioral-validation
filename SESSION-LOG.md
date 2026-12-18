@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T6 Candidate #1 check (`regressions/1/repro.py`, not reproduced on TinyLlama) — *Antigravity*
+
+**Done**
+- Added `regressions/1/repro.py` testing Candidate #1 (`PR #30666`: SWA checkpoint invalidation logic) with `--ctx-checkpoints 8 --checkpoint-min-step 1 --cache-ram 0` and the 4-step `P[:2]` / `U[:5]` / `P[:1]` / `P[:2]` prompt sequence on TinyLlama-1.1B Q4_K_M across 3 fresh runs on buggy `7951f601e894` and 3 fresh runs on fixed `f174553e1621`.
+- Recorded **not reproduced** on TinyLlama (`reproduced=false`, `checkpoints_created_in_log=0`, `tokens_match=true`, `max_same_token_logprob_diff_before_divergence=0.0` across all 3 buggy and 3 fixed runs): confirmed in `tools/server/server-context.cpp` lines 3993-3996 at `7951f601e894` that `do_checkpoint` requires `ctx_tgt_seq_rm_type == FULL/RS || n_swa > 0`, whereas TinyLlama has `n_swa=0` and partial `seq_rm` support, and `scripts/models.tsv` contains no SWA/hybrid model.
+
 ## 2026-12-18 — T6 Candidate #3 reproduction (`regressions/3/repro.py`) — *Antigravity*
 
 **Done**
