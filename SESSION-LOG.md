@@ -28,6 +28,7 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 
 **Next** — the controls (fault sweep, bit flips, repeats) after PR #13 merges. The H2 and
 held-out misses go to Abhiram and Codex; no rule change from me.
+
 ## 2026-12-18 — T4 margin band and held-out reporting — *Codex*
 
 **Done**
