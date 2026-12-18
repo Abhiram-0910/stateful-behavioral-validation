@@ -36,5 +36,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
+      # Folders named by candidate number are not packages, so check each script on its own.
+      - run: for f in $(git ls-files 'regressions/*.py'); do uv run mypy --strict "$f"; done
       - run: uv run pytest
       - run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
