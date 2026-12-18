@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T8 Steps 1–2 (`scripts/run_regressions.sh` + `runs/t8-rerun`) — *Antigravity*
+
+**Done**
+- Added [`scripts/run_regressions.sh`](scripts/run_regressions.sh) (`<out-dir> [candidate ...]`) covering all 18 rows (9 variants x buggy/fixed, `--runs 3`) from `docs/regression-results.md`, reusing existing `engines/<sha12>/cpu/bin/llama-server` binaries (or building via `scripts/build_at_commit.sh` if absent), checking `scripts/models.tsv` before running each model, downloading via `scripts/download_models.sh` when present, and writing atomic `<out-dir>/manifest.json` records.
+- Tested syntax/argument validation (`bash -n`, `shellcheck`, and unknown candidate rejection exiting non-zero with usage error).
+- Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
+- Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
+
 ## 2026-12-18 — T6 wrap-up (`#6` clean control, `#1` Gemma 3 1B, `#9` LoRA scale 64, `docs/regression-results.md`) — *Antigravity*
 
 **Done**
