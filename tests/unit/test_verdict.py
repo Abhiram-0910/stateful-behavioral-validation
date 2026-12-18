@@ -6,6 +6,7 @@ from itertools import islice
 
 import pytest
 
+from sbv.tally import Tally
 from sbv.verdict import (
     Calibration,
     CalibrationError,
@@ -188,6 +189,31 @@ def test_missing_top_two_is_error(top: tuple[tuple[int, float | None], ...] | No
     assert verdict.evidence.t_star == 1
 
 
+@pytest.mark.parametrize("missing", [None, float("-inf"), float("inf"), float("nan")])
+def test_tally_and_verdict_require_the_same_top_two(missing: float | None) -> None:
+    sample = divergent(pair(), first=True)
+    top = ((9, -0.5), (20, missing), (30, -1.0))
+    sample = replace(sample, a=replace(sample.a, generation=replace(BASE, top_logprobs=(top,))))
+    turns = []
+    for side in (sample.a, sample.b):
+        assert side.generation is not None
+        generation = side.generation
+        candidates = generation.top_logprobs[0]
+        assert candidates is not None
+        turns.append(
+            {
+                "prompt_token_ids": generation.prompt_tokens,
+                "generated_token_ids": generation.tokens,
+                "top_logprobs": [[{"id": token, "logprob": value} for token, value in candidates]],
+            }
+        )
+    a, b = turns
+    assert "margin unknown vs 0.125" in next(Tally().compare("pair", a, b))
+    verdict = judge_pair(sample, BAND)
+    assert (verdict.evidence.mu_a, verdict.evidence.mu_b) == (None, 0.125)
+    assert (verdict.outcome, verdict.reason) == (Outcome.ERROR, "missing_evidence")
+
+
 @pytest.mark.parametrize("have_top", [True, False], ids=["with_top", "without_top"])
 def test_unequal_length_eos_at_shorter_length(have_top: bool) -> None:
     sample = divergent(pair())
@@ -271,6 +297,20 @@ def test_replay_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> Non
         99,
     )
     assert calibration.delta == 0.5
+
+
+def test_model_calibration_uses_ubatch_contrasts_of_the_same_configuration() -> None:
+    left = Server("cpu", {**CPU_A.settings, "threads": 2, "ubatch_size": 512})
+    right = replace(left, settings={**left.settings, "ubatch_size": 64})
+    probe = replace(pair(), group=replace(GROUP, kind="model"), server_a=left, server_b=left)
+    good = [replace(item, server_a=left, server_b=right) for item in fitting_pairs(20)]
+    wrong = same_tokens(good[0], 2.0)
+    wrong = replace(
+        wrong,
+        server_a=replace(left, settings={**left.settings, "threads": 4}),
+        server_b=replace(right, settings={**right.settings, "threads": 4}),
+    )
+    assert fit_calibration(probe, [*good, wrong]).delta == 0.0
 
 
 def test_calibration_lists_invalid_samples_without_using_them() -> None:

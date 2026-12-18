@@ -8,7 +8,9 @@ from hashlib import sha256
 from math import comb, isfinite
 from typing import Literal
 
-PairKind = Literal["replay", "cross_config"]
+from sbv.tally import first_divergence, top_two_margin
+
+PairKind = Literal["replay", "cross_config", "model"]
 ServerValue = bool | int | str
 Contrast = frozenset[tuple[str, frozenset[ServerValue]]]
 Top = tuple[tuple[int, float | None], ...]
@@ -65,6 +67,7 @@ class Pair:
     a: Side
     b: Side
     not_exercised: bool = False
+    turn_index: int = 0
 
     @property
     def keys(self) -> tuple[str, str]:
@@ -122,13 +125,6 @@ class Verdict:
     p_value: float | None = None
 
 
-def _first_divergence(a: tuple[int, ...], b: tuple[int, ...]) -> int | None:
-    for index, (token_a, token_b) in enumerate(zip(a, b, strict=False)):
-        if token_a != token_b:
-            return index
-    return min(len(a), len(b)) if len(a) != len(b) else None
-
-
 def _prefix_difference(a: Generation, b: Generation, size: int) -> float | None:
     if not size or min(len(a.logprobs), len(b.logprobs)) < size:
         return None
@@ -144,21 +140,12 @@ def _top_at(generation: Generation, index: int) -> Top:
     return (generation.top_logprobs[index] or ()) if index < len(generation.top_logprobs) else ()
 
 
-def _margin(top: Top) -> float | None:
-    if len(top) < 2:
-        return None
-    best, second = top[0][1], top[1][1]
-    if best is None or second is None or not (isfinite(best) and isfinite(second)):
-        return None
-    return best - second
-
-
 def _cross_rank(token: int | None, top: Top) -> int | None:
     return next((rank for rank, (candidate, _) in enumerate(top, 1) if candidate == token), None)
 
 
 def _measure(a: Generation, b: Generation) -> Evidence:
-    index = _first_divergence(a.tokens, b.tokens)
+    index = first_divergence(a.tokens, b.tokens)
     if index is None:
         return Evidence(d=_prefix_difference(a, b, len(a.tokens)))
     token_a = a.tokens[index] if index < len(a.tokens) else a.eos_token_id
@@ -168,8 +155,8 @@ def _measure(a: Generation, b: Generation) -> Evidence:
         t_star=index,
         token_a=token_a,
         token_b=token_b,
-        mu_a=_margin(top_a),
-        mu_b=_margin(top_b),
+        mu_a=top_two_margin([logprob for _, logprob in top_a[:2]]),
+        mu_b=top_two_margin([logprob for _, logprob in top_b[:2]]),
         rank_b_in_a=_cross_rank(token_b, top_a),
         rank_a_in_b=_cross_rank(token_a, top_b),
         d=_prefix_difference(a, b, index),
@@ -245,6 +232,10 @@ def _matching_contrast(probe: Pair, sample: Pair) -> Contrast | None:
         return contrast if contrast == _contrast(probe.server_a, probe.server_b) else None
     if len(contrast) != 1 or next(iter(contrast))[0] != "ubatch_size":
         return None
+    if probe.group.kind == "model":
+        probe_settings = {k: v for k, v in probe.server_a.settings.items() if k != "ubatch_size"}
+        sample_settings = {k: v for k, v in sample.server_a.settings.items() if k != "ubatch_size"}
+        return contrast if probe_settings == sample_settings else None
     fields = ("flash_attn", "cache_type_k", "cache_type_v")
     if any(
         field not in probe.server_a.settings
