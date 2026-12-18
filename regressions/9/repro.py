@@ -66,6 +66,18 @@ class TrialSpec:
     server_cfg: ServerSettings
     prompt_p_tokens: tuple[int, ...]
     prompt_q_tokens: tuple[int, ...]
+    lora_scale: float = 1.0
+    ignore_eos: bool = False
+
+
+@dataclass(frozen=True)
+class LoraStep:
+    label: str
+    tokens: Sequence[int]
+    scale: float
+    cache_prompt: bool
+    n_predict: int
+    ignore_eos: bool = False
 
 
 @dataclass(frozen=True)
@@ -197,22 +209,21 @@ def _tokenize_once(
             return p_ids, q_ids
 
 
-def _complete_with_lora(
-    base_url: str,
-    prompt_tokens: Sequence[int],
-    *,
-    lora_scale: float,
-    cache_prompt: bool,
-    n_predict: int,
-) -> CompletionResult:
-    payload = greedy_params(cache_prompt=cache_prompt, n_predict=n_predict, id_slot=0)
-    payload["prompt"] = list(prompt_tokens)
-    payload["lora"] = [{"id": 0, "scale": lora_scale}]
+def _complete_with_lora(base_url: str, step: LoraStep) -> CompletionResult:
+    payload = greedy_params(
+        cache_prompt=step.cache_prompt,
+        n_predict=step.n_predict,
+        id_slot=0,
+        ignore_eos=step.ignore_eos,
+    )
+    payload["prompt"] = list(step.tokens)
+    payload["lora"] = [{"id": 0, "scale": step.scale}]
     reply = _post_json(f"{base_url}/completion", payload, timeout_s=300.0)
     completion = parse_completion(reply)
-    if len(completion.generated_token_ids) < n_predict:
+    if len(completion.generated_token_ids) < step.n_predict:
         raise RuntimeError(
-            f"expected >= {n_predict} generated tokens, got {len(completion.generated_token_ids)}"
+            f"expected >= {step.n_predict} generated tokens, "
+            f"got {len(completion.generated_token_ids)}"
         )
     timings = reply.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
@@ -220,11 +231,8 @@ def _complete_with_lora(
     return CompletionResult(completion=completion, cache_n=cache_n)
 
 
-def _run_sequence(
-    spec: TrialSpec,
-    log_path: Path,
-    steps: Sequence[tuple[str, Sequence[int], float, bool, int]],
-) -> LoraCaseOutcome:
+def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) -> LoraCaseOutcome:
+    log_path.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="sbv-repro9-run-") as tmp_dir:
         tmp = Path(tmp_dir)
         lora_path = tmp / "tinyllama-lora.gguf"
@@ -234,21 +242,15 @@ def _run_sequence(
         last_result: CompletionResult | None = None
         with Server(argv, log_path, startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
-            for label, tokens, scale, cache_prompt, n_predict in steps:
-                res = _complete_with_lora(
-                    base_url,
-                    tokens,
-                    lora_scale=scale,
-                    cache_prompt=cache_prompt,
-                    n_predict=n_predict,
-                )
+            for step in steps:
+                res = _complete_with_lora(base_url, step)
                 last_result = res
                 records.append(
                     {
-                        "label": label,
-                        "lora_scale": scale,
-                        "cache_prompt": cache_prompt,
-                        "n_predict": n_predict,
+                        "label": step.label,
+                        "lora_scale": step.scale,
+                        "cache_prompt": step.cache_prompt,
+                        "n_predict": step.n_predict,
                         "cache_n": res.cache_n,
                         "completion": completion_to_dict(res.completion),
                     }
@@ -273,35 +275,37 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
     b_log = prefix_logs.parent / f"{prefix_logs.name}-b-control.log"
     c_log = prefix_logs.parent / f"{prefix_logs.name}-c-baseline.log"
     d_log = prefix_logs.parent / f"{prefix_logs.name}-d-scale0.log"
+    scale = spec.lora_scale
+    eos = spec.ignore_eos
 
     a_out = _run_sequence(
         spec,
         a_log,
         (
-            ("prime_p_scale0", spec.prompt_p_tokens, 0.0, True, 8),
-            ("evict_q_scale1", spec.prompt_q_tokens, 1.0, True, 8),
-            ("target_p_scale1", spec.prompt_p_tokens, 1.0, True, N_PREDICT),
+            LoraStep("prime_p_scale0", spec.prompt_p_tokens, 0.0, True, 8, eos),
+            LoraStep("evict_q_active", spec.prompt_q_tokens, scale, True, 8, eos),
+            LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
     )
     b_out = _run_sequence(
         spec,
         b_log,
         (
-            ("prime_p_scale1", spec.prompt_p_tokens, 1.0, True, 8),
-            ("evict_q_scale0", spec.prompt_q_tokens, 0.0, True, 8),
-            ("target_p_scale1", spec.prompt_p_tokens, 1.0, True, N_PREDICT),
+            LoraStep("prime_p_active", spec.prompt_p_tokens, scale, True, 8, eos),
+            LoraStep("evict_q_scale0", spec.prompt_q_tokens, 0.0, True, 8, eos),
+            LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
     )
     c_out = _run_sequence(
         spec,
         c_log,
-        (("state_free_p_scale1", spec.prompt_p_tokens, 1.0, False, N_PREDICT),),
+        (LoraStep("state_free_p_active", spec.prompt_p_tokens, scale, False, N_PREDICT, eos),),
     )
-    # State-free scale=0 reference proves the LoRA adapter actively changes logits vs scale=1.
+    # State-free scale=0 reference proves the LoRA adapter actively changes logits vs active scale.
     d_out = _run_sequence(
         spec,
         d_log,
-        (("state_free_p_scale0", spec.prompt_p_tokens, 0.0, False, N_PREDICT),),
+        (LoraStep("state_free_p_scale0", spec.prompt_p_tokens, 0.0, False, N_PREDICT, eos),),
     )
 
     a_vs_c = compare_runs(
@@ -316,7 +320,7 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         b_out.final_completion.generated_token_ids,
         _side(b_out.final_completion),
     )
-    scale0_vs_scale1 = compare_runs(
+    scale0_vs_active = compare_runs(
         c_out.final_completion.generated_token_ids,
         _side(c_out.final_completion),
         d_out.final_completion.generated_token_ids,
@@ -328,6 +332,8 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         "engine_commit": spec.provenance.engine_commit,
         "binary_sha256": spec.provenance.binary_sha256,
         "model_sha256": spec.provenance.model_sha256,
+        "lora_scale": scale,
+        "ignore_eos": eos,
         "lora_sha256": a_out.lora_sha256,
         "model": spec.model_path.name,
         "out": out_json.name,
@@ -353,7 +359,7 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         "comparisons": {
             "a_vs_c": a_vs_c,
             "b_vs_c": b_vs_c,
-            "lora_effect_scale0_vs_scale1": scale0_vs_scale1,
+            "lora_effect_scale0_vs_active": scale0_vs_active,
         },
     }
 
@@ -364,6 +370,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--lora-scale", type=float, default=1.0)
+    parser.add_argument("--ignore-eos", action="store_true")
     return parser.parse_args()
 
 
@@ -381,6 +389,8 @@ def main() -> int:
         server_cfg=cfg,
         prompt_p_tokens=p_tokens,
         prompt_q_tokens=q_tokens,
+        lora_scale=args.lora_scale,
+        ignore_eos=args.ignore_eos,
     )
     out_dir = args.out.parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -396,13 +406,15 @@ def main() -> int:
             "engine_commit": provenance.engine_commit,
             "binary_sha256": provenance.binary_sha256,
             "model_sha256": provenance.model_sha256,
+            "lora_scale": record["lora_scale"],
+            "ignore_eos": record["ignore_eos"],
             "lora_sha256": record["lora_sha256"],
             "a_cache_n": record["cases"]["a_mismatch"]["final_cache_n"],
             "b_cache_n": record["cases"]["b_control"]["final_cache_n"],
             "c_cache_n": record["cases"]["c_state_free"]["final_cache_n"],
             "a_vs_c": record["comparisons"]["a_vs_c"],
             "b_vs_c": record["comparisons"]["b_vs_c"],
-            "lora_effect_scale0_vs_scale1": record["comparisons"]["lora_effect_scale0_vs_scale1"],
+            "lora_effect_scale0_vs_active": record["comparisons"]["lora_effect_scale0_vs_active"],
         }
         print(json.dumps(summary), flush=True)
     return 0

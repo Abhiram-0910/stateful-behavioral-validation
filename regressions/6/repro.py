@@ -44,6 +44,7 @@ N_PROMPT_PREFILL = 253
 N_TURN1_PREDICT = 4
 N_PREDICT = 128
 N_CTX_PER_SEQ = 256
+N_CTX_NO_SHIFT_PER_SEQ = 512
 SET_ROWS_ENV = {"LLAMA_SET_ROWS": "1"}
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -174,7 +175,31 @@ def _tokenize_once(server_bin: Path, model_path: Path) -> tuple[tuple[int, ...],
             return p_tokens, s_tokens
 
 
-def _run_case(spec: TrialSpec, log_path: Path, target: SlotTarget) -> ShiftOutcome:
+def _extract_completion(reply: Mapping[str, Any]) -> tuple[Completion, int | None]:
+    timings = reply.get("timings")
+    raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
+    cache_n = int(raw_cache_n) if raw_cache_n is not None else None
+    # Historical 2025 llama-server builds omit timings.cache_n; supply a dummy 0 only for
+    # sbv.client.parse_completion while keeping the recorded cache_n as None.
+    normalized: Mapping[str, Any] = reply
+    if isinstance(timings, dict) and "cache_n" not in timings:
+        normalized = {**reply, "timings": {**timings, "cache_n": 0}}
+    completion = parse_completion(normalized)
+    if len(completion.generated_token_ids) < N_PREDICT:
+        raise RuntimeError(
+            f"expected >= {N_PREDICT} generated tokens, got {len(completion.generated_token_ids)}"
+        )
+    return completion, cache_n
+
+
+def _inspect_log(log_path: Path) -> tuple[str | None, int]:
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")
+    kv_line = next((line.strip() for line in log_text.splitlines() if "kv_unified" in line), None)
+    shift_hits = sum(1 for line in log_text.splitlines() if "slot context shift" in line.lower())
+    return kv_line, shift_hits
+
+
+def _run_shift_case(spec: TrialSpec, log_path: Path, target: SlotTarget) -> ShiftOutcome:
     log_path.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="sbv-repro6-run-") as tmp_dir:
         slot_dir = Path(tmp_dir)
@@ -190,7 +215,6 @@ def _run_case(spec: TrialSpec, log_path: Path, target: SlotTarget) -> ShiftOutco
             extra_env=SET_ROWS_ENV,
         ) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
-            # Turn 1 fills 253 -> 256 tokens, triggering 1 context shift (n_keep=1, n_discard=127).
             t1_payload = greedy_params(
                 cache_prompt=True,
                 n_predict=N_TURN1_PREDICT,
@@ -203,8 +227,6 @@ def _run_case(spec: TrialSpec, log_path: Path, target: SlotTarget) -> ShiftOutco
             if len(t1_tokens) < N_TURN1_PREDICT:
                 raise RuntimeError(f"turn1 produced {len(t1_tokens)} tokens (< {N_TURN1_PREDICT})")
 
-            # Turn 2 sends kept shifted prefix + multi-token suffix (rebuilds compute graph after
-            # Turn 1's K-shift while reusing Turn 1's shifted KV cache).
             kept_tokens = (
                 spec.prompt_tokens[0],
                 *spec.prompt_tokens[128:],
@@ -218,25 +240,60 @@ def _run_case(spec: TrialSpec, log_path: Path, target: SlotTarget) -> ShiftOutco
             )
             t2_payload["prompt"] = [*kept_tokens, *spec.suffix_tokens]
             t2_reply = _post_json(f"{base_url}/completion", t2_payload, timeout_s=300.0)
-            completion = parse_completion(t2_reply)
-            if len(completion.generated_token_ids) < N_PREDICT:
-                raise RuntimeError(
-                    f"expected >= {N_PREDICT} generated tokens, "
-                    f"got {len(completion.generated_token_ids)}"
-                )
-            timings = t2_reply.get("timings")
-            raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
-            cache_n = int(raw_cache_n) if raw_cache_n is not None else None
+            completion, cache_n = _extract_completion(t2_reply)
             used_argv = list(srv.argv)
 
-    log_text = log_path.read_text(encoding="utf-8", errors="replace")
-    kv_line = next((line.strip() for line in log_text.splitlines() if "kv_unified" in line), None)
-    shift_hits = sum(1 for line in log_text.splitlines() if "slot context shift" in line.lower())
+    kv_line, shift_hits = _inspect_log(log_path)
     if shift_hits < 1:
         raise RuntimeError(f"expected >= 1 context shift in {log_path}, found {shift_hits}")
     return ShiftOutcome(
         turn1_tokens=t1_tokens,
         kept_tokens=kept_tokens,
+        completion=completion,
+        cache_n=cache_n,
+        argv=used_argv,
+        kv_unified_logged=kv_line,
+        ctx_shift_count_in_log=shift_hits,
+    )
+
+
+def _run_no_shift_case(
+    spec: TrialSpec,
+    log_path: Path,
+    target: SlotTarget,
+    prompt_tokens: Sequence[int],
+) -> ShiftOutcome:
+    log_path.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(prefix="sbv-repro6-ctrl-") as tmp_dir:
+        slot_dir = Path(tmp_dir)
+
+        def argv(port: int) -> list[str]:
+            return _commit_compatible_argv(spec.server_bin, spec.model_path, port, slot_dir, target)
+
+        with Server(
+            argv,
+            log_path,
+            startup_timeout_s=120,
+            stop_timeout_s=10,
+            extra_env=SET_ROWS_ENV,
+        ) as srv:
+            payload = greedy_params(
+                cache_prompt=False,
+                n_predict=N_PREDICT,
+                id_slot=target.id_slot,
+                ignore_eos=True,
+            )
+            payload["prompt"] = list(prompt_tokens)
+            reply = _post_json(f"http://127.0.0.1:{srv.port}/completion", payload, timeout_s=300.0)
+            completion, cache_n = _extract_completion(reply)
+            used_argv = list(srv.argv)
+
+    kv_line, shift_hits = _inspect_log(log_path)
+    if shift_hits != 0:
+        raise RuntimeError(f"expected 0 context shifts in control {log_path}, found {shift_hits}")
+    return ShiftOutcome(
+        turn1_tokens=(),
+        kept_tokens=tuple(prompt_tokens),
         completion=completion,
         cache_n=cache_n,
         argv=used_argv,
@@ -271,17 +328,25 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
     a_log = prefix.parent / f"{prefix.name}-a-stream1.log"
     b_log = prefix.parent / f"{prefix.name}-b-stream0.log"
     c_log = prefix.parent / f"{prefix.name}-c-single-stream.log"
+    ctrl2_log = prefix.parent / f"{prefix.name}-ctrl-2stream-noshift.log"
+    ctrl1_log = prefix.parent / f"{prefix.name}-ctrl-1stream-noshift.log"
 
     a_target = SlotTarget(parallel=2, ctx_size=N_CTX_PER_SEQ * 2, id_slot=1)
     b_target = SlotTarget(parallel=2, ctx_size=N_CTX_PER_SEQ * 2, id_slot=0)
     c_target = SlotTarget(parallel=1, ctx_size=N_CTX_PER_SEQ, id_slot=0)
+    ctrl2_target = SlotTarget(parallel=2, ctx_size=N_CTX_NO_SHIFT_PER_SEQ * 2, id_slot=1)
+    ctrl1_target = SlotTarget(parallel=1, ctx_size=N_CTX_NO_SHIFT_PER_SEQ, id_slot=0)
 
-    a_out = _run_case(spec, a_log, a_target)
-    b_out = _run_case(spec, b_log, b_target)
-    c_out = _run_case(spec, c_log, c_target)
+    a_out = _run_shift_case(spec, a_log, a_target)
+    b_out = _run_shift_case(spec, b_log, b_target)
+    c_out = _run_shift_case(spec, c_log, c_target)
 
     if a_out.kept_tokens != c_out.kept_tokens or b_out.kept_tokens != c_out.kept_tokens:
         raise RuntimeError("pre-shift kept_tokens diverged across cases before K-shift occurred")
+
+    ctrl_prompt = [*c_out.kept_tokens, *spec.suffix_tokens]
+    ctrl2_out = _run_no_shift_case(spec, ctrl2_log, ctrl2_target, ctrl_prompt)
+    ctrl1_out = _run_no_shift_case(spec, ctrl1_log, ctrl1_target, ctrl_prompt)
 
     a_vs_c = compare_runs(
         c_out.completion.generated_token_ids,
@@ -295,6 +360,12 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
         b_out.completion.generated_token_ids,
         _side(b_out.completion),
     )
+    ctrl_2_vs_1 = compare_runs(
+        ctrl1_out.completion.generated_token_ids,
+        _side(ctrl1_out.completion),
+        ctrl2_out.completion.generated_token_ids,
+        _side(ctrl2_out.completion),
+    )
     return {
         "candidate": 6,
         "pr": 14742,
@@ -307,21 +378,27 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
             "a_stream1": a_log.name,
             "b_stream0": b_log.name,
             "c_single_stream": c_log.name,
+            "ctrl_2stream_noshift": ctrl2_log.name,
+            "ctrl_1stream_noshift": ctrl1_log.name,
         },
         "tokenization": {
             "prefill_token_count": len(spec.prompt_tokens),
             "suffix_token_count": len(spec.suffix_tokens),
             "n_ctx_per_seq": N_CTX_PER_SEQ,
+            "n_ctx_no_shift_per_seq": N_CTX_NO_SHIFT_PER_SEQ,
             "n_predict": N_PREDICT,
         },
         "cases": {
             "a_multistream_slot1": _case_dict(a_out, a_target),
             "b_multistream_slot0": _case_dict(b_out, b_target),
             "c_single_stream": _case_dict(c_out, c_target),
+            "control_2stream_no_shift": _case_dict(ctrl2_out, ctrl2_target),
+            "control_1stream_no_shift": _case_dict(ctrl1_out, ctrl1_target),
         },
         "comparisons": {
             "a_vs_c": a_vs_c,
             "b_vs_c": b_vs_c,
+            "control_no_shift_2stream_vs_1stream": ctrl_2_vs_1,
         },
     }
 
@@ -362,12 +439,16 @@ def main() -> int:
             "engine_commit": provenance.engine_commit,
             "binary_sha256": provenance.binary_sha256,
             "model_sha256": provenance.model_sha256,
-            "a_kv_unified": record["cases"]["a_multistream_slot1"]["kv_unified_logged"],
             "a_shifts": record["cases"]["a_multistream_slot1"]["ctx_shift_count_in_log"],
             "b_shifts": record["cases"]["b_multistream_slot0"]["ctx_shift_count_in_log"],
             "c_shifts": record["cases"]["c_single_stream"]["ctx_shift_count_in_log"],
+            "ctrl2_shifts": record["cases"]["control_2stream_no_shift"]["ctx_shift_count_in_log"],
+            "ctrl1_shifts": record["cases"]["control_1stream_no_shift"]["ctx_shift_count_in_log"],
             "a_vs_c": record["comparisons"]["a_vs_c"],
             "b_vs_c": record["comparisons"]["b_vs_c"],
+            "control_no_shift_2stream_vs_1stream": record["comparisons"][
+                "control_no_shift_2stream_vs_1stream"
+            ],
         }
         print(json.dumps(summary), flush=True)
     return 0

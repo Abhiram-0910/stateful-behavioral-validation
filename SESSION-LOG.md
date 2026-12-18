@@ -2,6 +2,15 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T6 wrap-up (`#6` clean control, `#1` Gemma 3 1B, `#9` LoRA scale 64, `docs/regression-results.md`) — *Antigravity*
+
+**Done**
+- Candidate `#6` (`PR #14742`): Documented from `01612b74090d:src/llama-kv-cache-unified.cpp:1255-1267` why stream-0 `(b)` also diverged (empty `s=1` overwrote `data[0..255]` with `0`), added a no-shift multi-stream control (`parallel=2, ctx_size=1024, id_slot=1` vs `parallel=1, ctx_size=512, id_slot=0`, `0` context shifts logged), and ran `runs/repro-6-v2/` (3/3 buggy diverge on `(a)` and `(b)` while clean control is `0/3` at `0.0`; 3/3 fixed match `0.0` across `(a)`, `(b)`, and control).
+- Candidate `#1` (`PR #30666`): Verified ungated `ggml-org/gemma-3-1b-it-GGUF` (`gemma-3-1b-it-Q4_K_M.gguf`, `806058240` bytes, rev `f9c28bcd85737ffc5aef028638d3341d49869c27`, SHA-256 `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135`), reverted `scripts/models.tsv` in PR #6 for CI (exact row in `docs/regression-results.md`), updated `regressions/1/repro.py` (with `add_special=False` default + healthy checkpoint control `(b)` + `n_swa` and checkpoint log counts), confirmed `n_swa = 512` and checkpoint creation/restoration/erasure in logs, and ran `runs/repro-1-gemma3/` (`3/3` idx-0 divergence `108` vs `67107` on buggy `7951f601e894`; `0/3` at `0.0` on fixed `f174553e1621`; healthy control `0/3` on both).
+- Candidate `#9` (`PR #32434`): Preserved Attempt 1 (`runs/repro-9/`, `"not reproduced at output level; fix visible in cache_n"`), added `--lora-scale` and `--ignore-eos` (default unchanged), swept `1.0..64.0` on `3574df84b776`, and ran Attempt 2 at `--lora-scale 64.0 --ignore-eos` (`runs/repro-9-v2/`: `3/3` idx-1 divergence `29966` vs `13` on buggy `3574df84b776`; `0/3` token divergence on fixed `52975342ff6b` and `0/3` on control `(b)`).
+- Added `docs/regression-results.md` covering all runs, commands, margins, provenance hashes, and noting new candidates moved to T7 (Rohan).
+- Left `scripts/models.tsv` and protected `tests/unit/test_models_manifest.py` unchanged so CI stays green; previously, `test_manifest_row_is_pinned[gemma-3-1b-it-Q4_K_M]` passes while `test_manifest_covers_every_model_at_every_quantization` fails until the project lead updates the allowed model list in `tests/unit/test_models_manifest.py`.
+
 ## 2026-12-18 — T6 Candidate #6 reproduction (`regressions/6/repro.py`) — *Antigravity*
 
 **Done**
