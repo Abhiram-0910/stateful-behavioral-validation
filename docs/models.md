@@ -19,6 +19,7 @@ only if it matches.
 | TinyLlama-1.1B-Chat v1.0 | F16 (converted locally) | <https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0> |
 | Qwen2.5-1.5B-Instruct | F16, Q8_0, Q4_K_M | <https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF> |
 | Llama-3.2-3B-Instruct | F16, Q8_0, Q4_K_M | <https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF> |
+| Gemma 3 1B IT (added 2026-12-18, sliding-window attention for T6 #1) | Q4_K_M | <https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF> |
 
 Llama-3.2-3B-Instruct at F16 is 6,433,687,840 bytes. It does not fit in the 6 GB of VRAM on
 the development laptop, so it is listed but not runnable there.
