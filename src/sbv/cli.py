@@ -8,7 +8,7 @@ import sys
 import tomllib
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -29,6 +29,7 @@ from sbv.verdict import (
     ExcludedSample,
     Generation,
     Group,
+    NoMatchingCalibration,
     Outcome,
     Pair,
     Server,
@@ -75,7 +76,7 @@ class _VerdictRun:
     records: dict[str, Record]
     configs: dict[str, Server]
     work: tuple[tuple[str, int], ...]
-    turn_counts: dict[str, int]
+    turn_lengths: dict[str, tuple[int | None, ...]]
     replays: dict[tuple[str, int], str]
     sides: dict[tuple[str, int], Side]
 
@@ -117,6 +118,10 @@ def _generation(turn: Record) -> Generation:
             for top in turn["top_logprobs"]
         ),
         eos_token_id=eos,
+        # Ambiguous or unassigned entries can only identify a possible owner.
+        non_finite_indexes=frozenset(turn.get("non_finite_indexes", ())).difference(
+            turn.get("null_indexes", ())
+        ),
     )
 
 
@@ -176,13 +181,21 @@ def _read_verdict_run(path: Path) -> _VerdictRun:
             for config_id, server in zip(config_ids, settings, strict=True)
         }
         work = tuple(dict.fromkeys((case_id, int(repeat)) for _, case_id, repeat in stateful))
-        counts = {case.id: sum(isinstance(step, Complete) for step in case.steps) for case in cases}
+        default_length: int | None = config.get("run", {}).get("n_predict")
+        lengths = {
+            case.id: tuple(
+                default_length if step.n_predict is None else step.n_predict
+                for step in case.steps
+                if isinstance(step, Complete)
+            )
+            for case in cases
+        }
         return _VerdictRun(
             manifest,
             {r["key"]: r for r in records},
             configs,
             work,
-            counts,
+            lengths,
             _replay_links(plan, records),
             _sides(records),
         )
@@ -222,7 +235,7 @@ def _cross_pairs(run: _VerdictRun, *, calibration: bool = False) -> Iterator[Pai
         for case, repeat in run.work:
             group = Group(_cross_probe(server_a, server_b, case), "cross_config", (a, b))
             key_a, key_b = f"{a}:{case}:{repeat}", f"{b}:{case}:{repeat}"
-            for index in range(run.turn_counts[case]):
+            for index, length in enumerate(run.turn_lengths[case]):
                 not_exercised = _not_exercised(run, key_a, index) or _not_exercised(
                     run, key_b, index
                 )
@@ -235,6 +248,7 @@ def _cross_pairs(run: _VerdictRun, *, calibration: bool = False) -> Iterator[Pai
                     run.side(key_b, index),
                     not_exercised=not_exercised,
                     turn_index=index,
+                    planned_n_predict=length,
                 )
 
 
@@ -252,6 +266,7 @@ def _replay_pairs(run: _VerdictRun) -> Iterator[Pair]:
             run.side(replay, index),
             not_exercised=_not_exercised(run, source, index),
             turn_index=index,
+            planned_n_predict=run.turn_lengths[case][index],
         )
 
 
@@ -271,8 +286,10 @@ def _model_pairs(original: _VerdictRun, changed: _VerdictRun) -> Iterator[Pair]:
         group = Group("bit-flip", "model", (a, b))
         for case, repeat in work:
             key_a, key_b = f"{a}:{case}:{repeat}", f"{b}:{case}:{repeat}"
-            count = max(original.turn_counts.get(case, 0), changed.turn_counts.get(case, 0))
-            for index in range(count):
+            lengths = max(
+                original.turn_lengths.get(case, ()), changed.turn_lengths.get(case, ()), key=len
+            )
+            for index, length in enumerate(lengths):
                 yield Pair(
                     group,
                     case,
@@ -281,6 +298,7 @@ def _model_pairs(original: _VerdictRun, changed: _VerdictRun) -> Iterator[Pair]:
                     original.side(key_a, index),
                     changed.side(key_b, index),
                     turn_index=index,
+                    planned_n_predict=length,
                 )
 
 
@@ -291,7 +309,11 @@ def _excluded_line(group: Group | None, exclusion: ExcludedSample) -> str:
 
 
 def _verdict_row(
-    run: _VerdictRun, other: _VerdictRun, pair: Pair, result: Verdict, calibration: Calibration
+    run: _VerdictRun,
+    other: _VerdictRun,
+    pair: Pair,
+    result: Verdict,
+    calibration: Calibration | None,
 ) -> Record:
     a, b = result.keys
     return {
@@ -301,29 +323,40 @@ def _verdict_row(
         "key_a": a,
         "key_b": b,
         "turn_index": pair.turn_index,
+        "n_predict": result.group.n_predict,
         **asdict(result.evidence),
         "outcome": result.outcome,
         "reason": result.reason,
         "logprob_only": result.logprob_only,
         "delta": result.delta,
         "calibration_prompts": result.calibration_prompts,
-        "calibration_rate": calibration.r0,
-        "calibration_rate_prompts": calibration.prompts,
-        "calibration_divergent_prompts": calibration.divergent_prompts,
+        "calibration_rate": calibration.r0 if calibration is not None else None,
+        "calibration_rate_prompts": calibration.prompts if calibration is not None else 0,
+        "calibration_divergent_prompts": calibration.divergent_prompts
+        if calibration is not None
+        else 0,
         "p_value": result.p_value,
         "provenance_a": run.provenance(a),
         "provenance_b": other.provenance(b),
     }
 
 
-def _print_verdicts(results: Sequence[Verdict], calibrations: dict[Group, Calibration]) -> None:
+def _print_verdicts(
+    pairs: Sequence[Pair], results: Sequence[Verdict], calibrations: dict[Group, Calibration | None]
+) -> None:
     counts: dict[tuple[str, str], Counter[Outcome]] = {}
     tested: set[Group] = set()
-    for verdict in results:
+    for pair, verdict in zip(pairs, results, strict=True):
         summary_key = verdict.group.probe, verdict.group.kind
         counts.setdefault(summary_key, Counter())[verdict.outcome] += 1
         if verdict.p_value is not None:
             tested.add(verdict.group)
+        if verdict.reason == "no_matching_calibration":
+            a, b = verdict.keys
+            print(
+                f"{verdict.group.probe} {verdict.group.kind} unmatched {a} vs {b} turn "
+                f"{pair.turn_index} (n_predict={verdict.group.n_predict}): no matching calibration"
+            )
     for (probe, kind), outcomes in counts.items():
         print(
             f"{probe} {kind}: " + " ".join(f"{outcome}={outcomes[outcome]}" for outcome in Outcome)
@@ -333,9 +366,12 @@ def _print_verdicts(results: Sequence[Verdict], calibrations: dict[Group, Calibr
             "Pooled ubatch_size contrasts count a calibration prompt as divergent "
             "if any contrast diverges."
         )
-    for group in calibrations:
-        if group not in tested:
-            print(f"{group.probe} {group.kind} {group.configs}: no eligible prompts for rate test")
+    for group, band in calibrations.items():
+        if band is not None and group not in tested:
+            print(
+                f"{group.probe} {group.kind} {group.configs} (n_predict={group.n_predict}): "
+                "no eligible prompts for rate test"
+            )
 
 
 def _write_verdicts(path: Path, rows: Iterable[Record]) -> None:
@@ -345,6 +381,24 @@ def _write_verdicts(path: Path, rows: Iterable[Record]) -> None:
             for row in rows:
                 file.write(json.dumps(row, allow_nan=False) + "\n")
         staged.replace(path / staged.name)
+
+
+def _fit_bands(pairs: Sequence[Pair], samples: Sequence[Pair]) -> dict[Group, Calibration | None]:
+    bands: dict[Group, Calibration | None] = {}
+    for pair in pairs:
+        if pair.group in bands:
+            continue
+        try:
+            band = fit_calibration(pair, samples)
+        except NoMatchingCalibration:
+            if pair.group.n_predict != 1:
+                raise
+            bands[pair.group] = None
+        else:
+            bands[pair.group] = band
+            for exclusion in band.excluded:
+                print(_excluded_line(pair.group, exclusion))
+    return bands
 
 
 def _verdict(args: argparse.Namespace) -> int:
@@ -376,12 +430,8 @@ def _verdict(args: argparse.Namespace) -> int:
         for calibration in calibration_runs.values()
         for sample in _cross_pairs(calibration, calibration=True)
     ]
-    calibrations: dict[Group, Calibration] = {}
-    for pair in pairs:
-        if pair.group not in calibrations:
-            band = calibrations[pair.group] = fit_calibration(pair, samples)
-            for exclusion in band.excluded:
-                print(_excluded_line(pair.group, exclusion))
+    pairs = [replace(pair, group=replace(pair.group, n_predict=pair.n_predict)) for pair in pairs]
+    calibrations = _fit_bands(pairs, samples)
     results = judge_pairs(pairs, calibrations)
     _write_verdicts(
         path,
@@ -390,7 +440,7 @@ def _verdict(args: argparse.Namespace) -> int:
             for pair, result in zip(pairs, results, strict=True)
         ),
     )
-    _print_verdicts(results, calibrations)
+    _print_verdicts(pairs, results, calibrations)
     return 0
 
 

@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from hashlib import sha256
-from itertools import islice
+from itertools import combinations, islice, product
 
 import pytest
 
@@ -211,7 +211,28 @@ def test_tally_and_verdict_require_the_same_top_two(missing: float | None) -> No
     assert "margin unknown vs 0.125" in next(Tally().compare("pair", a, b))
     verdict = judge_pair(sample, BAND)
     assert (verdict.evidence.mu_a, verdict.evidence.mu_b) == (None, 0.125)
-    assert (verdict.outcome, verdict.reason) == (Outcome.ERROR, "missing_evidence")
+    expected = (
+        (Outcome.ERROR, "missing_evidence")
+        if missing is None
+        else (Outcome.ANOMALOUS, "non_finite")
+    )
+    assert (verdict.outcome, verdict.reason) == expected
+
+
+def test_non_finite_chosen_logprob_in_prefix_is_anomalous_without_state_evidence() -> None:
+    sample = pair()
+    a = replace(sample.a, generation=replace(BASE, logprobs=(float("-inf"), -0.5, -0.5)))
+    verdict = judge_pair(replace(sample, a=a, not_exercised=True), BAND)
+    assert (verdict.outcome, verdict.reason) == (Outcome.ANOMALOUS, "non_finite")
+    assert verdict.logprob_only and verdict.evidence.d is None
+
+
+def test_non_finite_chosen_logprob_used_in_repeat_is_anomalous() -> None:
+    sample = divergent(pair(), first=True)
+    assert sample.a.generation is not None
+    repeat = replace(sample.a.generation, logprobs=(-0.5, float("nan"), -0.5))
+    verdict = judge_pair(replace(sample, a=replace(sample.a, repeats=(repeat,))), BAND)
+    assert (verdict.outcome, verdict.reason) == (Outcome.ANOMALOUS, "non_finite")
 
 
 @pytest.mark.parametrize("have_top", [True, False], ids=["with_top", "without_top"])
@@ -252,6 +273,51 @@ def test_calibration_matches_exact_changed_values_in_either_order() -> None:
     assert fit_calibration(pair(), [*matching, *mismatches]) == BAND
 
 
+def test_p4_calibration_keeps_each_batch_size_of_the_joint_diagonal() -> None:
+    cache_types = ("f16", "q8_0")
+    matrix = [
+        Server(
+            "cpu", {"flash_attn": "on", "cache_type_k": k, "cache_type_v": v, "ubatch_size": size}
+        )
+        for size, k, v in product((512, 64, 16), cache_types, cache_types)
+    ]
+    # At each batch size, the other diagonal has a larger gap. The wanted diagonal's
+    # biggest gap comes from 512, so keeping only the last batch size also fails.
+    shifts = [0.0, 2.0, 0.0, 0.75, 0.0, 2.0, 0.0, 0.5, 0.0, 2.0, 0.0, 0.25]
+    probe = replace(pair(), server_a=matrix[0], server_b=matrix[3])
+    samples = []
+    for a, b in combinations(range(len(matrix)), 2):
+        for prompt in fitting_pairs(20):
+            samples.append(
+                replace(
+                    prompt,
+                    group=replace(GROUP, configs=(str(a), str(b))),
+                    server_a=matrix[a],
+                    server_b=matrix[b],
+                    a=replace(prompt.a, generation=same_tokens(prompt, shifts[a]).b.generation),
+                    b=same_tokens(prompt, shifts[b]).b,
+                )
+            )
+    assert fit_calibration(probe, samples).delta == 0.75
+    assert fit_calibration(probe, reversed(samples)).delta == 0.75
+
+
+def test_calibration_with_different_n_predict_has_no_match() -> None:
+    samples = []
+    for sample in fitting_pairs(20):
+        assert sample.a.generation is not None
+        generation = replace(sample.a.generation, request={**BASE.request, "n_predict": 64})
+        samples.append(
+            replace(
+                sample,
+                a=replace(sample.a, generation=generation),
+                b=replace(sample.b, generation=generation),
+            )
+        )
+    with pytest.raises(CalibrationError, match="no matching calibration pairs"):
+        fit_calibration(pair(), samples)
+
+
 def test_delta_is_fitting_only_nearest_rank_over_pair_maxima() -> None:
     samples = [same_tokens(sample, 0.25) for sample in fitting_pairs(100)]
     samples[-2] = same_tokens(samples[-2], 0.5)
@@ -276,12 +342,19 @@ def test_replay_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> Non
     )
     rows = [replace(item, server_a=servers[0], server_b=servers[1]) for item in fitting_pairs(99)]
     # The two largest maxima are ranks 99 and 100 across the distinct contrasts.
-    other = replace(rows[0], server_b=servers[2])
+    other_group = replace(GROUP, configs=("a", "c"))
+    other = replace(rows[0], group=other_group, server_b=servers[2])
     outlier = same_tokens(other, 1.0)
-    second_outlier = same_tokens(replace(rows[1], server_b=servers[2]), 0.5)
+    second_outlier = same_tokens(replace(rows[1], group=other_group, server_b=servers[2]), 0.5)
     first_divergent = divergent(rows[0], first=True)
     second_divergent = divergent(
-        replace(rows[0], server_a=servers[1], server_b=servers[2]), first=True
+        replace(
+            rows[0],
+            group=replace(GROUP, configs=("b", "c")),
+            server_a=servers[1],
+            server_b=servers[2],
+        ),
+        first=True,
     )
     wrong_fa = [
         replace(server, settings={**server.settings, "flash_attn": "on"}) for server in servers

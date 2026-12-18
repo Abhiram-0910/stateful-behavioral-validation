@@ -57,10 +57,12 @@ def restore_signals() -> Iterator[None]:
         signal.signal(number, handler)
 
 
-def turn(index: int, prompt: int, *, chosen: int = 10, shift: float = 0.0) -> dict[str, Any]:
+def turn(
+    index: int, prompt: int, *, chosen: int = 10, shift: float = 0.0, n_predict: int = 2
+) -> dict[str, Any]:
     return {
         "index": index,
-        "request": REQUEST.copy(),
+        "request": {**REQUEST, "n_predict": n_predict},
         "prompt_token_ids": [prompt],
         "generated_token_ids": [chosen, 12],
         "logprobs": [-0.5 - shift, -0.5],
@@ -107,7 +109,7 @@ def config_text(rows: list[dict[str, Any]], settings: dict[str, Any]) -> str:
         cases[row["case_id"]] = max(
             cases.get(row["case_id"], 0), *(t["index"] + 1 for t in row["turns"]), 1
         )
-    blocks = ["[server]"]
+    blocks = ["[run]", "n_predict = 2", "[server]"]
     blocks += [f"{key} = {json.dumps(value)}" for key, value in {**SETTINGS, **settings}.items()]
     for case, steps in cases.items():
         blocks += ["[[cases]]", f'id = "{case}"']
@@ -135,11 +137,19 @@ def write_run(
 
 
 def calibration(
-    path: Path, field: str, values: list[Any], *, invalid: bool = False, **manifest: Any
+    path: Path,
+    field: str,
+    values: list[Any],
+    *,
+    invalid: bool = False,
+    n_predict: int = 2,
+    **manifest: Any,
 ) -> Path:
     cases = [f"cal-{index}" for index in range(80)]
     rows = [
-        record(f"cal{position}", case, [turn(0, -index, shift=position * 0.25)])
+        record(
+            f"cal{position}", case, [turn(0, -index, shift=position * 0.25, n_predict=n_predict)]
+        )
         for position in range(len(values))
         for index, case in enumerate(cases)
     ]
@@ -238,6 +248,61 @@ def test_cli_can_calibrate_both_pair_kinds_from_separate_runs(tmp_path: Path) ->
     }
 
 
+def test_mixed_n_predict_uses_separate_rate_groups_and_reports_unmatched_setup(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = {"cache_type_k": ["f16", "q8_0"]}
+    a, b = [
+        record(
+            name,
+            "p4-case",
+            [turn(0, 1, n_predict=1), turn(1, 2, n_predict=8), turn(2, 3, n_predict=64)],
+        )
+        for name in ("a", "b")
+    ]
+    b["turns"][1] = turn(1, 2, chosen=13, n_predict=8)
+    run = write_run(tmp_path / "probe", [a, b], settings)
+    short = calibration(tmp_path / "short", "cache_type_k", ["f16", "q8_0"], n_predict=8)
+    long = calibration(tmp_path / "long", "cache_type_k", ["f16", "q4_0", "q8_0"], n_predict=64)
+    assert main(["verdict", str(run), "--calibration", str(short), "--calibration", str(long)]) == 0
+    setup, short_row, long_row = verdicts(run)
+    assert (setup["outcome"], setup["reason"], setup["delta"], setup["p_value"]) == (
+        "ERROR",
+        "no_matching_calibration",
+        None,
+        None,
+    )
+    assert [item["n_predict"] for item in (setup, short_row, long_row)] == [1, 8, 64]
+    assert short_row["delta"] == 0.25 and 0 < short_row["p_value"] < 1
+    assert long_row["delta"] == 0.5 and long_row["p_value"] == 1.0
+    assert f"{a['key']} vs {b['key']} turn 0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("location", ["chosen", "top1", "top2", "unassigned"])
+def test_verdict_uses_t3_non_finite_index_metadata(tmp_path: Path, location: str) -> None:
+    a, b = turn(0, 1), turn(0, 1)
+    a["non_finite_indexes"] = [0]
+    if location in {"chosen", "unassigned"}:
+        a["logprobs"][0] = None
+        if location == "unassigned":
+            a["null_indexes"] = [0]
+            a["top_logprobs"][0] = None
+    else:
+        b = turn(0, 1, chosen=13)
+        a["top_logprobs"][0][int(location[-1]) - 1]["logprob"] = None
+    settings = {"cache_type_k": ["f16", "q8_0"]}
+    run = write_run(
+        tmp_path / "probe", [record("a", "p4-case", [a]), record("b", "p4-case", [b])], settings
+    )
+    cal = calibration(tmp_path / "cal", "cache_type_k", ["f16", "q8_0"])
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+    (row,) = verdicts(run)
+    expected = (
+        ("ERROR", "missing_evidence") if location == "unassigned" else ("ANOMALOUS", "non_finite")
+    )
+    assert (row["outcome"], row["reason"]) == expected
+
+
 def test_pairing_repeats_is_exact_within_configuration_and_turn(tmp_path: Path) -> None:
     rows = [
         record(config, "p4-case", [turn(0, 1, shift=shift)], repeat)
@@ -294,6 +359,25 @@ def test_insufficient_calibration_prints_exclusion_reasons(
     assert f"x:{case}:0" in error and "missing_evidence" in error
 
 
+def test_calibration_excludes_failed_records_using_planned_n_predict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = {"cache_type_k": ["f16", "q8_0"]}
+    run = write_run(
+        tmp_path / "probe", [record(c, "p4-case", [turn(0, 1)]) for c in ("a", "b")], settings
+    )
+    case = next(name for name in (f"cal-{i}" for i in range(80)) if fitting(name))
+    rows = [
+        record(c, case, []) | {"error": {"type": "ServerError"}, "status": "error"}
+        for c in ("x", "y")
+    ]
+    cal = write_run(tmp_path / "cal", rows, settings)
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 2
+    error = capsys.readouterr().err
+    assert "fitting half kept 0 distinct prompts" in error
+    assert f"x:{case}:0" in error and "record_error" in error
+
+
 def test_cli_reads_slice_of_real_t3_replay(tmp_path: Path) -> None:
     # t3r-p1-cuda-a, p5-erase turn 1, token and probability arrays through t*=1.
     source, replayed = map(
@@ -309,6 +393,7 @@ def test_cli_reads_slice_of_real_t3_replay(tmp_path: Path) -> None:
         tmp_path / "cal",
         "ubatch_size",
         [512, 64],
+        n_predict=source["turns"][0]["request"]["n_predict"],
         build={"build_info": {**ENGINE, "backend": "cuda"}},
     )
     assert main(["verdict", str(run), "--calibration", str(cal)]) == 0

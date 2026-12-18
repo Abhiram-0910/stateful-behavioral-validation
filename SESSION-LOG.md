@@ -2,6 +2,17 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T4 calibration matching and non-finite evidence — *Codex*
+
+**Done**
+- Match joint configuration endpoints and requested generation length, and keep one sample per
+  prompt and exact configuration pair. The recorded P4 profile now matches three K/V diagonal
+  contrasts, one per microbatch size.
+- Test divergence rates separately at each requested length. Write unmatched one-token setup
+  turns as error rows and continue with calibrated turns.
+- Distinguish absent evidence from recorded non-finite log-probs under D18. Added tests for the
+  P4 matrix, length mismatches, mixed-length verdicts, and missing and non-finite evidence.
+
 ## 2026-12-18 — T4 verdicts, step 2 — *Codex*
 
 **Done**

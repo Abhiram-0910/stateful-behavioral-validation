@@ -34,8 +34,8 @@ divergence that normal arithmetic noise explains from divergence it does not.
   index before it.
 - **Margin `mu`:** at `t*`, top-1 minus top-2 log-prob on each side; `mu = max(mu_A, mu_B)`.
   If either side's top-1 or top-2 log-prob is missing or not finite, that margin is unknown. The
-  report shows it as `unknown` and the verdict is `ERROR` with `missing_evidence`. `tally.py` and
-  `verdict.py` share one function for this, so the report and the verdict can never disagree.
+  report shows it as `unknown`. `tally.py` and `verdict.py` share the margin calculation. The
+  verdict distinguishes a missing value from a recorded non-finite value under D18.
 - **Cross-rank:** the rank of B's token in A's top-k list, and the reverse; `null` when absent.
 - **Same-token difference:** `|logprob_A - logprob_B|` at an index where both sides chose the same
   token.
@@ -58,7 +58,9 @@ State-free runs with the existing harness and new configs, no code change:
   same server fields that T3's cross-config pairs vary (FA off/on, K and V `f16`/`q8_0`).
 - `configs/t4-calib-short-<b>.toml`: the same matrices as the probe calibration files, with 48
   prompts of 6 to 40 tokens and `n_predict = 8`, for the T3 first turns. Pairs with `n_predict = 1`
-  (the setup turn of the fault cases) have no calibration and are reported as unmatched.
+  (the setup turn of the fault cases) have no calibration. The command writes each unmatched
+  setup turn as `ERROR` with `no_matching_calibration`, a `null` `delta` and a `null` p-value,
+  lists it in the summary, and continues judging the remaining turns.
 - At least 40 distinct prompts per calibration set. Every `delta` is computed from one half of
   the prompts and checked on the other half, so the band is never tested on the data that set it.
 
@@ -95,9 +97,12 @@ Reuse `tally.py` for divergence finding. Standard library only, including the Fi
 
 Per pair, in this order:
 
-1. `ERROR`: either record has an error, a side is missing, or evidence the rule needs is missing
-   (a log-prob in the shared prefix, or a top-2 list at `t*`). Store `reason`, for example
-   `missing_evidence`. Never guess a missing value.
+1. `ERROR`: either record has an error or a side is missing. With both records present, a
+   non-finite chosen-token log-prob used in the comparison (including the shared prefix or an
+   exact repeat check), or a non-finite top-1 or top-2 log-prob at `t*`, gives `ANOMALOUS` with
+   `reason = non_finite` under D18, regardless of state evidence. An absent required value gives
+   `ERROR` with `reason = missing_evidence`. In T3 records `non_finite_indexes` marks `null`
+   values from the engine. An unassigned probability entry is missing evidence.
 2. `INPUT_MISMATCH`: prompt token ids or request parameters other than `cache_prompt` differ,
    including `n_predict`.
 3. `UNSTABLE`: repeats of the same record differ in a token id or a chosen-token log-prob, compared
@@ -114,14 +119,14 @@ on end-of-sequence while the other went on, `t*` is the shorter length and the s
 token is end-of-sequence. Use that side's top list at `t*` if the record has it; otherwise
 `ERROR` with `missing_evidence`.
 
-Per group (probe, pair kind, configuration pair): a one-sided Fisher exact test of the group's
-divergent-prompt count against the calibration count. Count distinct prompts, never repeats.
-`alpha = 0.01`, Bonferroni over the number of groups that have at least one eligible prompt.
+Per group (probe, pair kind, configuration pair, `n_predict`), use a one-sided Fisher exact test
+of the group's divergent-prompt count against its own matching calibration count. Count distinct
+prompts, never repeats. `alpha = 0.01`, with Bonferroni over every tested group.
 Eligible means `CONSISTENT`, `EXPECTED` or `ANOMALOUS`; a prompt is divergent if any of its eligible
 pairs has a token divergence. Groups with no eligible prompt are listed and not tested. A
 significant group turns its `EXPECTED` pairs into `ANOMALOUS (rate)`.
 
-Every verdict line stores: the pair keys, kind, `t*`, both token ids, `mu_A`, `mu_B`, both
+Every verdict line stores: the pair keys, kind, `n_predict`, `t*`, both token ids, `mu_A`, `mu_B`, both
 cross-ranks, the largest same-token difference before `t*`, `delta`, how many calibration
 prompts set it, and the group's p-value.
 

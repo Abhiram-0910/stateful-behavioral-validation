@@ -12,7 +12,8 @@ from sbv.tally import first_divergence, top_two_margin
 
 PairKind = Literal["replay", "cross_config", "model"]
 ServerValue = bool | int | str
-Contrast = frozenset[tuple[str, frozenset[ServerValue]]]
+Endpoint = frozenset[tuple[str, ServerValue]]
+Contrast = frozenset[Endpoint]
 Top = tuple[tuple[int, float | None], ...]
 
 
@@ -31,6 +32,7 @@ class Group:
     probe: str
     kind: PairKind
     configs: tuple[str, str]
+    n_predict: int | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,7 @@ class Generation:
     top_logprobs: tuple[Top | None, ...] = ()
     # Supplied when the generation stopped on EOS and the record identifies that token.
     eos_token_id: int | None = None
+    non_finite_indexes: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -68,10 +71,20 @@ class Pair:
     b: Side
     not_exercised: bool = False
     turn_index: int = 0
+    planned_n_predict: int | None = None
 
     @property
     def keys(self) -> tuple[str, str]:
         return self.a.key, self.b.key
+
+    @property
+    def n_predict(self) -> int | None:
+        for side in (self.a, self.b):
+            if side.generation is not None:
+                length = side.generation.request.get("n_predict")
+                if type(length) is int:
+                    return length
+        return self.planned_n_predict
 
 
 @dataclass(frozen=True)
@@ -84,6 +97,7 @@ class Evidence:
     rank_b_in_a: int | None = None
     rank_a_in_b: int | None = None
     d: float | None = None
+    non_finite: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,13 +126,17 @@ class CalibrationError(ValueError):
         self.excluded = excluded
 
 
+class NoMatchingCalibration(CalibrationError):
+    """No candidate has the probe's requested length and configuration contrast."""
+
+
 @dataclass(frozen=True)
 class Verdict:
     keys: tuple[str, str]
     group: Group
     outcome: Outcome
     evidence: Evidence
-    delta: float
+    delta: float | None
     calibration_prompts: int
     reason: str | None = None
     logprob_only: bool = False
@@ -174,6 +192,31 @@ def _has_missing_evidence(evidence: Evidence) -> bool:
     )
 
 
+def _is_non_finite(value: float | None, marked: bool) -> bool:
+    return marked if value is None else not isfinite(value)
+
+
+def _chosen_non_finite(generation: Generation, stop: int | None = None) -> bool:
+    return any(
+        _is_non_finite(value, index in generation.non_finite_indexes)
+        for index, value in enumerate(generation.logprobs[:stop])
+    )
+
+
+def _side_non_finite(side: Side, divergence: int | None) -> bool:
+    generation = side.generation
+    assert generation is not None
+    # The repeat check uses the entire chosen-token sequence. A comparison without
+    # repeats uses the shared prefix and the evidence at the first divergence.
+    stop = None if divergence is None or side.repeats else divergence + 1
+    if _chosen_non_finite(generation, stop) or any(map(_chosen_non_finite, side.repeats)):
+        return True
+    return divergence is not None and any(
+        _is_non_finite(value, divergence in generation.non_finite_indexes)
+        for _, value in _top_at(generation, divergence)[:2]
+    )
+
+
 def _request_parameters(generation: Generation) -> dict[str, object]:
     return {name: value for name, value in generation.request.items() if name != "cache_prompt"}
 
@@ -190,7 +233,11 @@ def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
     if a is None or b is None:
         return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "missing_side")
     evidence = _measure(a, b)
-    if _has_missing_evidence(evidence):
+    non_finite = _side_non_finite(pair.a, evidence.t_star) or _side_non_finite(
+        pair.b, evidence.t_star
+    )
+    evidence = replace(evidence, non_finite=non_finite)
+    if not non_finite and _has_missing_evidence(evidence):
         return evidence, ExcludedSample(pair.keys, Outcome.ERROR, "missing_evidence")
     if a.prompt_tokens != b.prompt_tokens:
         return evidence, ExcludedSample(pair.keys, Outcome.INPUT_MISMATCH, "prompt_tokens")
@@ -204,16 +251,17 @@ def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
 def _contrast(a: Server, b: Server) -> Contrast | None:
     if a.settings.keys() != b.settings.keys():
         return None
-    return frozenset(
-        (field, frozenset((value, b.settings[field])))
-        for field, value in a.settings.items()
-        if value != b.settings[field]
-    )
+    fields = {field for field, value in a.settings.items() if value != b.settings[field]}
+    if not fields:
+        return None
+    return frozenset(frozenset((field, s.settings[field]) for field in fields) for s in (a, b))
 
 
-def _matching_contrast(probe: Pair, sample: Pair) -> Contrast | None:
+def _matches_calibration(probe: Pair, sample: Pair) -> bool:
     if (
         sample.group.kind != "cross_config"
+        or probe.n_predict is None
+        or probe.n_predict != sample.n_predict
         or len(
             {
                 probe.server_a.backend,
@@ -224,36 +272,33 @@ def _matching_contrast(probe: Pair, sample: Pair) -> Contrast | None:
         )
         != 1
     ):
-        return None
+        return False
     contrast = _contrast(sample.server_a, sample.server_b)
     if not contrast:
-        return None
+        return False
     if probe.group.kind == "cross_config":
-        return contrast if contrast == _contrast(probe.server_a, probe.server_b) else None
-    if len(contrast) != 1 or next(iter(contrast))[0] != "ubatch_size":
-        return None
+        return contrast == _contrast(probe.server_a, probe.server_b)
+    if {field for field, _ in next(iter(contrast))} != {"ubatch_size"}:
+        return False
     if probe.group.kind == "model":
         probe_settings = {k: v for k, v in probe.server_a.settings.items() if k != "ubatch_size"}
         sample_settings = {k: v for k, v in sample.server_a.settings.items() if k != "ubatch_size"}
-        return contrast if probe_settings == sample_settings else None
+        return probe_settings == sample_settings
     fields = ("flash_attn", "cache_type_k", "cache_type_v")
-    if any(
-        field not in probe.server_a.settings
-        or probe.server_a.settings[field] != sample.server_a.settings.get(field)
+    return all(
+        field in probe.server_a.settings
+        and probe.server_a.settings[field] == sample.server_a.settings.get(field)
         for field in fields
-    ):
-        return None
-    return contrast
+    )
 
 
 def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
     """Fit one band against matching prompts and retain each excluded sample and reason."""
-    samples: dict[tuple[tuple[int, ...], Contrast], Evidence] = {}
+    samples: dict[tuple[tuple[int, ...], frozenset[str]], Evidence] = {}
     exclusions: list[ExcludedSample] = []
     matched = False
     for sample in candidates:
-        contrast = _matching_contrast(probe, sample)
-        if contrast is None:
+        if not _matches_calibration(probe, sample):
             continue
         matched = True
         # The first hex digit is the high nibble of the first byte.
@@ -262,13 +307,14 @@ def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
         evidence, excluded = _assess(sample)
         if excluded is None:
             assert sample.a.generation is not None
-            samples[sample.a.generation.prompt_tokens, contrast] = evidence
+            config_pair = frozenset(sample.group.configs)
+            samples.setdefault((sample.a.generation.prompt_tokens, config_pair), evidence)
         else:
             exclusions.append(excluded)
 
     excluded_samples = tuple(exclusions)
     if not matched:
-        raise CalibrationError(f"{probe.group}: no matching calibration pairs")
+        raise NoMatchingCalibration(f"{probe.group}: no matching calibration pairs")
     prompt_count = len({prompt for prompt, _ in samples})
     if prompt_count < 20:
         raise CalibrationError(
@@ -287,8 +333,29 @@ def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
     )
 
 
-def judge_pair(pair: Pair, calibration: Calibration) -> Verdict:
+def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
     evidence, excluded = _assess(pair)
+    if calibration is None:
+        return Verdict(
+            pair.keys,
+            pair.group,
+            Outcome.ERROR,
+            evidence,
+            None,
+            0,
+            reason="no_matching_calibration",
+        )
+    if evidence.non_finite:
+        return Verdict(
+            pair.keys,
+            pair.group,
+            Outcome.ANOMALOUS,
+            evidence,
+            calibration.delta,
+            calibration.delta_prompts,
+            reason="non_finite",
+            logprob_only=evidence.t_star is None,
+        )
     if excluded is not None:
         return Verdict(
             pair.keys,
@@ -347,10 +414,14 @@ def _group_tests(
     }
 
 
-def judge_pairs(pairs: Sequence[Pair], calibrations: Mapping[Group, Calibration]) -> list[Verdict]:
+def judge_pairs(
+    pairs: Sequence[Pair], calibrations: Mapping[Group, Calibration | None]
+) -> list[Verdict]:
     """Judge in input order, then apply the rate test across eligible groups."""
     verdicts = [judge_pair(pair, calibrations[pair.group]) for pair in pairs]
-    tests = _group_tests(pairs, verdicts, calibrations)
+    tests = _group_tests(
+        pairs, verdicts, {group: band for group, band in calibrations.items() if band is not None}
+    )
     if not tests:
         return verdicts
     threshold = Fraction(1, 100 * len(tests))
