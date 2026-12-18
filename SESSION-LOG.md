@@ -53,6 +53,74 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 **Incomplete**
 - CLI and T3 record integration are pending the T3 merge and the project lead's go-ahead.
 
+## 2026-12-18 — T6 wrap-up (`#6` clean control, `#1` Gemma 3 1B, `#9` LoRA scale 64, `docs/regression-results.md`) — *Antigravity*
+
+**Done**
+- Candidate `#6` (`PR #14742`): Documented from `01612b74090d:src/llama-kv-cache-unified.cpp:1255-1267` why stream-0 `(b)` also diverged (empty `s=1` overwrote `data[0..255]` with `0`), added a no-shift multi-stream control (`parallel=2, ctx_size=1024, id_slot=1` vs `parallel=1, ctx_size=512, id_slot=0`, `0` context shifts logged), and ran `runs/repro-6-v2/` (3/3 buggy diverge on `(a)` and `(b)` while clean control is `0/3` at `0.0`; 3/3 fixed match `0.0` across `(a)`, `(b)`, and control).
+- Candidate `#1` (`PR #30666`): Verified ungated `ggml-org/gemma-3-1b-it-GGUF` (`gemma-3-1b-it-Q4_K_M.gguf`, `806058240` bytes, rev `f9c28bcd85737ffc5aef028638d3341d49869c27`, SHA-256 `8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135`), reverted `scripts/models.tsv` in PR #6 for CI (exact row in `docs/regression-results.md`), updated `regressions/1/repro.py` (with `add_special=False` default + healthy checkpoint control `(b)` + `n_swa` and checkpoint log counts), confirmed `n_swa = 512` and checkpoint creation/restoration/erasure in logs, and ran `runs/repro-1-gemma3/` (`3/3` idx-0 divergence `108` vs `67107` on buggy `7951f601e894`; `0/3` at `0.0` on fixed `f174553e1621`; healthy control `0/3` on both).
+- Candidate `#9` (`PR #32434`): Preserved Attempt 1 (`runs/repro-9/`, `"not reproduced at output level; fix visible in cache_n"`), added `--lora-scale` and `--ignore-eos` (default unchanged), swept `1.0..64.0` on `3574df84b776`, and ran Attempt 2 at `--lora-scale 64.0 --ignore-eos` (`runs/repro-9-v2/`: `3/3` idx-1 divergence `29966` vs `13` on buggy `3574df84b776`; `0/3` token divergence on fixed `52975342ff6b` and `0/3` on control `(b)`).
+- Added `docs/regression-results.md` covering all runs, commands, margins, provenance hashes, and noting new candidates moved to T7 (Rohan).
+- Left `scripts/models.tsv` and protected `tests/unit/test_models_manifest.py` unchanged so CI stays green; previously, `test_manifest_row_is_pinned[gemma-3-1b-it-Q4_K_M]` passes while `test_manifest_covers_every_model_at_every_quantization` fails until the project lead updates the allowed model list in `tests/unit/test_models_manifest.py`.
+
+## 2026-12-18 — T6 Candidate #6 reproduction (`regressions/6/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/6/repro.py` reproducing Candidate #6 (`PR #14742`: multi-stream K-shift overwrites stream 0 and leaves streams > 0 unshifted) using commit-compatible 2025 server flags (`LLAMA_SET_ROWS=1`, `--parallel 2 --ctx-size 512` with `--kv-unified` and `--no-context-shift` omitted) against single-stream `--parallel 1 --ctx-size 256` control `(c)`.
+- Triggered 1 context shift (`n_keep=1, n_discard=127`) on Turn 1 (`253 -> 256` tokens) and ran a multi-token suffix continuation on Turn 2 (`n_predict=128`, forcing fresh compute graph allocation past `#14482` graph-reuse) across 3 fresh runs on buggy `01612b74090d` and 3 fresh runs on fixed `d6fb3f6b49b2`:
+  - Buggy `01612b74090d`: both multi-stream slot 1 `(a_vs_c)` and multi-stream slot 0 `(b_vs_c)` diverged 3/3 at token `0` (`450` vs `305`, `baseline_top1_minus_top2_margin=1.996336` for `(a)`; `450` vs `13`, `baseline_top1_minus_top2_margin=1.996336` for `(b)`).
+  - Fixed `d6fb3f6b49b2`: both `(a_vs_c)` and `(b_vs_c)` matched 3/3 bit-for-bit across all 128 tokens (`tokens_match=true`, `max_same_token_logprob_diff_before_divergence=0.0`).
+
+## 2026-12-18 — T6 Candidate #1 check (`regressions/1/repro.py`, not reproduced on TinyLlama) — *Antigravity*
+
+**Done**
+- Added `regressions/1/repro.py` testing Candidate #1 (`PR #30666`: SWA checkpoint invalidation logic) with `--ctx-checkpoints 8 --checkpoint-min-step 1 --cache-ram 0` and the 4-step `P[:2]` / `U[:5]` / `P[:1]` / `P[:2]` prompt sequence on TinyLlama-1.1B Q4_K_M across 3 fresh runs on buggy `7951f601e894` and 3 fresh runs on fixed `f174553e1621`.
+- Recorded **not reproduced** on TinyLlama (`reproduced=false`, `checkpoints_created_in_log=0`, `tokens_match=true`, `max_same_token_logprob_diff_before_divergence=0.0` across all 3 buggy and 3 fixed runs): confirmed in `tools/server/server-context.cpp` lines 3993-3996 at `7951f601e894` that `do_checkpoint` requires `ctx_tgt_seq_rm_type == FULL/RS || n_swa > 0`, whereas TinyLlama has `n_swa=0` and partial `seq_rm` support, and `scripts/models.tsv` contains no SWA/hybrid model.
+
+## 2026-12-18 — T6 Candidate #3 reproduction (`regressions/3/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/3/repro.py` reproducing Candidate #3 (`PR #27530`: failed slot restore leaves dirty K/V data that corrupts subsequent inference) with `--kv-unified --flash-attn off --parallel 2 --ctx-size 1024`, overwriting `[4096 : len - len // 4]` of `slot0.bin` with `0xff`, verifying `POST /slots/0?action=restore` HTTP 400 failure and comparing subsequent `id_slot=1` completions against clean restore `(b)` and state-free `(c)` controls.
+- Ran 3 fresh trials each on buggy `a1de614ba37d` and fixed `08618ff8e735`:
+  - Buggy `a1de614ba37d`: `(a)` corrupted restore returned HTTP 400 and diverged 3/3 vs `(c)` at token `0` (`788` vs `12613`, `baseline_top1_minus_top2_margin=0.303756`, `baseline_token_logprob_on_stateful=null`); `(b)` clean restore returned HTTP 200 and matched `(c)` 3/3 (`0.0`).
+  - Fixed `08618ff8e735`: `(a)` corrupted restore returned HTTP 400 and matched `(c)` 3/3 (`max_same_token_logprob_diff_before_divergence=0.0`); `(b)` clean restore returned HTTP 200 and matched `(c)` 3/3 (`0.0`).
+
+## 2026-12-18 — T6 Candidate #9 reproduction (`regressions/9/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/9/repro.py` reproducing Candidate #9 (`PR #32434`: RAM prompt cache restores KV computed under mismatched LoRA scale) using TinyLlama-1.1B Q4_K_M and a deterministic minimal valid GGUF v3 LoRA adapter (`blk.{0,4,10,16}.attn_q.weight`, rank 4) generated via Python `struct` with `--lora --lora-init-without-apply`.
+- Verified active LoRA effect (`lora_effect_scale0_vs_scale1`: diverges at token `35`, `29881` vs `299`) and ran 3 fresh trials each on buggy `3574df84b776` and fixed `52975342ff6b`:
+  - Buggy `3574df84b776`: case `(a)` restored mismatched `scale=0` RAM cache (`a_cache_n=139`) while running `scale=1`, diverging 3/3 vs `(c)` at token `35` (`29881` vs `299`, `baseline_top1_minus_top2_margin=0.032409`, `max_same_token_logprob_diff_before_divergence=0.082838`); case `(b)` control had `b_cache_n=0` and matched `(c)` 3/3 (`0.0`).
+  - Fixed `52975342ff6b`: rejected the mismatched RAM cache entry (`a_cache_n=1`, BOS only) and kept matching `(b)` cache (`b_cache_n=139`); under `cache_prompt` batch-size/BOS split on TinyLlama `Q4_K_M`, `(a)` still diverged 3/3 at token `17` (`414` vs `269`, `baseline_top1_minus_top2_margin=0.477373`) and `(b)` diverged 3/3 at token `35` (`29881` vs `299`, `baseline_top1_minus_top2_margin=0.032409`).
+
+## 2026-12-17 — T6 Candidate #5 reproduction (`extra_env` + `regressions/5/repro.py`) — *Antigravity*
+
+**Done**
+- Added optional `extra_env: Mapping[str, str] | None = None` to `Server.__init__` in `src/sbv/server.py` (merged over `child_env(os.environ)` only when provided) and unit test `test_extra_env_reaches_subprocess_and_preserves_existing_env` in `tests/unit/test_server.py`.
+- Added `regressions/5/repro.py` testing Candidate #5 (`PR #28498`: KV cache rotation mismatch on slot save/restore with `-ctk q8_0 -ctv q8_0 -fa on` and `LLAMA_ATTN_ROT_DISABLE=1`), capturing raw restore HTTP status/body, `timings.cache_n`, `a_vs_c` and `b_vs_c` comparisons via `regressions.common.compare_runs`, persistent server logs, and SHA-256/`build-info.json` provenance.
+- Verified in server logs that TinyLlama 1.1B (`head_dim = 64`) activates KV rotation cleanly (`attn_rot_k = 1, attn_rot_v = 1` on `e5983d67043b`; `n_rot_k = 64, n_rot_v = 64` on `210791069bf5`) and disables it (`0`) when `LLAMA_ATTN_ROT_DISABLE=1`.
+- Ran 3 fresh trials on buggy `e5983d67043b` (`a` restore HTTP 200, `cache_n=242`, `a_vs_c` diverged 3/3 at token `0`: `4709` vs `29881`, `baseline_top1_minus_top2_margin=1.345601`, `baseline_token_logprob_on_stateful=null`; `b` control diverged 3/3 at token `8`: `29906` vs `29889`, `baseline_top1_minus_top2_margin=0.028332` under `cache_n=242` vs `0` batch split) and 3 fresh trials on fixed `210791069bf5` (`a` restore HTTP 400 with `incompatible key rotation (64 instead of 0)`, `cache_n=0`, `a_vs_c` matched 3/3 with `max_same_token_logprob_diff_before_divergence=0.0`; `b` control diverged 3/3 identically at token `8` with `baseline_top1_minus_top2_margin=0.028332`).
+
+## 2026-12-17 — PR #6 review fixes for Candidate #10 — *Antigravity*
+
+**Done**
+- Extracted shared reproduction helpers into `regressions/common.py` (`settings`, `greedy_params`, `completion_to_dict`, `extract_chunk_top_logprobs`, `compare_runs`, `load_provenance`, `run_fresh_trials`) and refactored `regressions/10/repro.py` to run via `uv run python -m regressions.10.repro` with `--runs` and `--bos-prompts`.
+- Replaced cross-token log-prob differences with `max_same_token_logprob_diff_before_divergence`, cross-side token log-probs, and top-1 minus top-2 margins at `first_divergence`.
+- Added strict SSE error / HTTP / token-count (`>= 128`) assertions, `threading.Lock` mid-generation timing proof (`stream_tokens_when_pin_sent`, `pin_sent_at < last_stream_token_at`), persistent baseline/stateful server logs next to `--out`, and SHA-256/`build-info.json` provenance verification.
+- Reran 12 fresh trials (4 commands x 3 runs): default no-shared-BOS gave 3/3 token-2 divergence on `69f201a2051e` and 0/3 on `23b0202a189c` (`max_same_token_logprob_diff_before_divergence=0.0`); `--bos-prompts` gave 3/3 token-2 divergence on `69f201a2051e` and 3/3 token-50 divergence (`349` vs `350`, `baseline_top1_minus_top2_margin=0.002254`) on `23b0202a189c` due to the 1-token shared `BOS` cache entry.
+
+## 2026-12-17 — T6 Candidate #10 reproduction — *Antigravity*
+
+**Done**
+- Downloaded `tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf` via `scripts/download_models.sh`.
+- Added `regressions/10/repro.py` reproducing Candidate #10 (PR #30295, busy pinned `id_slot` overwritten from RAM prompt cache) on CPU with `sbv.server.Server` and `sbv.client.Client`.
+- Ran 3 fresh runs on buggy `69f201a2051e` (3/3 diverged at token 2: `964` vs `1431`, `logprob_diff=0.764645`) and 3 fresh runs on fixed `23b0202a189c` (0/3 diverged, `max_logprob_diff=0.0`).
+
+**Decided**
+- Initial run with `add_special=True` on both `story` and `bread` hit a 1-token shared `BOS` cache entry (`cached n_tokens = 1`) that flipped a `0.0195` logprob near-tie at token 50 even on fixed `23b0202a189c`; switched `story`/`followup` tokenization to `add_special=False` (keeping `bread` at `add_special=True`) so the fixed commit isolates PR #30295 cleanly without changing prompt strings.
+
+**Not tested**
+- Candidates #5, #9, #3, #1, #6, and new T6 candidates (scoped to #10 only in this step).
+
 ## 2026-12-18 — T3 commit 11, scripted replies — *Claude Code (Opus 5.5)*
 
 **Done**
