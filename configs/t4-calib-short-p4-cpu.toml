@@ -1,8 +1,10 @@
 # T4 first-turn calibration on CPU, n_predict 8: the same server matrix as
-# t4-calib-p4-cpu.toml (12 configurations). The T4 spec names one short file per backend,
+# t4-calib-p4-cpu.toml (16 configurations). The T4 spec names one short file per backend,
 # but a quantized V cache needs flash attention in the pinned engine, so no single matrix holds
 # both the FA contrast of t3-p1 and the V contrasts of t3-p4; tests/unit/test_t4_configs.py
 # checks that every T3 pair finds a calibration with its n_predict.
+# ubatch 1 was added in the second round (T4 H2): it forces the one-token path that the
+# generated tokens of a stateful turn take. The case ids are those of the first round.
 # Every case is one request to a fresh server with the prompt cache off, so pairs of
 # configurations differ only in the server fields below. Every other field is as in
 # t3-p1-<b>.toml except cache_prompt. The cpu and cuda files differ only in engine.backend,
@@ -56,7 +58,7 @@ gpu_layers = 0
 device = "none"
 threads = 8
 batch_size = 2048
-ubatch_size = [512, 64, 16]
+ubatch_size = [512, 64, 16, 1]
 cache_type_k = ["f16", "q8_0"]
 cache_type_v = ["f16", "q8_0"]
 

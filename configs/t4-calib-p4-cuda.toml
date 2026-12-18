@@ -1,5 +1,5 @@
-# T4 state-free calibration on CUDA: FA on x K f16/q8_0 x V f16/q8_0 x ubatch 512/64/16
-# (12 configurations). Calibrates the
+# T4 state-free calibration on CUDA: FA on x K f16/q8_0 x V f16/q8_0 x ubatch 512/64/16/1
+# (16 configurations). Calibrates the
 # t3-p4 run (K, V and K+V contrasts, replay with each K/V type). A quantized V cache needs
 # flash attention in the pinned engine, which is why this is not one file with t4-calib-p1.
 # Every case is one request to a fresh server with the prompt cache off, as a T3 replay is,
@@ -7,6 +7,8 @@
 # first, so the first configuration is the T3 baseline. Every other field is as in
 # t3-p1-<b>.toml except cache_prompt.
 # The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+# ubatch 1 was added in the second round (T4 H2): it forces the one-token path that the
+# generated tokens of a stateful turn take. The case ids are those of the first round.
 #
 # 48 distinct prompts, half chat-template text and half prose. Lengths follow the T3 replayed
 # turns (46, 74, 95, 123 and 155 tokens, BOS included), each within 2 tokens of its target,
@@ -58,7 +60,7 @@ gpu_layers = "all"
 device = "CUDA0"
 threads = 8
 batch_size = 2048
-ubatch_size = [512, 64, 16]
+ubatch_size = [512, 64, 16, 1]
 cache_type_k = ["f16", "q8_0"]
 cache_type_v = ["f16", "q8_0"]
 

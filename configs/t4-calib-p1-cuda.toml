@@ -1,7 +1,8 @@
-# T4 state-free calibration on CUDA: FA off/on x K f16/q8_0 x V f16 x ubatch 512/64/16
-# (12 configurations). Calibrates the
-# t3-p1 run (P1, P3 and P5: FA contrast, replay with FA off and on) and the t3-p2 run
-# (K contrast with FA off, replay with K f16 and q8_0).
+# T4 state-free calibration on CUDA: FA off/on x K f16/q8_0 x V f16 x ubatch 512/64/16/1
+# (16 configurations). Calibrates the t3-p1 run (P1, P3 and P5: FA contrast, replay with
+# FA off and on); t4-calib-p2-<b>.toml calibrates the t3-p2 run.
+# ubatch 1 was added in the second round (T4 H2): it forces the one-token path that the
+# generated tokens of a stateful turn take. The case ids are those of the first round.
 # Every case is one request to a fresh server with the prompt cache off, as a T3 replay is,
 # so pairs of configurations differ only in the server fields above. ubatch 512 is listed
 # first, so the first configuration is the T3 baseline. Every other field is as in
@@ -58,7 +59,7 @@ gpu_layers = "all"
 device = "CUDA0"
 threads = 8
 batch_size = 2048
-ubatch_size = [512, 64, 16]
+ubatch_size = [512, 64, 16, 1]
 cache_type_k = ["f16", "q8_0"]
 cache_type_v = "f16"
 

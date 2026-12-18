@@ -12,12 +12,20 @@ from sbv.config import Experiment, ServerSettings, load_experiment
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKENDS = {"cpu": ("none", 0), "cuda": ("CUDA0", "all")}
-# Probe-length calibrations (n_predict 64) and first-turn calibrations (n_predict 8).
-CALIBRATIONS = {"p1": 64, "p4": 64, "short-p1": 8, "short-p4": 8}
-UBATCHES = {512, 64, 16}
-# P2 turns use n_predict 16 and 200, for which the T4 spec defines no calibration. Listed here
-# so that the gap stays visible and any other unmatched pair fails; see PR #12.
-KNOWN_GAPS = {"p2": {16, 200}}
+# ubatch_size 1 forces the one-token path that generated tokens take in a stateful turn (T4 H2).
+AXIS = {512, 64, 16, 1}
+# P2's T3 runs use batch_size 128 and ubatch_size 32, and llama.cpp clamps a ubatch above the
+# batch (src/llama-context.cpp:321), so the P2 axis has P2's own 32 in place of 512.
+P2_AXIS = {32, 64, 16, 1}
+# name: (n_predict values, the T3 file whose other server fields it copies, ubatch_size axis).
+CALIBRATIONS = {
+    "p1": ({64}, "t3-p1", AXIS),
+    "p4": ({64}, "t3-p1", AXIS),
+    "short-p1": ({8}, "t3-p1", AXIS),
+    "short-p4": ({8}, "t3-p1", AXIS),
+    "p2": ({16, 200}, "t3-p2", P2_AXIS),
+}
+PROBE_LENGTH = ("p1", "p4", "short-p1", "short-p4")
 Endpoints = tuple[tuple[str, ...], frozenset[tuple[object, ...]]]
 
 
@@ -59,13 +67,14 @@ def _t3_turns(experiment: Experiment) -> Iterator[tuple[str, int, int, bool]]:
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
-@pytest.mark.parametrize("name", CALIBRATIONS)
+@pytest.mark.parametrize("name", PROBE_LENGTH)
 def test_calibration_cases(backend: str, name: str) -> None:
     experiment = _load(f"t4-calib-{name}-{backend}")
     short = name.startswith("short")
     assert experiment.cases == _load(f"t4-calib-{'short-p1' if short else 'p1'}-cpu").cases
     t3_run = _load(f"t3-p1-{backend}").run
-    assert experiment.run == dataclasses.replace(t3_run, n_predict=CALIBRATIONS[name])
+    (n_predict,) = CALIBRATIONS[name][0]
+    assert experiment.run == dataclasses.replace(t3_run, n_predict=n_predict)
     texts = set()
     for case in experiment.cases:
         (step,) = case.steps
@@ -80,6 +89,29 @@ def test_calibration_cases(backend: str, name: str) -> None:
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+def test_p2_calibration_cases(backend: str) -> None:
+    experiment = _load(f"t4-calib-p2-{backend}")
+    assert experiment.cases == _load("t4-calib-p2-cpu").cases
+    assert experiment.run == _load(f"t3-p2-{backend}").run
+    buckets: dict[str, list[str]] = {}
+    texts: dict[int, set[str]] = {16: set(), 200: set()}
+    for case in experiment.cases:
+        (step,) = case.steps
+        assert isinstance(step, Complete)
+        assert (step.reply, step.expect) == (None, ())
+        _, n_predict, length, _ = case.id.split("-", 3)
+        assert step.n_predict == int(n_predict)
+        texts[step.n_predict].add(step.text)
+        buckets.setdefault(f"{n_predict}-{length}", []).append(case.id)
+    assert {k: len(v) for k, v in texts.items()} == {16: 48, 200: 48}
+    assert sorted(buckets) == ["016-234", "016-415", "200-469"]
+    for ids in buckets.values():
+        assert sum(map(_fitting, ids)) * 2 == len(ids)
+    for config in experiment.configs:
+        assert (config.server.device, config.server.gpu_layers) == BACKENDS[backend]
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
 def test_short_and_long_calibrations_use_the_same_matrices(backend: str) -> None:
     for name in ("p1", "p4"):
         long, short = _load(f"t4-calib-{name}-{backend}"), _load(f"t4-calib-short-{name}-{backend}")
@@ -89,30 +121,36 @@ def test_short_and_long_calibrations_use_the_same_matrices(backend: str) -> None
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_calibration_fixes_every_other_field_as_t3(backend: str) -> None:
     # The cache is off as in a T3 replay; pairs are matched only on fields that vary in a run.
-    t3 = dataclasses.asdict(_load(f"t3-p1-{backend}").configs[0].server) | {"cache_prompt": False}
     varied = {"flash_attn", "cache_type_k", "cache_type_v", "ubatch_size"}
-    for name in CALIBRATIONS:
+    for name, (_, base, axis) in CALIBRATIONS.items():
+        t3 = dataclasses.asdict(_load(f"{base}-{backend}").configs[0].server)
+        t3 |= {"cache_prompt": False}
+        ubatches = set()
         for config in _load(f"t4-calib-{name}-{backend}").configs:
             server = dataclasses.asdict(config.server)
             assert {k: v for k, v in server.items() if k not in varied} == {
                 k: v for k, v in t3.items() if k not in varied
             }
-            assert server["ubatch_size"] in UBATCHES
+            ubatches.add(server["ubatch_size"])
+        assert ubatches == axis, name
 
 
 def _covered(
-    runs: list[list[ServerSettings]], baseline: ServerSettings, server: ServerSettings, replay: bool
+    runs: list[tuple[list[ServerSettings], set[int]]],
+    baseline: ServerSettings,
+    server: ServerSettings,
+    replay: bool,
 ) -> bool:
     if replay:
-        # Every ubatch contrast with the probe's FA and K/V types, in one run.
+        # Every ubatch contrast of the axis with the probe's FA and K/V types, in one run.
         return any(
-            {s.ubatch_size for s in run if _kv(s) == _kv(server)} == UBATCHES for run in runs
+            {s.ubatch_size for s in run if _kv(s) == _kv(server)} == axis for run, axis in runs
         )
     # The same joint endpoints, at the T3 ubatch, in one run.
     wanted = _endpoints(baseline, server)
     return any(
-        _endpoints(a, b) == wanted and a.ubatch_size == 512
-        for run in runs
+        _endpoints(a, b) == wanted and a.ubatch_size == baseline.ubatch_size
+        for run, _ in runs
         for a in run
         for b in run
     )
@@ -123,7 +161,7 @@ def _covered(
 def test_every_t3_pair_finds_a_calibration_with_its_n_predict(backend: str, probe: str) -> None:
     calibrations = {name: _load(f"t4-calib-{name}-{backend}") for name in CALIBRATIONS}
     for name, experiment in calibrations.items():
-        assert _n_predicts(experiment) == {CALIBRATIONS[name]}
+        assert _n_predicts(experiment) == CALIBRATIONS[name][0]
     t3 = _load(f"t3-{probe}-{backend}")
     servers = [c.server for c in t3.configs]
     unmatched = set()
@@ -131,9 +169,9 @@ def test_every_t3_pair_finds_a_calibration_with_its_n_predict(backend: str, prob
         if n_predict == 1:
             continue  # the setup turn of a fault case: reported as unmatched (T4 spec)
         runs = [
-            [c.server for c in experiment.configs]
+            ([c.server for c in experiment.configs], CALIBRATIONS[name][2])
             for name, experiment in calibrations.items()
-            if CALIBRATIONS[name] == n_predict
+            if n_predict in CALIBRATIONS[name][0]
         ]
         for server in servers:
             pairs = [False] + ([True] if replayed else [])
@@ -142,9 +180,7 @@ def test_every_t3_pair_finds_a_calibration_with_its_n_predict(backend: str, prob
             for replay in pairs:
                 if not _covered(runs, servers[0], server, replay):
                     unmatched.add((case, turn, n_predict, replay, _kv(server)))
-    assert {n_predict for _, _, n_predict, _, _ in unmatched} == KNOWN_GAPS.get(probe, set()), (
-        unmatched
-    )
+    assert not unmatched
 
 
 def test_endpoints_tell_the_two_diagonals_apart() -> None:
