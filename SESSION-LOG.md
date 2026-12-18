@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T6 Candidate #9 reproduction (`regressions/9/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/9/repro.py` reproducing Candidate #9 (`PR #32434`: RAM prompt cache restores KV computed under mismatched LoRA scale) using TinyLlama-1.1B Q4_K_M and a deterministic minimal valid GGUF v3 LoRA adapter (`blk.{0,4,10,16}.attn_q.weight`, rank 4) generated via Python `struct` with `--lora --lora-init-without-apply`.
+- Verified active LoRA effect (`lora_effect_scale0_vs_scale1`: diverges at token `35`, `29881` vs `299`) and ran 3 fresh trials each on buggy `3574df84b776` and fixed `52975342ff6b`:
+  - Buggy `3574df84b776`: case `(a)` restored mismatched `scale=0` RAM cache (`a_cache_n=139`) while running `scale=1`, diverging 3/3 vs `(c)` at token `35` (`29881` vs `299`, `baseline_top1_minus_top2_margin=0.032409`, `max_same_token_logprob_diff_before_divergence=0.082838`); case `(b)` control had `b_cache_n=0` and matched `(c)` 3/3 (`0.0`).
+  - Fixed `52975342ff6b`: rejected the mismatched RAM cache entry (`a_cache_n=1`, BOS only) and kept matching `(b)` cache (`b_cache_n=139`); under `cache_prompt` batch-size/BOS split on TinyLlama `Q4_K_M`, `(a)` still diverged 3/3 at token `17` (`414` vs `269`, `baseline_top1_minus_top2_margin=0.477373`) and `(b)` diverged 3/3 at token `35` (`29881` vs `299`, `baseline_top1_minus_top2_margin=0.032409`).
+
 ## 2026-12-17 — T6 Candidate #5 reproduction (`extra_env` + `regressions/5/repro.py`) — *Antigravity*
 
 **Done**
