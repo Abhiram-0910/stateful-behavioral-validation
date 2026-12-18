@@ -3,7 +3,7 @@ restarts. Each event is recorded on the turn after it, or in the error record.""
 
 import contextlib
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -55,10 +55,13 @@ class _State:
     events: list[dict[str, Any]] = field(default_factory=list)
     turn_index: int | None = None
     restarts: int = 0
-    # Prompt and generated ids of the last turn: the start of the next prompt.
+    # The last turn's prompt, its prompt and generated ids, and its scripted reply.
+    prompt: tuple[int, ...] = ()
     history: tuple[int, ...] = ()
-    # timings.cache_n the next turn should show, set by the last thing that changed the slot.
-    cache_n_expected: int = 0
+    reply: str | None = None
+    # The tokens slot 0 holds, and those it held at the last save.
+    slot: tuple[int, ...] = ()
+    saved: tuple[int, ...] = ()
 
     @property
     def client(self) -> Client:
@@ -78,6 +81,16 @@ def _start(state: _State, server: Server, log: str) -> None:
     state.events.append({"event": "server_start", "pid": server.pid, "server_log": log})
 
 
+def expected_cache_n(slot: Sequence[int], prompt: Sequence[int]) -> int:
+    """The `timings.cache_n` the engine reports: the prefix it shares with the slot, less one
+    when that is the whole prompt, since one token must be decoded (server-context.cpp:4106,
+    4292)."""
+    common = 0
+    while common < min(len(slot), len(prompt)) and slot[common] == prompt[common]:
+        common += 1
+    return common - 1 if common == len(prompt) and common > 0 else common
+
+
 def _complete(state: _State, step: Complete) -> None:
     run, server = state.setup.run, state.setup.server
     index = state.turn_index = len(state.turns)
@@ -88,24 +101,36 @@ def _complete(state: _State, step: Complete) -> None:
     # BOS only at the start of the conversation, never in the middle of it.
     options = {"add_special": run.add_special and index == 0, "parse_special": run.parse_special}
     client = state.client
-    prompt = (*state.history, *client.tokenize(step.text, **options))
+    start = state.history
+    if state.reply is not None:
+        # The scripted reply stands in for the generated tokens, which are never re-tokenized.
+        reply_options = {"add_special": False, "parse_special": run.parse_special}
+        start = (*state.prompt, *client.tokenize(state.reply, **reply_options))
+    prompt = (*start, *client.tokenize(step.text, **options))
     n_predict = run.n_predict if step.n_predict is None else step.n_predict
     request = {**completion_request(run, server), "n_predict": n_predict}
     completion = client.completion(prompt, request)
-    sent = {"prompt_text": step.text, "tokenize": options, "prompt_token_ids": prompt}
+    sent = {
+        "prompt_text": step.text,
+        # The scripted reply to the previous turn, sent before prompt_text.
+        "reply_text": state.reply,
+        "tokenize": options,
+        "prompt_token_ids": prompt,
+    }
     _add_turn(
         state,
         {
             "index": index,
             **turn_record(completion, {**sent, "request": request}),
-            "cache_n_expected": state.cache_n_expected if server.cache_prompt else 0,
+            "cache_n_expected": expected_cache_n(state.slot, prompt) if server.cache_prompt else 0,
             "expected": list(step.expect),
             "replayed": index in state.replayed,
         },
     )
+    state.prompt, state.reply = prompt, step.reply
     state.history = (*prompt, *completion.generated_token_ids)
     # The last generated token is sampled but never decoded, so the slot lacks it.
-    state.cache_n_expected = len(state.history) - 1
+    state.slot = state.history[:-1]
 
 
 def _add_turn(state: _State, turn: dict[str, Any]) -> None:
@@ -128,11 +153,12 @@ def _save(state: _State) -> None:
     counts = state.client.save_slot(state.slot_file)
     digest = sha256_file(state.setup.out / "slots" / state.slot_file)
     state.events.append({"event": "save", "filename": state.slot_file, **counts, "sha256": digest})
+    state.saved = state.slot
 
 
 def _erase(state: _State) -> None:
     state.events.append({"event": "erase", **state.client.erase_slot()})
-    state.cache_n_expected = 0
+    state.slot = ()
 
 
 def _restart(state: _State) -> None:
@@ -141,7 +167,7 @@ def _restart(state: _State) -> None:
     state.restarts += 1
     log = f"logs/{state.setup.stem}.restart-{state.restarts}.log"
     _start(state, state.setup.new_server(state.setup.out / log), log)
-    state.cache_n_expected = 0
+    state.slot = ()
 
 
 def _refusal(error: ClientError) -> str | None:
@@ -167,10 +193,10 @@ def _restore(state: _State) -> None:
         # A refusal is a result, and the engine has cleared the slot (sc:3317).
         event = {"event": "restore", "accepted": False, "http_status": 400, "message": message}
         state.events.append(event)
-        state.cache_n_expected = 0
+        state.slot = ()
         return
     state.events.append({"event": "restore", "accepted": True, **counts})
-    state.cache_n_expected = counts["n_restored"]
+    state.slot = state.saved
 
 
 _ACTIONS: dict[str, Callable[[_State], None]] = {

@@ -46,23 +46,23 @@ cache_type_v = "f16"
 [[cases]]
 id = "p1-chat"
 steps = [
-  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three colours.</s>\n<|assistant|>\n", n_predict = 8 },
-  { do = "complete", text = "</s>\n<|user|>\nName three animals.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three colours.</s>\n<|assistant|>\n", n_predict = 8, reply = "Red, blue and green. These three colours are easy to name, and you can find each of them in a rainbow or in a box of crayons." },
+  { do = "complete", text = "</s>\n<|user|>\nName three animals.</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A horse, an owl and a dolphin. One lives on land, one flies through the air at night, and one swims in the sea." },
   { do = "complete", text = "</s>\n<|user|>\nName three cities.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
 ]
 
 [[cases]]
 id = "p1-story"
 steps = [
-  { do = "complete", text = "The lighthouse keeper had kept the same routine for thirty years.", n_predict = 8 },
-  { do = "complete", text = " One autumn evening, a stranger knocked at the door of the lighthouse and asked to stay the night.", expect = ["prompt_cache"] },
+  { do = "complete", text = "The lighthouse keeper had kept the same routine for thirty years.", n_predict = 8, reply = " Every morning he climbed the spiral stairs, polished the great lens, and wrote the weather in a thick leather logbook before breakfast." },
+  { do = "complete", text = " One autumn evening, a stranger knocked at the door of the lighthouse and asked to stay the night.", expect = ["prompt_cache"], reply = " The keeper hesitated, then opened the door wider and set a second plate on the table, because the storm outside was growing worse." },
   { do = "complete", text = " The next morning, the keeper found that the stranger had left a letter on the table.", expect = ["prompt_cache"] },
 ]
 
 [[cases]]
 id = "p5-erase"
 steps = [
-  { do = "complete", text = "The three primary colours are", n_predict = 8 },
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
   { do = "save" },
   { do = "erase" },
   { do = "restore" },
@@ -72,7 +72,7 @@ steps = [
 [[cases]]
 id = "p5-restart"
 steps = [
-  { do = "complete", text = "The three primary colours are", n_predict = 8 },
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
   { do = "save" },
   { do = "restart" },
   { do = "restore" },
@@ -83,7 +83,7 @@ steps = [
 [[cases]]
 id = "p5-fault-header"
 steps = [
-  { do = "complete", text = "The three primary colours are", n_predict = 8 },
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
   { do = "save" },
   { do = "corrupt", offset = 0, xor = 255 },
   { do = "erase" },
@@ -95,7 +95,7 @@ steps = [
 [[cases]]
 id = "p5-fault-payload"
 steps = [
-  { do = "complete", text = "The three primary colours are", n_predict = 8 },
+  { do = "complete", text = "The three primary colours are", n_predict = 8, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
   { do = "save" },
   { do = "corrupt", offset = -1, xor = 255 },
   { do = "erase" },
@@ -109,7 +109,7 @@ steps = [
 [[cases]]
 id = "p5-fault-partial"
 steps = [
-  { do = "complete", text = "The three primary colours are", n_predict = 1 },
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
   { do = "save" },
   { do = "corrupt", offset = -3084, xor = 255 },
   { do = "erase" },

@@ -16,6 +16,7 @@ import pytest
 
 from sbv.cli import main
 from sbv.config import load_experiment
+from sbv.steps import expected_cache_n
 from sbv.store import RunStore, run_lock
 
 FAKE = Path(__file__).resolve().parents[1] / "fake_llama_server.py"
@@ -379,6 +380,74 @@ def test_cache_n_expected_and_the_fake_agree(steps: list[str], expected: list[in
     turns = only_record()["turns"]
     assert [t["cache_n_expected"] for t in turns] == expected
     assert [t["cache_n"] for t in turns] == expected
+
+
+@pytest.mark.parametrize(
+    ("slot", "prompt", "expected"),
+    [
+        ((), (1, 2), 0),
+        ((1, 2, 3), (1, 2, 3, 4), 3),
+        ((1, 2, 3), (1, 2, 9, 4), 2),
+        ((1, 2, 3), (1, 2, 3), 2),
+        ((1, 2, 3), (1, 2), 1),
+        ((5,), (1, 2), 0),
+    ],
+)
+def test_expected_cache_n_is_the_common_prefix_less_one_if_it_is_the_whole_prompt(
+    slot: tuple[int, ...], prompt: tuple[int, ...], expected: int
+) -> None:
+    assert expected_cache_n(slot, prompt) == expected
+
+
+def reply(text: str, scripted: str) -> str:
+    return f'{{ do = "complete", text = "{text}", reply = "{scripted}" }}'
+
+
+def test_a_scripted_reply_replaces_the_generated_tokens_in_the_next_prompt() -> None:
+    # Turn 0 generates [100, 101]; its scripted reply [7, 8] is sent instead.
+    write_steps(("c", [reply("x", "__ids:7,8__"), reply("y", "__ids:9__"), C]))
+    assert run() == 0
+    turns = only_record()["turns"]
+    assert [t["prompt_token_ids"] for t in turns] == [
+        [1, 2, 3],
+        [1, 2, 3, 7, 8, 2, 3],
+        [1, 2, 3, 7, 8, 2, 3, 9, 2, 3],
+    ]
+    assert [t["reply_text"] for t in turns] == [None, "__ids:7,8__", "__ids:9__"]
+    # The slot holds the prompt and the first generated token: [1, 2, 3, 100], then
+    # [1, 2, 3, 7, 8, 2, 3, 100].
+    assert [t["cache_n_expected"] for t in turns] == [0, 3, 7]
+    assert [t["cache_n"] for t in turns] == [0, 3, 7]
+
+
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        # A reply equal to the generated tokens gives the same prompt as no reply.
+        ([reply("x", "__ids:100,101__"), C], [0, 4]),
+        ([reply("x", "__ids:100,7__"), C], [0, 4]),
+        ([reply("x", "__ids:7__"), C], [0, 3]),
+        # The new prompt is all in the slot, so the engine decodes its last token again.
+        ([reply("x", "__ids:100__"), '{ do = "complete", text = "__ids:__" }'], [0, 3]),
+        ([reply("x", "__ids:7__"), SAVE, ERASE, RESTORE, C], [0, 3]),
+        ([reply("x", "__ids:100,7__"), SAVE, RESTART, RESTORE, C], [0, 4]),
+        ([reply("x", "__ids:7__"), ERASE, C], [0, 0]),
+    ],
+)
+def test_cache_n_expected_with_a_scripted_reply(steps: list[str], expected: list[int]) -> None:
+    write_steps(("c", steps))
+    assert run() == 0
+    turns = only_record()["turns"]
+    assert [t["cache_n_expected"] for t in turns] == expected
+    assert [t["cache_n"] for t in turns] == expected
+
+
+def test_a_replay_sends_the_prompt_with_the_scripted_reply() -> None:
+    write_steps(("c", [reply("x", "__ids:7__"), C]))
+    assert run() == 0
+    stateful, replay = records()
+    assert replay["turns"][0]["prompt_token_ids"] == stateful["turns"][1]["prompt_token_ids"]
+    assert replay["turns"][0]["prompt_token_ids"] == [1, 2, 3, 7, 2, 3]
 
 
 def test_a_refused_restore_expects_an_empty_cache() -> None:

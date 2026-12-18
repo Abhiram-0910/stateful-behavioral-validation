@@ -12,12 +12,14 @@ MECHANISMS = ("prompt_cache", "batch_split", "context_shift", "restore", "restor
 
 @dataclass(frozen=True)
 class Complete:
-    """Send the conversation so far plus `text`, and generate."""
+    """Send the conversation so far plus `text`, and generate. With a `reply`, the next turn
+    continues from this turn's prompt and the scripted reply instead of the generated tokens."""
 
     do: ClassVar[str] = "complete"
     text: str
     n_predict: int | None = None  # None means run.n_predict
     expect: tuple[str, ...] = ()
+    reply: str | None = None
 
 
 @dataclass(frozen=True)
@@ -47,7 +49,7 @@ class Case:
 
 # Required and optional keys of each step, besides `do`.
 _KEYS: dict[str, tuple[set[str], set[str]]] = {
-    "complete": ({"text"}, {"n_predict", "expect"}),
+    "complete": ({"text"}, {"n_predict", "expect", "reply"}),
     "save": (set(), set()),
     "corrupt": ({"offset", "xor"}, set()),
     "erase": (set(), set()),
@@ -96,13 +98,15 @@ def _step(where: str, table: object) -> Step:
     required, optional = _KEYS[do]
     _check_keys(where, table, {"do", *required}, optional)
     if do == "complete":
-        if not isinstance(table["text"], str):
-            raise ConfigError(f"{where}.text: expected str, got {table['text']!r}")
+        for key in ("text", "reply"):
+            if key in table and not isinstance(table[key], str):
+                raise ConfigError(f"{where}.{key}: expected str, got {table[key]!r}")
         n_predict = table.get("n_predict")
         return Complete(
             table["text"],
             None if n_predict is None else _integer(f"{where}.n_predict", n_predict, 1),
             _expect(f"{where}.expect", table.get("expect", [])),
+            table.get("reply"),
         )
     if do == "corrupt":
         offset = _integer(f"{where}.offset", table["offset"])
@@ -115,6 +119,10 @@ def _check_order(case_id: str, steps: Sequence[Step]) -> None:
         if not isinstance(first_or_last, Complete):
             message = f"the {position} step must be complete, got {first_or_last.do}"
             raise ConfigError(f"case {case_id}: {message}")
+    last = max(i for i, step in enumerate(steps) if isinstance(step, Complete))
+    if isinstance(step := steps[last], Complete) and step.reply is not None:
+        message = f"step {last} (complete) has a reply, but no later turn would send it"
+        raise ConfigError(f"case {case_id}: {message}")
     names = [step.do for step in steps]
     for index, name in enumerate(names):
         if name in ("restore", "corrupt") and "save" not in names[:index]:

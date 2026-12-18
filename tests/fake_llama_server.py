@@ -3,6 +3,7 @@
 import http.server
 import json
 import os
+import re
 import signal
 import struct
 import sys
@@ -47,6 +48,10 @@ def error(message: str) -> tuple[int, dict[str, object]]:
 
 
 def tokenize(request: dict[str, Any]) -> tuple[int, dict[str, object]]:
+    # "__ids:7,8__" tokenizes to exactly those ids, for tests that choose them.
+    chosen = re.fullmatch(r"__ids:([\d,]*)__", request["content"])
+    if chosen:
+        return 200, {"tokens": [int(i) for i in chosen[1].split(",") if i]}
     # A stand-in for BOS: present only with add_special.
     tokens = [1, 2, 3] if request["add_special"] else [2, 3]
     marker = [SHIFT_TOKEN] if request["content"] == "__shift__" else []

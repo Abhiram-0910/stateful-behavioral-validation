@@ -172,3 +172,18 @@ def test_a_corrupt_followed_by_its_restore_is_accepted(order: list[str]) -> None
 )
 def test_replayed_turns(order: list[str], replayed: tuple[int, ...]) -> None:
     assert replayed_turns(steps(*sequence(order))) == replayed
+
+
+def test_a_complete_step_may_have_a_scripted_reply() -> None:
+    case = steps(step(do="complete", text="a", reply="r"), step(do="complete", text="b"))
+    assert case.steps == (Complete("a", reply="r"), Complete("b"))
+
+
+def test_a_reply_must_be_a_string() -> None:
+    with pytest.raises(ConfigError, match=r"steps\[0\]\.reply: expected str, got 5"):
+        steps(step(do="complete", text="a", reply=5), COMPLETE)
+
+
+def test_the_last_complete_step_has_no_reply() -> None:
+    with pytest.raises(ConfigError, match=r"case c: step 1 \(complete\) has a reply"):
+        steps(COMPLETE, step(do="complete", text="b", reply="r"))

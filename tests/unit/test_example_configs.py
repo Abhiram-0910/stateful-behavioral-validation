@@ -166,3 +166,18 @@ def test_t3_work_plan_has_a_replay_after_each_stateful_record(name: str) -> None
     stateful = [key for key in plan if key.count(":") == 2]
     assert len(stateful) == len(experiment.configs) * len(experiment.cases)
     assert all(key.count(":") == 3 for key in set(plan) - set(stateful))
+
+
+@pytest.mark.parametrize("name", [f"t3-{p}-{b}" for p in ("p1", "p4") for b in BACKENDS])
+def test_t3_every_turn_but_the_last_has_a_scripted_reply(name: str) -> None:
+    # Scripted replies keep each turn's prompt independent of what earlier turns generated,
+    # so cross-config pairs stay comparable.
+    for case in load(name).cases:
+        turns = [s for s in case.steps if isinstance(s, Complete)]
+        assert all(t.reply for t in turns[:-1]), case.id
+        assert turns[-1].reply is None, case.id
+
+
+def test_t3_p2_has_no_scripted_reply() -> None:
+    (case,) = load("t3-p2-cpu").cases
+    assert all(s.reply is None for s in case.steps if isinstance(s, Complete))

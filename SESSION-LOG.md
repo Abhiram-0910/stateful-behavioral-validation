@@ -2,6 +2,32 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T3 commit 11, scripted replies — *Claude Code (Opus 5.5)*
+
+**Done**
+- A complete step may have a `reply`. The next turn's prompt is then the previous prompt ids,
+  the reply and the new text, each tokenized without BOS; generated tokens are never
+  re-tokenized. A reply on the last turn is refused.
+- `cache_n_expected` is the common prefix of the slot tokens and the new prompt, less one
+  when it is the whole prompt (`server-context.cpp:4106`, `:4292`). The slot is the last
+  prompt and its generated ids less one, empty after a restart, erase or refused restore,
+  and the saved tokens after an accepted restore. The existing tests pass unchanged.
+- Every turn but the last in `t3-p1-*` and `t3-p4-*` has a reply of 29–36 tokens (real
+  `/tokenize`). Each turn records its `reply_text`.
+- Reran P1 and P4 on CPU and CUDA, twice each (`runs/t3r-*`), from the working tree that
+  became this commit; earlier `runs/t3-*` are kept.
+
+**Found**
+- Cross-config `prompt ids differ: 0` in every run (P1 16 comparable turns, P4 8 per pair),
+  and `cache_n mismatches: 0`, `not_exercised: 0` everywhere. Each `a`/`b` pair is identical
+  in tokens, logprobs and top-k.
+- Stateful vs replay, identical pairs: P1 5/18 on CPU and 9/18 on CUDA; P4 5/20 and 10/20.
+- With shared prompts the turn after the accepted payload fault diverges from its replay
+  exactly as `p5-erase` and `p5-restart` do, on CPU and CUDA. The token-0 divergence seen
+  on CUDA without replies is not seen here. No claim is made about the cause.
+
+**Next** — PR #4 marked ready for review; Abhiram reviews.
+
 ## 2026-12-17 — T3 commits 6–10 and acceptance — *Claude Code (Opus 5.5)*
 
 **Done**
