@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T6 Candidate #3 reproduction (`regressions/3/repro.py`) — *Antigravity*
+
+**Done**
+- Added `regressions/3/repro.py` reproducing Candidate #3 (`PR #27530`: failed slot restore leaves dirty K/V data that corrupts subsequent inference) with `--kv-unified --flash-attn off --parallel 2 --ctx-size 1024`, overwriting `[4096 : len - len // 4]` of `slot0.bin` with `0xff`, verifying `POST /slots/0?action=restore` HTTP 400 failure and comparing subsequent `id_slot=1` completions against clean restore `(b)` and state-free `(c)` controls.
+- Ran 3 fresh trials each on buggy `a1de614ba37d` and fixed `08618ff8e735`:
+  - Buggy `a1de614ba37d`: `(a)` corrupted restore returned HTTP 400 and diverged 3/3 vs `(c)` at token `0` (`788` vs `12613`, `baseline_top1_minus_top2_margin=0.303756`, `baseline_token_logprob_on_stateful=null`); `(b)` clean restore returned HTTP 200 and matched `(c)` 3/3 (`0.0`).
+  - Fixed `08618ff8e735`: `(a)` corrupted restore returned HTTP 400 and matched `(c)` 3/3 (`max_same_token_logprob_diff_before_divergence=0.0`); `(b)` clean restore returned HTTP 200 and matched `(c)` 3/3 (`0.0`).
+
 ## 2026-12-18 — T6 Candidate #9 reproduction (`regressions/9/repro.py`) — *Antigravity*
 
 **Done**
