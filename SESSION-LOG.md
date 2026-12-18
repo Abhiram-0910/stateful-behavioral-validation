@@ -2,6 +2,13 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T8 Step 4 (D25): `--prompts` calibration support + 6x48 `calib_prompts.jsonl` — *Antigravity*
+
+**Done**
+- Added shared T4 JSONL prompt loader/validator (`load_prompt_dataset`, `prompt_half_for_id`, `resolve_prompt_out_paths`, `write_prompts_index`) to [`regressions/common.py`](regressions/common.py) enforcing unique IDs, T4 SHA-256 first-hex-digit halves (`fitting` / `held_out`), non-empty fields, repo-relative `prompts_file`, and `prompts_sha256`.
+- Added optional `--prompts FILE` and `--limit N` flags to all 6 regression scripts (`regressions/{10,5,3,6,1,9}/repro.py`), saving non-colliding `<stem>-<prompt_id>.json` + `.log` artifacts and an index manifest at `--out` with full prompt tokens, requests, provenance, and 128-token sides while keeping default (no `--prompts`) behavior unchanged.
+- Created 6 fresh 48-prompt datasets (`regressions/{10,5,3,6,1,9}/calib_prompts.jsonl`), each balanced 24 `fitting` / 24 `held_out` by the T4 SHA-256 rule with zero overlap against T6 prompt constants; verified offline (`--help`, valid load, malformed JSONL rejection, T6 non-overlap) and stopped before committing or running fixed-commit calibration.
+
 ## 2026-12-18 — T8 Steps 1–2 (`scripts/run_regressions.sh` + `runs/t8-rerun`) — *Antigravity*
 
 **Done**

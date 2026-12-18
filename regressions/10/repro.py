@@ -15,19 +15,27 @@ from pathlib import Path
 from typing import Any
 
 from regressions.common import (
+    PromptDataset,
     Provenance,
     RunArtifacts,
     compare_runs,
     completion_to_dict,
     extract_chunk_top_logprobs,
     greedy_params,
+    load_prompt_dataset,
     load_provenance,
+    prompt_metadata,
+    resolve_prompt_out_paths,
     run_fresh_trials,
     settings,
+    write_prompts_index,
+    write_record,
 )
 from sbv.client import Client
 from sbv.config import server_argv
 from sbv.server import Server
+
+REQUIRED_PROMPT_FIELDS = ("prime_prompt", "stream_prompt", "followup_prompt")
 
 STORY = "Once upon a time a dragon named Ember guarded a golden key in a deep cave. " * 8
 BREAD_PROMPT = "To bake bread, mix flour, water and salt, then"
@@ -35,6 +43,15 @@ FOLLOWUP_PROMPT = STORY + "The dragon"
 N_PREDICT = 128
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+@dataclass(frozen=True)
+class TrialPrompts:
+    bos_prompts: bool
+    prime_prompt: str = STORY
+    stream_prompt: str = BREAD_PROMPT
+    followup_prompt: str = FOLLOWUP_PROMPT
+    prompt_meta: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -243,8 +260,7 @@ def _run_one_trial(
     model_path: Path,
     provenance: Provenance,
     artifacts: RunArtifacts,
-    *,
-    bos_prompts: bool,
+    prompts: TrialPrompts,
 ) -> dict[str, Any]:
     artifacts.baseline_log.unlink(missing_ok=True)
     artifacts.stateful_log.unlink(missing_ok=True)
@@ -264,10 +280,14 @@ def _run_one_trial(
             stop_timeout_s=10.0,
         ) as base_srv:
             base_client = Client(base_srv.port, 300.0, base_srv.exit_code)
-            story_tokens = base_client.tokenize(STORY, add_special=bos_prompts, parse_special=False)
-            bread_tokens = base_client.tokenize(BREAD_PROMPT, add_special=True, parse_special=False)
+            story_tokens = base_client.tokenize(
+                prompts.prime_prompt, add_special=prompts.bos_prompts, parse_special=False
+            )
+            bread_tokens = base_client.tokenize(
+                prompts.stream_prompt, add_special=True, parse_special=False
+            )
             followup_tokens = base_client.tokenize(
-                FOLLOWUP_PROMPT, add_special=bos_prompts, parse_special=False
+                prompts.followup_prompt, add_special=prompts.bos_prompts, parse_special=False
             )
             base_req = greedy_params(cache_prompt=False, n_predict=N_PREDICT, ignore_eos=True)
             base_reply = base_client.completion(bread_tokens, base_req)
@@ -314,9 +334,9 @@ def _run_one_trial(
         (state_lps, state_tops),
     )
 
-    return {
+    record: dict[str, Any] = {
         "candidate": 10,
-        "bos_prompts": bos_prompts,
+        "bos_prompts": prompts.bos_prompts,
         "engine_commit": provenance.engine_commit,
         "binary_sha256": provenance.binary_sha256,
         "model_sha256": provenance.model_sha256,
@@ -352,6 +372,76 @@ def _run_one_trial(
         },
         "comparison": comparison,
     }
+    if prompts.prompt_meta is not None:
+        record.update(prompts.prompt_meta)
+        record["prompt_texts"] = {
+            "prime_prompt": prompts.prime_prompt,
+            "stream_prompt": prompts.stream_prompt,
+            "followup_prompt": prompts.followup_prompt,
+        }
+    return record
+
+
+def _run_prompt_dataset(
+    args: argparse.Namespace,
+    dataset: PromptDataset,
+    provenance: Provenance,
+) -> None:
+    if args.runs < 1:
+        raise ValueError(f"--runs must be >= 1, got {args.runs}")
+    index_entries: list[dict[str, Any]] = []
+    for case in dataset.cases:
+        meta = prompt_metadata(dataset, case)
+        trial_prompts = TrialPrompts(
+            bos_prompts=args.bos_prompts,
+            prime_prompt=case.fields["prime_prompt"],
+            stream_prompt=case.fields["stream_prompt"],
+            followup_prompt=case.fields["followup_prompt"],
+            prompt_meta=meta,
+        )
+        for run_index in range(1, args.runs + 1):
+            out_json, log_prefix = resolve_prompt_out_paths(
+                args.out, case.prompt_id, run_index, args.runs
+            )
+            artifacts = RunArtifacts(
+                out_json=out_json,
+                baseline_log=Path(f"{log_prefix}-baseline.log"),
+                stateful_log=Path(f"{log_prefix}-stateful.log"),
+            )
+            record = _run_one_trial(
+                args.server_bin,
+                args.model,
+                provenance,
+                artifacts,
+                trial_prompts,
+            )
+            write_record(artifacts.out_json, record)
+            index_entries.append(
+                {
+                    "prompt_id": case.prompt_id,
+                    "prompt_group": case.prompt_group,
+                    "run": run_index,
+                    "out": artifacts.out_json.name,
+                }
+            )
+            print(
+                json.dumps(
+                    {
+                        **meta,
+                        "run": run_index,
+                        "out": artifacts.out_json.name,
+                        "comparison": record["comparison"],
+                    }
+                ),
+                flush=True,
+            )
+    write_prompts_index(
+        args.out,
+        candidate=10,
+        dataset=dataset,
+        runs_per_prompt=args.runs,
+        entries=index_entries,
+    )
 
 
 def main() -> None:
@@ -361,9 +451,22 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--bos-prompts", action="store_true")
+    parser.add_argument("--prompts", type=Path, default=None)
+    parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
+    if args.limit is not None and args.prompts is None:
+        raise ValueError("--limit requires --prompts")
+    dataset: PromptDataset | None = (
+        load_prompt_dataset(args.prompts, required_fields=REQUIRED_PROMPT_FIELDS, limit=args.limit)
+        if args.prompts is not None
+        else None
+    )
     provenance = load_provenance(args.server_bin, args.model)
+    if dataset is not None:
+        _run_prompt_dataset(args, dataset, provenance)
+        return
+    default_prompts = TrialPrompts(bos_prompts=args.bos_prompts)
     run_fresh_trials(
         out_path=args.out,
         runs=args.runs,
@@ -372,7 +475,7 @@ def main() -> None:
             args.model,
             provenance,
             artifacts,
-            bos_prompts=args.bos_prompts,
+            default_prompts,
         ),
     )
 

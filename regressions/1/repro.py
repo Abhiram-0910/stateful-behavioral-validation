@@ -14,17 +14,25 @@ from pathlib import Path
 from typing import Any
 
 from regressions.common import (
+    PromptCase,
+    PromptDataset,
     Provenance,
     compare_runs,
     completion_to_dict,
     greedy_params,
+    load_prompt_dataset,
     load_provenance,
+    prompt_metadata,
+    resolve_prompt_out_paths,
     settings,
+    write_prompts_index,
     write_record,
 )
 from sbv.client import Completion, parse_completion
 from sbv.config import ServerSettings, server_argv
 from sbv.server import Server
+
+REQUIRED_PROMPT_FIELDS = ("prompt_p", "prompt_u")
 
 PROMPT_P = "Purple elephants quietly compose sonnets about tax law while baking bread. " * 2
 PROMPT_U = "The quick brown fox jumps over the lazy dog before midnight. "
@@ -43,6 +51,8 @@ class TrialSpec:
     p_tokens: tuple[int, ...]
     u_tokens: tuple[int, ...]
     add_special: bool
+    prompt_texts: Mapping[str, str] | None = None
+    prompt_meta: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -80,9 +90,15 @@ def _post_json(url: str, payload: Mapping[str, Any], timeout_s: float = 180.0) -
     return parsed
 
 
-def _tokenize_once(
-    server_bin: Path, model_path: Path, cfg: ServerSettings, *, add_special: bool
-) -> tuple[tuple[int, ...], tuple[int, ...]]:
+def _tokenize_pairs(
+    server_bin: Path,
+    model_path: Path,
+    cfg: ServerSettings,
+    pairs: Sequence[tuple[str | None, str, str]],
+    *,
+    add_special: bool,
+) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
+    results: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
     with tempfile.TemporaryDirectory(prefix="sbv-repro1-tok-") as tmp_dir:
         tmp = Path(tmp_dir)
 
@@ -91,16 +107,23 @@ def _tokenize_once(
 
         with Server(argv, tmp / "tokenize.log", startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
-            p_res = _post_json(
-                f"{base_url}/tokenize", {"content": PROMPT_P, "add_special": add_special}
-            )
-            u_res = _post_json(
-                f"{base_url}/tokenize", {"content": PROMPT_U, "add_special": add_special}
-            )
-            return (
-                tuple(int(t) for t in p_res["tokens"]),
-                tuple(int(t) for t in u_res["tokens"]),
-            )
+            for pid, p_text, u_text in pairs:
+                p_res = _post_json(
+                    f"{base_url}/tokenize", {"content": p_text, "add_special": add_special}
+                )
+                u_res = _post_json(
+                    f"{base_url}/tokenize", {"content": u_text, "add_special": add_special}
+                )
+                p_ids = tuple(int(t) for t in p_res["tokens"])
+                u_ids = tuple(int(t) for t in u_res["tokens"])
+                if len(p_ids) < 5 or len(u_ids) < 5:
+                    label = f" ({pid})" if pid else ""
+                    raise RuntimeError(
+                        f"prompt{label} must tokenize to >= 5 tokens "
+                        f"(got P={len(p_ids)}, U={len(u_ids)})"
+                    )
+                results.append((p_ids, u_ids))
+    return results
 
 
 def _complete(
@@ -212,7 +235,7 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
         _side(b_final.completion),
     )
     reproduced = (not a_vs_c["tokens_match"]) and a_summary.checkpoints_created > 0
-    return {
+    record: dict[str, Any] = {
         "candidate": 1,
         "pr": 30666,
         "reproduced": reproduced,
@@ -256,6 +279,30 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
             "b_vs_c": b_vs_c,
         },
     }
+    if spec.prompt_meta is not None:
+        record.update(spec.prompt_meta)
+        record["prompt_texts"] = dict(spec.prompt_texts or {})
+        record["prompts"] = {
+            "p_tokens": list(spec.p_tokens),
+            "u_tokens": list(spec.u_tokens),
+            "p2_tokens": list(p2),
+            "p1_tokens": list(p1),
+            "p5_tokens": list(p5),
+            "u5_tokens": list(u5),
+        }
+        record["requests"] = {
+            "cached_p2": {
+                **greedy_params(cache_prompt=True, n_predict=N_PREDICT, id_slot=0, ignore_eos=True),
+                "prompt": list(p2),
+            },
+            "state_free_p2": {
+                **greedy_params(
+                    cache_prompt=False, n_predict=N_PREDICT, id_slot=0, ignore_eos=True
+                ),
+                "prompt": list(p2),
+            },
+        }
+    return record
 
 
 def _parse_args() -> argparse.Namespace:
@@ -269,49 +316,39 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Include BOS when tokenizing P and U (default False avoids shared BOS at index 0).",
     )
+    parser.add_argument("--prompts", type=Path, default=None)
+    parser.add_argument("--limit", type=int, default=None)
     return parser.parse_args()
 
 
-def main() -> int:
-    args = _parse_args()
-    if args.runs < 1:
-        raise ValueError(f"--runs must be >= 1, got {args.runs}")
-    provenance = load_provenance(args.server_bin, args.model)
-    cfg = settings(
-        parallel=1,
-        cache_ram=0,
-        cache_prompt=True,
-        ctx_checkpoints=8,
-        checkpoint_min_step=1,
-        swa_full=False,
-        ctx_size=2048,
-    )
-    p_tokens, u_tokens = _tokenize_once(
-        args.server_bin, args.model, cfg, add_special=args.add_special
-    )
-    spec = TrialSpec(
-        server_bin=args.server_bin,
-        model_path=args.model,
-        provenance=provenance,
-        server_cfg=cfg,
-        p_tokens=p_tokens,
-        u_tokens=u_tokens,
-        add_special=args.add_special,
-    )
-    out_dir = args.out.parent
+def _run_spec_trials(
+    spec: TrialSpec,
+    *,
+    out_path: Path,
+    runs: int,
+    prompt_case: PromptCase | None = None,
+) -> list[dict[str, Any]]:
+    index_entries: list[dict[str, Any]] = []
+    out_dir = out_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = args.out.stem
-    suffix = args.out.suffix or ".json"
-    for run_index in range(1, args.runs + 1):
-        out_json = args.out if args.runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
-        record = _execute_one(spec, out_json, out_dir / f"{stem}-run{run_index}")
+    stem = out_path.stem
+    suffix = out_path.suffix or ".json"
+    for run_index in range(1, runs + 1):
+        if prompt_case is not None:
+            out_json, log_prefix = resolve_prompt_out_paths(
+                out_path, prompt_case.prompt_id, run_index, runs
+            )
+        else:
+            out_json = out_path if runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
+            log_prefix = out_dir / f"{stem}-run{run_index}"
+        record = _execute_one(spec, out_json, log_prefix)
         write_record(out_json, record)
-        summary = {
+        summary: dict[str, Any] = {
             "run": run_index,
             "out": out_json.name,
-            "engine_commit": provenance.engine_commit,
-            "binary_sha256": provenance.binary_sha256,
-            "model_sha256": provenance.model_sha256,
+            "engine_commit": spec.provenance.engine_commit,
+            "binary_sha256": spec.provenance.binary_sha256,
+            "model_sha256": spec.provenance.model_sha256,
             "n_swa": record["n_swa"],
             "a_ckpts_created": record["checkpoints_created_in_log"],
             "a_ckpts_restored": record["checkpoints_restored_in_log"],
@@ -322,7 +359,90 @@ def main() -> int:
             "a_vs_c": record["comparisons"]["a_vs_c"],
             "b_vs_c": record["comparisons"]["b_vs_c"],
         }
+        if spec.prompt_meta is not None:
+            summary.update(spec.prompt_meta)
         print(json.dumps(summary), flush=True)
+        if prompt_case is not None:
+            index_entries.append(
+                {
+                    "prompt_id": prompt_case.prompt_id,
+                    "prompt_group": prompt_case.prompt_group,
+                    "run": run_index,
+                    "out": out_json.name,
+                }
+            )
+    return index_entries
+
+
+def main() -> int:
+    args = _parse_args()
+    if args.runs < 1:
+        raise ValueError(f"--runs must be >= 1, got {args.runs}")
+    if args.limit is not None and args.prompts is None:
+        raise ValueError("--limit requires --prompts")
+    dataset: PromptDataset | None = (
+        load_prompt_dataset(args.prompts, required_fields=REQUIRED_PROMPT_FIELDS, limit=args.limit)
+        if args.prompts is not None
+        else None
+    )
+    provenance = load_provenance(args.server_bin, args.model)
+    cfg = settings(
+        parallel=1,
+        cache_ram=0,
+        cache_prompt=True,
+        ctx_checkpoints=8,
+        checkpoint_min_step=1,
+        swa_full=False,
+        ctx_size=2048,
+    )
+    pairs: Sequence[tuple[str | None, str, str]] = (
+        [(c.prompt_id, c.fields["prompt_p"], c.fields["prompt_u"]) for c in dataset.cases]
+        if dataset is not None
+        else [(None, PROMPT_P, PROMPT_U)]
+    )
+    tokenized = _tokenize_pairs(
+        args.server_bin, args.model, cfg, pairs, add_special=args.add_special
+    )
+    if dataset is None:
+        p_tokens, u_tokens = tokenized[0]
+        _run_spec_trials(
+            TrialSpec(
+                server_bin=args.server_bin,
+                model_path=args.model,
+                provenance=provenance,
+                server_cfg=cfg,
+                p_tokens=p_tokens,
+                u_tokens=u_tokens,
+                add_special=args.add_special,
+            ),
+            out_path=args.out,
+            runs=args.runs,
+        )
+        return 0
+
+    index_entries: list[dict[str, Any]] = []
+    for case, (p_tokens, u_tokens) in zip(dataset.cases, tokenized, strict=True):
+        spec = TrialSpec(
+            server_bin=args.server_bin,
+            model_path=args.model,
+            provenance=provenance,
+            server_cfg=cfg,
+            p_tokens=p_tokens,
+            u_tokens=u_tokens,
+            add_special=args.add_special,
+            prompt_texts=case.fields,
+            prompt_meta=prompt_metadata(dataset, case),
+        )
+        index_entries.extend(
+            _run_spec_trials(spec, out_path=args.out, runs=args.runs, prompt_case=case)
+        )
+    write_prompts_index(
+        args.out,
+        candidate=1,
+        dataset=dataset,
+        runs_per_prompt=args.runs,
+        entries=index_entries,
+    )
     return 0
 
 
