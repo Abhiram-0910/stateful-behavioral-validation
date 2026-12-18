@@ -2,6 +2,33 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
+
+**Done** (branch `feat/controls`, draft PR #12)
+- T4 calibration configs: `t4-calib-{p1,p4,short-p1,short-p4}-<b>` (16 configs each, ubatch
+  512/64/16/1) and `t4-calib-p2-<b>` (ubatch 32/64/16/1, because the engine clamps ubatch to
+  batch 128). Halves are balanced by case id before any data. A coverage test checks that
+  every T3 pair finds a calibration.
+- `scripts/flip_model_bits.py`, its derived model rows, slot-payload fault-sweep configs, the
+  Gemma 3 1B row, and a format-based manifest test.
+- Reviewed Codex's PR #13 on real data. Wrote H2 and its decision rule in the PR before the
+  round-2 runs.
+- Ran round 2 on CPU then CUDA, commit `558c8ae`, clean tree: 10 runs, 768 records each,
+  0 errors. Wall times: CPU 9672 s, CUDA 4087 s (in the PR body).
+
+**Found** (verdicts at `f04edc1`; T3r runs are development data)
+- H2 is no on CPU: 4 of 32 healthy replay pairs fall outside the ubatch bands, at FA on
+  f16/f16 and FA on f16/q8_0. Round 1 had 15 of 26 outside. CUDA: 0 of 32 outside.
+- Held-out negative control misses its targets. Pooled ≤2% passes in 4 of 10 runs (overall
+  2.33%), and 34 of 508 matching sets have a band above 10%, most of them cross-config sets of
+  about 24 held-out pairs. Short runs have almost no calibrated margin band. Nothing was
+  changed after the results.
+- The round-1 CUDA long runs recorded `sbv_git_dirty True` (files edited during the run).
+  Round 2 replaces them.
+
+**Next** — the controls (fault sweep, bit flips, repeats) after PR #13 merges. The H2 and
+held-out misses go to Abhiram and Codex; no rule change from me.
+
 ## 2026-12-18 — T3 commit 11, scripted replies — *Claude Code (Opus 5.5)*
 
 **Done**

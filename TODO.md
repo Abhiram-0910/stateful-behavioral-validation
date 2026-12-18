@@ -14,6 +14,10 @@ Full specifications are in `docs/tasks/`.
 - [ ] T6 (Shiva, after T2): reproduce historical regressions on buggy and fixed commits
 - [ ] T4: baseline statistics, discriminator, report generator, negative controls, model bit
       flips
+  - [x] Calibration configs, round 2 run (Claude Code, PR #12)
+  - [ ] Decide on the misses (Abhiram, Codex): H2 is no on CPU (4/32 healthy replay pairs
+        outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%)
+  - [ ] Controls after PR #13 merges (Claude Code): fault sweep, bit flips, T3 repeats
 
 ## Later
 
