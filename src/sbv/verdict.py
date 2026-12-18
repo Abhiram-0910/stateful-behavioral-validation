@@ -27,6 +27,11 @@ class Outcome(StrEnum):
     UNATTRIBUTED = "UNATTRIBUTED"
 
 
+ELIGIBLE_OUTCOMES = frozenset({Outcome.CONSISTENT, Outcome.EXPECTED, Outcome.ANOMALOUS})
+RATE_ALPHA = Fraction(1, 100)
+REPLAY_FIELDS = ("flash_attn", "cache_type_k", "cache_type_v")
+
+
 @dataclass(frozen=True)
 class Group:
     probe: str
@@ -99,6 +104,12 @@ class Evidence:
     d: float | None = None
     non_finite: bool = False
 
+    @property
+    def mu(self) -> float | None:
+        return (
+            max(self.mu_a, self.mu_b) if self.mu_a is not None and self.mu_b is not None else None
+        )
+
 
 @dataclass(frozen=True)
 class ExcludedSample:
@@ -114,10 +125,20 @@ class Calibration:
     divergent_prompts: int
     prompts: int
     excluded: tuple[ExcludedSample, ...] = ()
+    delta_mu: float | None = None
+    delta_mu_samples: int = 0
 
     @property
     def r0(self) -> float:
         return self.divergent_prompts / self.prompts
+
+
+@dataclass(frozen=True)
+class CalibrationKey:
+    kind: PairKind
+    backend: str
+    n_predict: int
+    settings: Contrast
 
 
 class CalibrationError(ValueError):
@@ -141,6 +162,12 @@ class Verdict:
     reason: str | None = None
     logprob_only: bool = False
     p_value: float | None = None
+    delta_mu: float | None = None
+    delta_mu_samples: int = 0
+
+    @property
+    def margin_uncalibrated(self) -> bool:
+        return self.delta_mu is None
 
 
 def _prefix_difference(a: Generation, b: Generation, size: int) -> float | None:
@@ -257,39 +284,57 @@ def _contrast(a: Server, b: Server) -> Contrast | None:
     return frozenset(frozenset((field, s.settings[field]) for field in fields) for s in (a, b))
 
 
-def _matches_calibration(probe: Pair, sample: Pair) -> bool:
-    if (
-        sample.group.kind != "cross_config"
-        or probe.n_predict is None
-        or probe.n_predict != sample.n_predict
-        or len(
-            {
-                probe.server_a.backend,
-                probe.server_b.backend,
-                sample.server_a.backend,
-                sample.server_b.backend,
-            }
-        )
-        != 1
+def _is_partition_contrast(contrast: Contrast | None) -> bool:
+    return contrast is not None and {field for field, _ in next(iter(contrast))} == {"ubatch_size"}
+
+
+def _calibration_key(pair: Pair, kind: PairKind) -> CalibrationKey | None:
+    backend, length = pair.server_a.backend, pair.n_predict
+    if backend != pair.server_b.backend or length is None:
+        return None
+    if kind == "cross_config":
+        contrast = _contrast(pair.server_a, pair.server_b)
+        return CalibrationKey(kind, backend, length, contrast) if contrast else None
+    fields = pair.server_a.settings
+    if kind == "model":
+        profile = frozenset((key, value) for key, value in fields.items() if key != "ubatch_size")
+    else:
+        if not set(REPLAY_FIELDS) <= fields.keys():
+            return None
+        profile = frozenset((key, fields[key]) for key in REPLAY_FIELDS)
+    return CalibrationKey(kind, backend, length, frozenset({profile}))
+
+
+def _candidate_key(sample: Pair, kind: PairKind) -> CalibrationKey | None:
+    if sample.group.kind != "cross_config":
+        return None
+    if kind != "cross_config" and not _is_partition_contrast(
+        _contrast(sample.server_a, sample.server_b)
     ):
-        return False
+        return None
+    return _calibration_key(sample, kind)
+
+
+def heldout_matching_key(sample: Pair) -> CalibrationKey | None:
     contrast = _contrast(sample.server_a, sample.server_b)
-    if not contrast:
-        return False
-    if probe.group.kind == "cross_config":
-        return contrast == _contrast(probe.server_a, probe.server_b)
-    if {field for field, _ in next(iter(contrast))} != {"ubatch_size"}:
-        return False
-    if probe.group.kind == "model":
-        probe_settings = {k: v for k, v in probe.server_a.settings.items() if k != "ubatch_size"}
-        sample_settings = {k: v for k, v in sample.server_a.settings.items() if k != "ubatch_size"}
-        return probe_settings == sample_settings
-    fields = ("flash_attn", "cache_type_k", "cache_type_v")
-    return all(
-        field in probe.server_a.settings
-        and probe.server_a.settings[field] == sample.server_a.settings.get(field)
-        for field in fields
-    )
+    kind: PairKind = "replay" if _is_partition_contrast(contrast) else "cross_config"
+    return _candidate_key(sample, kind)
+
+
+def _nearest_rank_99(values: Sequence[float]) -> float:
+    # Integer arithmetic gives the exact nearest rank, including multiples of 100.
+    rank = (99 * len(values) + 99) // 100
+    return sorted(values)[rank - 1]
+
+
+def is_fitting_prompt(case_id: str) -> bool:
+    # The first hex digit is the high nibble of the first byte.
+    return (sha256(case_id.encode()).digest()[0] >> 4) % 2 == 0
+
+
+def calibration_sample_key(sample: Pair) -> tuple[tuple[int, ...], frozenset[str]]:
+    assert sample.a.generation is not None
+    return sample.a.generation.prompt_tokens, frozenset(sample.group.configs)
 
 
 def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
@@ -297,18 +342,16 @@ def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
     samples: dict[tuple[tuple[int, ...], frozenset[str]], Evidence] = {}
     exclusions: list[ExcludedSample] = []
     matched = False
+    wanted = _calibration_key(probe, probe.group.kind)
     for sample in candidates:
-        if not _matches_calibration(probe, sample):
+        if wanted is None or _candidate_key(sample, wanted.kind) != wanted:
             continue
         matched = True
-        # The first hex digit is the high nibble of the first byte.
-        if (sha256(sample.case_id.encode()).digest()[0] >> 4) % 2:
+        if not is_fitting_prompt(sample.case_id):
             continue
         evidence, excluded = _assess(sample)
         if excluded is None:
-            assert sample.a.generation is not None
-            config_pair = frozenset(sample.group.configs)
-            samples.setdefault((sample.a.generation.prompt_tokens, config_pair), evidence)
+            samples.setdefault(calibration_sample_key(sample), evidence)
         else:
             exclusions.append(excluded)
 
@@ -321,16 +364,25 @@ def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
             f"{probe.group}: fitting half kept {prompt_count} distinct prompts (requires 20)",
             excluded_samples,
         )
-    maxima = sorted(evidence.d for evidence in samples.values() if evidence.d is not None)
+    maxima = [value for evidence in samples.values() if (value := evidence.d) is not None]
     if not maxima:
         raise CalibrationError(f"{probe.group}: no shared-prefix differences", excluded_samples)
-    # Integer arithmetic gives the exact nearest rank, including multiples of 100.
-    rank = (99 * len(maxima) + 99) // 100
+    margins = [value for evidence in samples.values() if (value := evidence.mu) is not None]
     delta_prompts = {prompt for (prompt, _), evidence in samples.items() if evidence.d is not None}
     divergent = {prompt for (prompt, _), evidence in samples.items() if evidence.t_star is not None}
     return Calibration(
-        maxima[rank - 1], len(delta_prompts), len(divergent), prompt_count, excluded_samples
+        _nearest_rank_99(maxima),
+        len(delta_prompts),
+        len(divergent),
+        prompt_count,
+        excluded_samples,
+        delta_mu=_nearest_rank_99(margins) if len(margins) >= 20 else None,
+        delta_mu_samples=len(margins),
     )
+
+
+def above_band(value: float | None, band: float | None) -> bool:
+    return value is not None and band is not None and value > band
 
 
 def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
@@ -345,45 +397,34 @@ def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
             0,
             reason="no_matching_calibration",
         )
-    if evidence.non_finite:
-        return Verdict(
-            pair.keys,
-            pair.group,
-            Outcome.ANOMALOUS,
-            evidence,
-            calibration.delta,
-            calibration.delta_prompts,
-            reason="non_finite",
-            logprob_only=evidence.t_star is None,
-        )
-    if excluded is not None:
-        return Verdict(
-            pair.keys,
-            pair.group,
-            excluded.outcome,
-            evidence,
-            calibration.delta,
-            calibration.delta_prompts,
-            reason=excluded.reason,
-        )
-    diverged = evidence.t_star is not None
-    above_band = any(
-        value is not None and value > calibration.delta
-        for value in (evidence.d, evidence.mu_a, evidence.mu_b)
-    )
-    if above_band:
-        outcome = Outcome.UNATTRIBUTED if pair.not_exercised else Outcome.ANOMALOUS
-    else:
-        outcome = Outcome.EXPECTED if diverged else Outcome.CONSISTENT
-    return Verdict(
+    verdict = Verdict(
         pair.keys,
         pair.group,
-        outcome,
+        Outcome.ERROR,
         evidence,
         calibration.delta,
         calibration.delta_prompts,
-        logprob_only=above_band and not diverged,
+        delta_mu=calibration.delta_mu,
+        delta_mu_samples=calibration.delta_mu_samples,
     )
+    diverged = evidence.t_star is not None
+    if evidence.non_finite:
+        return replace(
+            verdict,
+            outcome=Outcome.ANOMALOUS,
+            reason="non_finite",
+            logprob_only=not diverged,
+        )
+    if excluded is not None:
+        return replace(verdict, outcome=excluded.outcome, reason=excluded.reason)
+    exceeds = above_band(evidence.d, calibration.delta) or above_band(
+        evidence.mu, calibration.delta_mu
+    )
+    if exceeds:
+        outcome = Outcome.UNATTRIBUTED if pair.not_exercised else Outcome.ANOMALOUS
+    else:
+        outcome = Outcome.EXPECTED if diverged else Outcome.CONSISTENT
+    return replace(verdict, outcome=outcome, logprob_only=exceeds and not diverged)
 
 
 def _fisher_greater(divergent: int, prompts: int, calibration: Calibration) -> Fraction:
@@ -397,13 +438,12 @@ def _fisher_greater(divergent: int, prompts: int, calibration: Calibration) -> F
     return Fraction(numerator, comb(total, prompts))
 
 
-def _group_tests(
+def rate_tests(
     pairs: Sequence[Pair], verdicts: Sequence[Verdict], calibrations: Mapping[Group, Calibration]
 ) -> dict[Group, Fraction]:
-    eligible = {Outcome.CONSISTENT, Outcome.EXPECTED, Outcome.ANOMALOUS}
     groups: dict[Group, dict[tuple[int, ...], bool]] = {}
     for pair, verdict in zip(pairs, verdicts, strict=True):
-        if verdict.outcome in eligible:
+        if verdict.outcome in ELIGIBLE_OUTCOMES:
             assert pair.a.generation is not None
             prompt = pair.a.generation.prompt_tokens
             prompts = groups.setdefault(pair.group, {})
@@ -419,12 +459,12 @@ def judge_pairs(
 ) -> list[Verdict]:
     """Judge in input order, then apply the rate test across eligible groups."""
     verdicts = [judge_pair(pair, calibrations[pair.group]) for pair in pairs]
-    tests = _group_tests(
+    tests = rate_tests(
         pairs, verdicts, {group: band for group, band in calibrations.items() if band is not None}
     )
     if not tests:
         return verdicts
-    threshold = Fraction(1, 100 * len(tests))
+    threshold = RATE_ALPHA / len(tests)
     for index, verdict in enumerate(verdicts):
         p_value = tests.get(verdict.group)
         if p_value is not None:

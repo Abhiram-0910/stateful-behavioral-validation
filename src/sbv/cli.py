@@ -18,14 +18,17 @@ from sbv import __version__
 from sbv.cases import Complete, parse_cases
 from sbv.config import _expand_server
 from sbv.errors import ConfigError
+from sbv.heldout import BandCounts, evaluate_heldout
 from sbv.provenance import ProvenanceError
 from sbv.report import ComparisonRefused, _require_comparable, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
 from sbv.store import StoreError, read_run
 from sbv.tally import Record
 from sbv.verdict import (
+    RATE_ALPHA,
     Calibration,
     CalibrationError,
+    CalibrationKey,
     ExcludedSample,
     Generation,
     Group,
@@ -329,6 +332,9 @@ def _verdict_row(
         "reason": result.reason,
         "logprob_only": result.logprob_only,
         "delta": result.delta,
+        "delta_mu": result.delta_mu,
+        "delta_mu_samples": result.delta_mu_samples,
+        "margin_uncalibrated": result.margin_uncalibrated,
         "calibration_prompts": result.calibration_prompts,
         "calibration_rate": calibration.r0 if calibration is not None else None,
         "calibration_rate_prompts": calibration.prompts if calibration is not None else 0,
@@ -401,7 +407,62 @@ def _fit_bands(pairs: Sequence[Pair], samples: Sequence[Pair]) -> dict[Group, Ca
     return bands
 
 
+def _heldout_label(key: CalibrationKey) -> str:
+    endpoints = sorted(
+        ", ".join(f"{name}={value}" for name, value in sorted(endpoint))
+        for endpoint in key.settings
+    )
+    return f"{key.backend} {key.kind} n_predict={key.n_predict} " + " vs ".join(endpoints)
+
+
+def _false_positive_line(name: str, counts: BandCounts, limit: int) -> str:
+    if not counts.total:
+        return f"{name} 0/0 (no eligible applications)"
+    rate = 100 * counts.false_positives / counts.total
+    status = "PASS" if 100 * counts.false_positives <= limit * counts.total else "MISS"
+    return (
+        f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%) target <= {limit}% {status}"
+    )
+
+
+def _heldout(path: Path) -> int:
+    run = _read_verdict_run(path)
+    sets, tests = evaluate_heldout(_cross_pairs(run, calibration=True))
+    print(f"held-out {path}")
+    for item in sets:
+        print(_heldout_label(item.key))
+        print("  " + _false_positive_line("delta", item.prefix, 10))
+        if item.calibration.delta_mu is None:
+            print(f"  delta_mu uncalibrated ({item.calibration.delta_mu_samples} fitting samples)")
+        else:
+            print("  " + _false_positive_line("delta_mu", item.margin, 10))
+        print("  " + _false_positive_line("either band", item.combined, 10))
+        for exclusion in item.calibration.excluded:
+            print("  " + _excluded_line(None, exclusion))
+        if item.excluded:
+            print(f"  {item.excluded} ineligible held-out records")
+    pooled = BandCounts(
+        sum(item.combined.false_positives for item in sets),
+        sum(item.combined.total for item in sets),
+    )
+    print(_false_positive_line("pooled", pooled, 2))
+    if tests:
+        threshold = RATE_ALPHA / len(tests)
+        print(f"rate test {len(tests)} groups (Bonferroni alpha={float(threshold):.6g})")
+        for item in sets:
+            p_value = tests.get(item.group)
+            if p_value is not None and p_value <= threshold:
+                print(f"  rate significant {_heldout_label(item.key)} p={float(p_value):.6g}")
+    return 0
+
+
 def _verdict(args: argparse.Namespace) -> int:
+    if args.heldout is not None:
+        if args.run is not None or args.compare is not None:
+            raise StoreError("--heldout takes a calibration run without RUN or --compare")
+        return _heldout(args.heldout)
+    if args.run is None:
+        raise StoreError("--calibration requires a probe RUN")
     path: Path = args.run
     run = _read_verdict_run(path)
     calibration_runs = {path: _read_verdict_run(path) for path in args.calibration}
@@ -462,14 +523,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     report.set_defaults(handler=_report)
     verdict = commands.add_parser("verdict", help="judge stored pairs against a calibration run")
-    verdict.add_argument("run", type=Path, help="run directory")
-    verdict.add_argument(
+    verdict.add_argument("run", nargs="?", type=Path, help="probe run directory")
+    modes = verdict.add_mutually_exclusive_group(required=True)
+    modes.add_argument(
         "--calibration",
         type=Path,
         action="append",
-        required=True,
         metavar="CALRUN",
         help="calibration run directory (repeat for separate calibration runs)",
+    )
+    modes.add_argument(
+        "--heldout",
+        type=Path,
+        metavar="CALRUN",
+        help="check the held-out half of a calibration run",
     )
     verdict.add_argument(
         "--compare", type=Path, metavar="CHANGED", help="run with the changed model"

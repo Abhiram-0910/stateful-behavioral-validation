@@ -94,13 +94,13 @@ calibrations. Their verdicts are development results and are never reported as e
 method is specific. The evidence is the held-out halves, the controls and the T8 regressions.
 
 Halves: a prompt goes to the fitting half when the first hex digit of the SHA-256 of its case id
-is even, otherwise to the held-out half. `delta` and `r0` come from the fitting half only. The
-held-out half is a negative control.
+is even, otherwise to the held-out half. `delta`, `delta_mu`, and `r0` come from the fitting half
+only. The held-out half is a negative control.
 
 Calibration samples:
 - A sample that diverges at token 0 has no shared prefix. It gives no value to `delta` and counts
-  as divergent for `r0`. A probe pair that diverges at token 0 is judged on `mu` alone; store `d`
-  as `null`.
+  as divergent for `r0`. A probe pair that diverges at token 0 uses the rate test and the margin
+  test when `delta_mu` is calibrated. Store `d` as `null`.
 - A calibration sample that would be `ERROR`, `INPUT_MISMATCH` or `UNSTABLE` is left out of both
   `delta` and `r0`. Every excluded sample is listed in the output with its reason. Calibration
   fails with that list if the fitting half keeps fewer than 20 distinct prompts.
@@ -145,19 +145,28 @@ significant group turns its `EXPECTED` pairs into `ANOMALOUS (rate)`.
 
 Every verdict line stores: the pair keys, kind, `n_predict`, `t*`, both token ids, `mu_A`, `mu_B`, both
 cross-ranks, the largest same-token difference before `t*`, `delta`, how many calibration
-prompts set it, and the group's p-value.
+prompts set it, `delta_mu`, `delta_mu_samples`, whether the margin is uncalibrated, and the group's
+p-value.
 
 Unit tests use synthetic pairs only, one test per outcome and per boundary (`mu` equal to
-`delta`, an empty calibration set, a pair whose repeats disagree).
+`delta_mu`, an empty calibration set, a pair whose repeats disagree).
 
 ## Controls (Claude Code)
 
 Negative controls:
 - every T3 run against its `-b` repeat, and `runs/cpu-a` against `runs/cpu-b`: zero `ANOMALOUS`;
-- the held-out half of each calibration set, judged against its fitting half: the command reports
-  the false-positive rate of every band. Target, fixed before any margin-band result exists: at
-  most 2% pooled over all bands, and no band above 10%. A miss is reported, and no band, rule or
-  threshold is changed after the held-out result is seen.
+- `sbv verdict --heldout CALRUN` judges each held-out matching set against its fitting half. Pool
+  pure `ubatch_size` contrasts by replay FA/K/V profile. Match other contrasts by their joint
+  endpoints. Keep backends and `n_predict` values separate. Use the same samples and bands as
+  probe verdicts.
+- For each matching set, report the false-positive count and rate for `delta` among eligible
+  pairs with a `d`, and for `delta_mu` among eligible pairs with a finite divergence margin and a
+  fitted margin band. The 10% target applies to each matching set. In the pooled rate, count each
+  eligible held-out pair once, flagged if either band flags it. Apply the 2% target to this pooled
+  pair rate. The targets were fixed before any margin-band result existed. Report misses without
+  changing the bands, rules or thresholds.
+- Test each held-out matching set's divergence rate against its fitting half with the same Fisher
+  test and Bonferroni correction. Report significant groups separately from band false positives.
 
 Positive controls, reported as detection rates, never tuned until they pass:
 - slot-payload faults at 10 offsets spread over K and V and over layers, CPU and CUDA;

@@ -24,7 +24,14 @@ from sbv.verdict import (
 CPU_A = Server("cpu", {"flash_attn": "off", "cache_type_k": "f16", "cache_type_v": "f16"})
 CPU_B = Server("cpu", {**CPU_A.settings, "flash_attn": "on"})
 GROUP = Group("P3", "cross_config", ("a", "b"))
-BAND = Calibration(delta=0.25, delta_prompts=20, divergent_prompts=0, prompts=20)
+BAND = Calibration(
+    delta=0.25,
+    delta_prompts=20,
+    divergent_prompts=0,
+    prompts=20,
+    delta_mu=0.25,
+    delta_mu_samples=20,
+)
 TOP_A = ((10, -0.5), (20, -0.75), (30, -1.0))
 TOP_B = ((20, -0.5), (10, -0.625))
 BASE = Generation((1, 2), {"n_predict": 3, "seed": 42}, (9, 10, 11), (-0.5, -0.5, -0.5))
@@ -131,6 +138,11 @@ def test_expected_at_margin_boundary_keeps_evidence() -> None:
     assert verdict.keys == (sample.a.key, sample.b.key)
     assert verdict.group == GROUP
     assert verdict.calibration_prompts == 20
+    assert (verdict.delta_mu, verdict.delta_mu_samples, verdict.margin_uncalibrated) == (
+        0.25,
+        20,
+        False,
+    )
     evidence = verdict.evidence
     assert (evidence.t_star, evidence.token_a, evidence.token_b) == (1, 10, 20)
     assert (evidence.mu_a, evidence.mu_b) == (0.25, 0.125)
@@ -171,8 +183,8 @@ def test_unattributed_when_state_not_exercised() -> None:
 
 def test_token_zero_uses_only_margin() -> None:
     sample = divergent(pair(), first=True)
-    assert judge_pair(sample, BAND).outcome == Outcome.EXPECTED
-    verdict = judge_pair(sample, replace(BAND, delta=0.125))
+    assert judge_pair(sample, replace(BAND, delta=0.125)).outcome == Outcome.EXPECTED
+    verdict = judge_pair(sample, replace(BAND, delta=0.5, delta_mu=0.125))
     assert verdict.outcome == Outcome.ANOMALOUS
     assert verdict.evidence.t_star == 0
     assert verdict.evidence.d is None
@@ -270,7 +282,9 @@ def test_calibration_matches_exact_changed_values_in_either_order() -> None:
         replace(poison, server_b=additional_field),
         replace(poison, server_a=cuda_a, server_b=cuda_b),
     ]
-    assert fit_calibration(pair(), [*matching, *mismatches]) == BAND
+    assert fit_calibration(pair(), [*matching, *mismatches]) == replace(
+        BAND, delta_mu=None, delta_mu_samples=0
+    )
 
 
 def test_p4_calibration_keeps_each_batch_size_of_the_joint_diagonal() -> None:
@@ -325,6 +339,63 @@ def test_delta_is_fitting_only_nearest_rank_over_pair_maxima() -> None:
     # SHA-256 of "b" begins with 3. The held-out outlier would raise the 99th percentile.
     calibration = fit_calibration(pair(), [*samples, same_tokens(pair("b"), 2.0)])
     assert (calibration.delta, calibration.delta_prompts, calibration.r0) == (0.5, 100, 0.0)
+
+
+def at_margin(sample: Pair, mu: float, *, first: bool = False) -> Pair:
+    sample = divergent(sample, first=first)
+    assert sample.a.generation is not None
+    top = ((10, -0.5), (20, -0.5 - mu))
+    a = replace(sample.a.generation, top_logprobs=(top, top))
+    return replace(sample, a=replace(sample.a, generation=a))
+
+
+@pytest.mark.parametrize("count, threshold", [(19, None), (20, 1.0), (100, 0.75)])
+def test_delta_mu_uses_only_fitting_divergence_margins(count: int, threshold: float | None) -> None:
+    prompts = fitting_pairs(count + 1)
+    margins = [0.25] * (count - 2) + [0.75, 1.0]
+    samples = [
+        at_margin(p, mu, first=index == 0)
+        for index, (p, mu) in enumerate(zip(prompts[:-1], margins, strict=True))
+    ]
+    samples.extend((prompts[-1], at_margin(pair("b"), 3.0)))  # "b" hashes to the held-out half.
+    calibration = fit_calibration(pair(), samples)
+    assert calibration.delta == 0.0
+    assert (calibration.delta_mu, calibration.delta_mu_samples) == (threshold, count)
+
+
+def test_delta_mu_counts_each_exact_contrast_for_a_prompt_once() -> None:
+    prompts = fitting_pairs(20)
+    samples = [
+        replace(
+            at_margin(prompt, 0.5) if index < 10 else prompt,
+            group=replace(GROUP, configs=(f"a-{size}", f"b-{size}")),
+            server_a=replace(CPU_A, settings={**CPU_A.settings, "ubatch_size": size}),
+            server_b=replace(CPU_B, settings={**CPU_B.settings, "ubatch_size": size}),
+        )
+        for size in (512, 64)
+        for index, prompt in enumerate(prompts)
+    ]
+    result = fit_calibration(pair(), [*samples, samples[0]])
+    assert (result.delta_mu, result.delta_mu_samples, result.divergent_prompts) == (0.5, 20, 10)
+
+
+def test_margin_uncalibrated_still_uses_prefix_band_and_rate() -> None:
+    band = replace(BAND, delta_mu=None, delta_mu_samples=19)
+    samples = [at_margin(pair("a"), 1.0, first=True), at_margin(pair("b"), 1.0)]
+    verdict = judge_pair(samples[0], band)
+    assert verdict.outcome == Outcome.EXPECTED
+    assert (verdict.delta_mu, verdict.delta_mu_samples, verdict.margin_uncalibrated) == (
+        None,
+        19,
+        True,
+    )
+    assert [result.reason for result in judge_pairs(samples, {GROUP: band})] == ["rate", "rate"]
+    assert samples[1].b.generation is not None
+    shifted = replace(samples[1].b.generation, logprobs=(-1.0, -0.5, -0.5))
+    assert (
+        judge_pair(replace(samples[1], b=replace(samples[1].b, generation=shifted)), band).outcome
+        == Outcome.ANOMALOUS
+    )
 
 
 def test_token_zero_calibration_contributes_to_rate_only() -> None:

@@ -167,6 +167,93 @@ def verdicts(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in (path / "verdicts.jsonl").read_text().splitlines()]
 
 
+def test_heldout_reports_a_delta_miss_without_fitting_on_the_heldout_prompt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [f"cal-{index}" for index in range(80)]
+    heldout = [case for case in cases if not fitting(case)]
+    rows = [
+        record(
+            name, case, [turn(0, index, shift=1.0 if name == "b" and case == heldout[0] else 0.0)]
+        )
+        for name in ("a", "b")
+        for index, case in enumerate(cases)
+    ]
+    run = write_run(tmp_path / "cal", rows, {"cache_type_k": ["f16", "q8_0"]})
+    assert main(["verdict", "--heldout", str(run)]) == 0
+    output = capsys.readouterr().out
+    count = f"1/{len(heldout)}"
+    assert f"delta {count}" in output and "target <= 10% PASS" in output
+    assert "delta_mu uncalibrated" in output
+    assert f"pooled {count}" in output and "target <= 2% MISS" in output
+    assert not (run / "verdicts.jsonl").exists()
+
+
+def test_heldout_counts_a_pair_flagged_by_both_bands_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [f"cal-{index}" for index in range(80)]
+    heldout = [case for case in cases if not fitting(case)]
+    rows = []
+    for config, token in (("a", 12), ("b", 13)):
+        for i, case in enumerate(cases):
+            flagged = config == "b" and case == heldout[0]
+            token_zero = config == "b" and case == heldout[1]
+            second = 12 if case in heldout[2:4] else token
+            generation = turn(0, i, chosen=14 if token_zero else 10, shift=0.5 if flagged else 0.0)
+            generation["generated_token_ids"][1] = second
+            margin = 1.0 if flagged else 0.125
+            generation["top_logprobs"].append(
+                [
+                    {"id": second, "logprob": -0.5},
+                    {"id": 20, "logprob": -0.5 - margin},
+                ]
+            )
+            rows.append(record(config, case, [generation]))
+    run = write_run(tmp_path / "cal", rows, {"cache_type_k": ["f16", "q8_0"]})
+    assert main(["verdict", "--heldout", str(run)]) == 0
+    output = capsys.readouterr().out
+    assert f"delta 1/{len(heldout) - 1}" in output
+    assert f"delta_mu 1/{len(heldout) - 2}" in output
+    assert f"pooled 1/{len(heldout)}" in output
+
+
+def test_heldout_pools_all_ubatch_contrasts_in_the_replay_matching_set(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run = calibration(tmp_path / "cal", "ubatch_size", [512, 64, 16])
+    heldout = sum(not fitting(f"cal-{i}") for i in range(80))
+    assert main(["verdict", "--heldout", str(run)]) == 0
+    output = capsys.readouterr().out
+    assert output.count("delta_mu uncalibrated") == 1
+    assert f"delta 0/{heldout * 3}" in output
+    assert f"pooled 0/{heldout * 3}" in output
+
+
+def test_heldout_rate_significance_does_not_count_as_a_band_false_positive(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [f"cal-{index}" for index in range(80)]
+    rows = []
+    for config in ("a", "b"):
+        for i, case in enumerate(cases):
+            token = 13 if config == "b" and not fitting(case) else 12
+            generation = turn(0, i)
+            generation["generated_token_ids"][1] = token
+            generation["top_logprobs"].append(
+                [
+                    {"id": token, "logprob": -0.5},
+                    {"id": 20, "logprob": -0.625},
+                ]
+            )
+            rows.append(record(config, case, [generation]))
+    run = write_run(tmp_path / "cal", rows, {"cache_type_k": ["f16", "q8_0"]})
+    assert main(["verdict", "--heldout", str(run)]) == 0
+    output = capsys.readouterr().out
+    assert f"pooled 0/{sum(not fitting(case) for case in cases)}" in output
+    assert "rate significant" in output
+
+
 def test_cli_pairs_each_probe_configuration_with_the_first(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -183,6 +270,10 @@ def test_cli_pairs_each_probe_configuration_with_the_first(
         ("P4", "cross_config", "CONSISTENT")
     }
     assert {item["delta"] for item in output} == {0.25, 0.5}
+    assert all(
+        (item["delta_mu"], item["delta_mu_samples"], item["margin_uncalibrated"]) == (None, 0, True)
+        for item in output
+    )
     assert all(item["p_value"] == 1.0 for item in output)
     assert output[0]["provenance_a"]["server_args"] == a["server_args"]
     summary = capsys.readouterr().out

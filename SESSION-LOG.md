@@ -2,6 +2,19 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-18 — T4 margin band and held-out reporting — *Codex*
+
+**Done**
+- Fit `delta_mu` from the finite first-divergence margins of matching fitting samples. Record the
+  sample count and skip the margin comparison when fewer than 20 margins are available.
+- Added `sbv verdict --heldout CALRUN`. Report the two band rates per matching set, count a pair
+  flagged by either band once in the pooled rate, and report significant rate groups separately.
+- Added synthetic regressions for the minimum sample count, independent bands, held-out splitting,
+  pooled microbatch contrasts, and pair-level false-positive counts.
+
+**Incomplete**
+- The held-out report awaits the new recorded calibration runs.
+
 ## 2026-12-18 — T4 calibration matching and non-finite evidence — *Codex*
 
 **Done**
