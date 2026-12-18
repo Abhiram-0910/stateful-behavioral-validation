@@ -18,17 +18,25 @@ def manifest_rows() -> list[list[str]]:
     return [line.split("\t") for line in lines if line and not line.startswith("#")]
 
 
+def upstream_rows() -> list[list[str]]:
+    return [row for row in manifest_rows() if row[2] != "derived"]
+
+
 def test_manifest_covers_every_model_at_every_quantization() -> None:
     models = ["tinyllama-1.1b-chat", "qwen2.5-1.5b-instruct", "llama-3.2-3b-instruct"]
     expected = {(m, q) for m in models for q in ["F16", "Q8_0", "Q4_K_M"]}
-    assert {(row[0], row[1]) for row in manifest_rows()} == expected
-    assert len(manifest_rows()) == len(expected)
+    assert {(row[0], row[1]) for row in upstream_rows()} == expected
+    assert len(upstream_rows()) == len(expected)
 
 
 @pytest.mark.parametrize("row", manifest_rows(), ids=lambda row: f"{row[0]}-{row[1]}")
 def test_manifest_row_is_pinned(row: list[str]) -> None:
-    _name, _quant, _repo, revision, filename, sha256 = row
-    assert re.fullmatch(r"[0-9a-f]{40}", revision)
+    _name, _quant, repo, revision, filename, sha256 = row
+    # A derived row's revision is the SHA-256 of the upstream file it was made from.
+    if repo == "derived":
+        assert revision in {upstream[5] for upstream in upstream_rows()}
+    else:
+        assert re.fullmatch(r"[0-9a-f]{40}", revision)
     assert re.fullmatch(r"[0-9a-f]{64}|unverified", sha256)
     assert "/" not in filename and filename.endswith(".gguf")
 
@@ -42,6 +50,7 @@ def tree(tmp_path: Path) -> Path:
         ["good", "Q4", "org/repo", "a" * 40, "good.gguf", hashlib.sha256(CONTENT).hexdigest()],
         ["bad", "Q4", "org/repo", "a" * 40, "bad.gguf", "0" * 64],
         ["local", "F16", "org/repo", "a" * 40, "local.gguf", "unverified"],
+        ["good", "Q4-flip", "derived", hashlib.sha256(CONTENT).hexdigest(), "f.gguf", "b" * 64],
     ]
     (tmp_path / "scripts" / "models.tsv").write_text("".join("\t".join(r) + "\n" for r in rows))
     (tmp_path / "bin").mkdir()
@@ -99,6 +108,14 @@ def test_unverified_row_is_never_downloaded(tree: Path) -> None:
     result = download(tree, "local", "F16")
     assert result.returncode != 0
     assert "docs/models.md" in result.stderr
+    assert not (tree / "bin" / "curl.calls").exists()
+
+
+def test_derived_row_is_never_downloaded(tree: Path) -> None:
+    result = download(tree, "good", "Q4-flip")
+    assert result.returncode != 0
+    assert "scripts/flip_model_bits.py" in result.stderr
+    assert "never downloaded" in result.stderr
     assert not (tree / "bin" / "curl.calls").exists()
 
 
