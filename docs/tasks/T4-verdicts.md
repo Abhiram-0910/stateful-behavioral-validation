@@ -67,6 +67,14 @@ Halves: a prompt goes to the fitting half when the first hex digit of the SHA-25
 is even, otherwise to the held-out half. `delta` and `r0` come from the fitting half only. The
 held-out half is a negative control.
 
+Calibration samples:
+- A sample that diverges at token 0 has no shared prefix. It gives no value to `delta` and counts
+  as divergent for `r0`. A probe pair that diverges at token 0 is judged on `mu` alone; store `d`
+  as `null`.
+- A calibration sample that would be `ERROR`, `INPUT_MISMATCH` or `UNSTABLE` is left out of both
+  `delta` and `r0`. Every excluded sample is listed in the output with its reason. Calibration
+  fails with that list if the fitting half keeps fewer than 20 distinct prompts.
+
 ## Verdicts (Codex)
 
 `src/sbv/verdict.py`, pure functions with no I/O, plus `sbv verdict RUN --calibration CALRUN`
