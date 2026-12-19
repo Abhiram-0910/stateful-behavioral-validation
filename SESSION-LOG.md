@@ -2,6 +2,21 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T4 round 3, state calibration — *Claude Code (Opus 5.5)*
+
+**Done** (branch `feat/statecal`, draft PR #18)
+- Merged origin/main into `feat/controls`, keeping every SESSION-LOG entry whole (PR #12, since merged).
+- `configs/t4-statecal-{p1,p5,p4,p2}-<b>.toml`: T3's step patterns on 48 fresh cases per pattern, with halves balanced by case id before any data. A coverage test checks them. The plan went into the PR before the runs.
+- Ran all 8 at `c856721` on a clean tree: 0 errors, `not_exercised` 0. CPU took 5974 s and CUDA 2643 s.
+- Ran the held-out report and the T3r verdicts with Codex's PR #19 (`abb7245`). An independent recheck found 0 problems in 312 rows.
+
+**Found** (T3r runs are development data; no rule changed)
+- D24 bound ≤ 5% passes in 2 of 8 runs: p5-cpu 0/124 (upper 2.39%) and p4-cpu 8/288 (4.96%). The six misses have upper bounds from 5.82% to 11.34%. `delta_mu` is fitted in 5 of 48 sets.
+- T3r replay ANOMALOUS: 6 of 76 rows on CPU (two distinct p1-chat turn-2 pairs, just above `delta`), 0 of 76 on CUDA. No fault case is ANOMALOUS.
+- Defect in my p5 config: `sc-p5e` and `sc-p5p` share texts and fall into one matching set. Their turn-1 pairs are identical, so 28 of the 38 held-out pairs in each erase set copy fitting pairs. Numbers without them are in the PR, as description only.
+
+**Next** — Abhiram and Codex decide on the D24 misses and the p5 overlap. Controls (step 4) wait to be asked for.
+
 ## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
 
 **Done** (branch `feat/controls`, draft PR #12)
