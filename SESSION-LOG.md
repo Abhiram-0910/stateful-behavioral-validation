@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T8 round 2 preregistration — *Claude (lead, chat)*
+
+- Recorded T8 round 1 (0 candidates met D8 on Shiva's laptop; development data) and why the
+  design had no power. Pre-registered round 2 in `docs/tasks/T8-regression-evaluation.md`.
+
 ## 2026-12-19 — T8 reference engine and D24 reporting — *Codex*
 
 - Added `sbv verdict RUN --reference-engine FIXED_CALRUN` to PR #19 for D25 replay verdicts.
