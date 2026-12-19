@@ -183,6 +183,26 @@ Written on 2026-12-18, before any round-3 data exists.
 - **Fresh data only.** Round-3 bands are judged on their own held-out halves, on the controls and
   on the T8 regressions. No round-3 rule changes after any of those results is seen.
 
+## Round 4
+
+Pre-registered before collecting or reviewing Round 4 results.
+
+- **Prompts and split.** Use fresh prompts. Within each matching set, assign prompts to fitting or
+  held-out by text ID before collecting results. Every use of the same text stays in the same half
+  of that set. Collect at least 100 eligible fitting pairs and 100 eligible held-out pairs per
+  matching set.
+- **Eligibility.** Exclude a pair if either side reaches EOS before the required generation length
+  for the turn. Apply the same rule to both halves in every run. Report the number of excluded
+  prompts (distinct text IDs) and pairs for each run, matching set and half.
+- **Bands.** Set each band to the maximum of its eligible fitting values, as in Round 3. For
+  exchangeable values without ties, a new value exceeds the maximum of `n` fitting values with
+  probability `1/(n+1)`. Ties can lower the probability of a strict exceedance.
+- **Pass criterion.** Apply D24 to each run and to all runs pooled. Round 4 passes only if every
+  run and the pooled result have an exact one-sided 95% Clopper–Pearson upper bound of at most 5%.
+  Report the false-positive count, eligible-pair count, point estimate and upper bound at both
+  levels. Count an eligible held-out pair once if either band flags it.
+- **Round 3.** The recorded Round 3 results stand. Do not re-score them under the Round 4 protocol.
+
 ## Controls (Claude Code)
 
 Negative controls:

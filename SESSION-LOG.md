@@ -11,6 +11,12 @@ Newest entry first. Add one entry per session and name the agent that did the wo
   and model checks, and separate per-run and pooled outcomes.
 - Full check passed. Pytest reported `713 passed, 12 deselected`.
 
+## 2026-12-19 — T4 Round 4 preregistration — *Codex*
+
+- Documented the fresh prompt split, minimum eligible counts, early EOS eligibility rule,
+  maximum fitting bands and per-run and pooled D24 pass criterion before collecting Round 4
+  results. Round 3 results stand as recorded.
+
 ## 2026-12-18 — T4 round-3 state calibration — *Codex*
 
 **Done**
