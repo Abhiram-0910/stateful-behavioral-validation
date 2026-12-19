@@ -39,6 +39,11 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
 - Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
 
+## 2026-12-19 — T8 round 2 preregistration — *Claude (lead, chat)*
+
+- Recorded T8 round 1 (0 candidates met D8 on Shiva's laptop; development data) and why the
+  design had no power. Pre-registered round 2 in `docs/tasks/T8-regression-evaluation.md`.
+
 ## 2026-12-19 — T8 reference engine and D24 reporting — *Codex*
 
 - Added `sbv verdict RUN --reference-engine FIXED_CALRUN` to PR #19 for D25 replay verdicts.
