@@ -1,0 +1,4861 @@
+# T4 state calibration (round 4) for P5 on CUDA: the T3 step patterns on fresh text, with
+# replays, on the pinned engine (v1.1.1). Calibrates t3-p1-cuda.toml (FA off and on).
+# [run], [engine], [model] and [server] are copied from t3-p1-cuda.toml, so the configuration ids
+# are T3's. The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+#
+# Cases: 240 erase and 240 restart (sc4-p5r-*), so 240 per matching set. The erase cases are 120
+# as T3's p5-erase (sc4-p5e-*, n_predict 8 on turn 0) and 120 with n_predict 1 (sc4-p5p-*), which
+# is p5-fault-partial without its corrupt step. The matching puts both in one set, and unlike in
+# round 3 they have different texts.
+# One text, one case: no text or reply occurs twice in the four round-4 files of a backend, in
+# T3 or in rounds 1 to 3. So the case id is the text id, and no text is in both halves.
+# Halves: the fitting half is the ids whose SHA-256 starts with an even hex digit. Every
+# matching set splits 120/120. Ids are numbered; a number whose half was full was skipped, before
+# any data existed. Never rename an id after a run. scripts/check_statecal4.py checks all this.
+#
+# Prose: passages of U.S. government booklets in the public domain, Project Gutenberg numbers
+# 48993, 49036, 49070, 51675, 51817, 54970, 55010, 55319, 55414, 56303, 58587, 60572, 62413,
+# 65512, 66246, 66268, 70885, 72365, one passage per case.
+# Segment lengths in tokens (/tokenize of the pinned CPU build, BOS on turn 0; T3 in brackets):
+#   P5 turn 0, reply, turn 1: 4-8, 30-34, 6-10 [6, 32, 8]
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "sc4-p5e-001"
+steps = [
+  { do = "complete", text = "At the Bureau of", n_predict = 8, reply = " Commercial Fisheries Radiobiological Laboratory in Beaufort, North Carolina, a cooperative effort of the AEC and the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " BCF is concerned with learning the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-002"
+steps = [
+  { do = "complete", text = "Large stands of", n_predict = 8, reply = " baldcypress, called \"strands,\" support small communities such as ponds, prairies, and tropical hammocks. One such" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " hammock is famous for the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-003"
+steps = [
+  { do = "complete", text = "Another peculiarity of", n_predict = 8, reply = " laser communication is that it will probably be accomplished faster and more readily in space than here on earth. Powerful though laser light may be, it" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is light and is therefore impeded", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-004"
+steps = [
+  { do = "complete", text = "To beef up its", n_predict = 8, reply = " workforce for war, the yard began hiring more foreign workers, especially from Scandinavian countries with shipbuilding traditions. Charlestown" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " thereafter maintained a workforce", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-005"
+steps = [
+  { do = "complete", text = "Radar, developed in", n_predict = 8, reply = " the 1930s, had come into widespread use during the war. The yard undertook a major conversion program in 1950" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " when it began upgrading radar", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-006"
+steps = [
+  { do = "complete", text = "COMMON SNAIL.", n_predict = 8, reply = " If not disturbed, this shelled creature of the woods can be seen moving about carrying its \"house\" on its back. The shell is about an" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " inch across. The eyes are on", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-007"
+steps = [
+  { do = "complete", text = "In the waters of the", n_predict = 8, reply = " seven seas are enough deuterium and tritium to power tomorrow's thermonuclear power plants for millions of years. These" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " rare, heavy varieties of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-008"
+steps = [
+  { do = "complete", text = "A red-headed", n_predict = 8, reply = " woodpecker, which has been shuttling between a certain cottonwood and other trees, also reveals its nest site. High up in the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " tree it has excavated a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-009"
+steps = [
+  { do = "complete", text = "A black bear is not", n_predict = 8, reply = " a dangerous animal unless he has learned to seek food from people or from their camps. Although a mother bear with cubs is not to be" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " trifled with, a bear", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-010"
+steps = [
+  { do = "complete", text = "The limestone rock that", n_predict = 8, reply = " underlies the entire park is porous and soluble; consequently the floor of the hammock is pitted with solution holes dissolved by the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " acid from decaying vegetation.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-011"
+steps = [
+  { do = "complete", text = "No longer are local", n_predict = 8, reply = " whales driven ashore or hunted with harpoons. Instead, today's Cape Codders ply a lucrative trade running" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " whale-watching", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-012"
+steps = [
+  { do = "complete", text = "After danger has passed,", n_predict = 8, reply = " the all-clear is sounded. Known as the song bark, this melodic whistle is always associated with a particular body" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " posture. Rising up on", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-013"
+steps = [
+  { do = "complete", text = "Out of more than a", n_predict = 8, reply = " thousand kinds of trees, shrubs, ferns, and flowering herbs on the Olympic Peninsula, 28 are" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " described in the following", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-014"
+steps = [
+  { do = "complete", text = "At the juncture", n_predict = 8, reply = " with the Red Beds Trail, I decide to follow the longer circuit of the Tower. The higher, shorter Tower Trail, which bracelets" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the rock-strewn base,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-015"
+steps = [
+  { do = "complete", text = "Up to this time few", n_predict = 8, reply = " American settlers had established homes on the north side of the Columbia River. Following the adjustment of the boundary dispute, pioneers rapidly pushed into the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Puget Sound basin.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-016"
+steps = [
+  { do = "complete", text = "Most studies of plant", n_predict = 8, reply = " nutrition and metabolism pertain to the following questions. What do plants need for their best growth? How do they take in the materials they" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " need? What things are absorbed", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-017"
+steps = [
+  { do = "complete", text = "Other security measures had more", n_predict = 8, reply = " personal consequences. Some yard workers were banned from certain areas, and everyone was forbidden to speak foreign languages while at work. A number" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of workers were suspended in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-018"
+steps = [
+  { do = "complete", text = "BELTED", n_predict = 8, reply = " KINGFISHER - a grayish-blue bird with white underparts and a blue band across the breast; the female has a reddish" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " sash. This bird is distinguished", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-019"
+steps = [
+  { do = "complete", text = "Comparatively few life-forms", n_predict = 8, reply = " inhabit the pine forest. Fewer kinds of plants grow beneath the pines than grow in the deciduous woodland. And fewer plant types mean" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " a more limited diet for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-020"
+steps = [
+  { do = "complete", text = "Whaling ships once worked", n_predict = 8, reply = " out of Pamet Harbor on Cape Cod Bay, and until the 1860s the town was a major port with its related" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " shipbuilding and fishing facilities and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-021"
+steps = [
+  { do = "complete", text = "The log house here is", n_predict = 8, reply = " a particularly nice one, for John Davis built it with matched walls. He split the logs in half and used the halves on opposite walls. The two" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " stone chimneys are typical of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-022"
+steps = [
+  { do = "complete", text = "An additional advantage offered by", n_predict = 8, reply = " the semiconductor laser is simplicity. There are no gases or liquids to deal with, no glassware to break, and no" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " mirrors to align.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-023"
+steps = [
+  { do = "complete", text = "Mrs. John Degnan", n_predict = 8, reply = " operates a grocery store, bakery, delicatessen, lunch room, and soda fountain in the old" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Yosemite Village.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-024"
+steps = [
+  { do = "complete", text = "The high country has many", n_predict = 8, reply = " floral patterns, which change as the seasons progress. The flower displays are usually best around the middle of July. Flowers of spring," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " summer, and autumn are", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-025"
+steps = [
+  { do = "complete", text = "The very fact that we", n_predict = 8, reply = " have nuclear energy means we have nuclear wastes; many of these inevitably find their way into the ocean, as all things" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " do. We need to know more", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-026"
+steps = [
+  { do = "complete", text = "But second, and more", n_predict = 8, reply = " important, the higher the frequency of the wave, the greater is its information-carrying capacity. In almost the same way that a large truck" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " can carry a bigger load than a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-027"
+steps = [
+  { do = "complete", text = "In certain types of", n_predict = 8, reply = " lighting, particular energy level changes may predominate, leading to the characteristic colors of neon tubes and vapor lamps. Although" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the resulting radiation bandwidth is narrow", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-028"
+steps = [
+  { do = "complete", text = "Olympic rocks formed", n_predict = 8, reply = " in shallow seas that at least five times have covered western Washington. Sediments washed from adjacent land areas and accumulated on the sea" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " bottom. Muds became shales", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-029"
+steps = [
+  { do = "complete", text = "Our continent has a variety", n_predict = 8, reply = " of climates, and each climatic area has its appropriate vegetation. Generally, the interiors of continents do not have forests," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " but have grass or desert vegetation.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-030"
+steps = [
+  { do = "complete", text = "But when war came and", n_predict = 8, reply = " Radford Gatlin not only supported the Confederacy but made heated speeches in its favor, the strongly Unionist villagers turned against him." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " After being beaten by a band", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-031"
+steps = [
+  { do = "complete", text = "Tarleton crossed the Broad", n_predict = 8, reply = " River that night and spent the next morning collecting his runaway dragoons and other stragglers before riding down to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Cornwallis's camp", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-032"
+steps = [
+  { do = "complete", text = "Glaciers are very", n_predict = 8, reply = " sensitive to climate. Even slight changes in snowfall or temperature can cause them to advance or recede. Most glaciers everywhere have been" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " shrinking during the past", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-033"
+steps = [
+  { do = "complete", text = "Watch your step. There", n_predict = 8, reply = " is the mound of a pocket gopher. It is neither our familiar western gopher Thomomys (\"heap mouse\") or the \"eastern\"" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " pocket gopher of the Great", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-034"
+steps = [
+  { do = "complete", text = "The first white men to", n_predict = 8, reply = " explore the Olympic Peninsula came by sea. Spanish navigators venturing northward from Mexico may have coasted the shoreline as early" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " as the 16th", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-035"
+steps = [
+  { do = "complete", text = "The Manhattan Project,", n_predict = 8, reply = " as it was commonly known, included a variety of \"hush-hush\" facilities. Each of these installations, in New York, Illinois," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Tennessee, New", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-036"
+steps = [
+  { do = "complete", text = "PACIFIC", n_predict = 8, reply = " MADRONE (Arbutus menziesii) is a tree of the lower elevations distinguished by its smooth, reddish-brown" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " trunk and branches and its", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-037"
+steps = [
+  { do = "complete", text = "With radioactive tracers", n_predict = 8, reply = " even the smallest insect becomes more easily followed. As one example, nearly half a million mosquito larvae were tagged with radioactive phosphorus" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " in Canada. Some of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-038"
+steps = [
+  { do = "complete", text = "Over on the", n_predict = 8, reply = " Oconaluftee, Ralph Hughes had donated land and Dr. John Mingus had built a log schoolhouse. Monthly" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " prayer meetings were held there", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-039"
+steps = [
+  { do = "complete", text = "Simultaneously,", n_predict = 8, reply = " Morgan reached the geographical crest of the slope, with the Continentals only a few steps behind him. He roared out an order to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " turn and fire. The Continentals", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-040"
+steps = [
+  { do = "complete", text = "Within the National", n_predict = 8, reply = " Seashore, lifeguard services, restrooms, changing areas, and related facilities are located at these beaches operated by the National Park Service from" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Eastham to Provincetown:", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-041"
+steps = [
+  { do = "complete", text = "But the relentlessly", n_predict = 8, reply = " rising sea of the past 10,000 years has belittled drought, fire, hurricane, and frost" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " as it slowly inundated this", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-042"
+steps = [
+  { do = "complete", text = "Accompanying these", n_predict = 8, reply = " explosions and the outpouring of this lava material, cracks developed in the flanks of the mountain and eventually the top collapsed" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and was engulfed within the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-043"
+steps = [
+  { do = "complete", text = "Located in Wheeler", n_predict = 8, reply = " Creek, near the east entrance of the park, are slender spires of pumice. Some of the needles are" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 200 feet in height.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-044"
+steps = [
+  { do = "complete", text = "The playful otter,", n_predict = 8, reply = " though it may travel long distances overland, is a famous water-lover. Lucky is the visitor who sees a family of these large relatives" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of the weasel! The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-045"
+steps = [
+  { do = "complete", text = "Perhaps no biological", n_predict = 8, reply = " aspect of atomic energy has so caught the fancy of the public as the prospect of creating new plant varieties. There is something mysterious about" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " pouring invisible energy into", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-046"
+steps = [
+  { do = "complete", text = "Now we can begin to", n_predict = 8, reply = " put together the various processes and equipment we have been discussing separately. Perhaps the best way to do this is to look again at the word laser and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " recall its meaning: light", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-047"
+steps = [
+  { do = "complete", text = "Carry drinking", n_predict = 8, reply = " water with you whenever you are in desert country. This is particularly a must when hiking: 4 liters (1 gallon) per day per" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " person is a good rule of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-048"
+steps = [
+  { do = "complete", text = "Motorists entering the park", n_predict = 8, reply = " by way of Medford often leave by way of the south entrance to Klamath Falls, 62 miles, or arrive that way" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and leave over the Medford", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-049"
+steps = [
+  { do = "complete", text = "Development of", n_predict = 8, reply = " various methods for measuring the age of minerals followed rapidly, and by 1955 many fundamental studies needed for measuring the age" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of very old substances were", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-050"
+steps = [
+  { do = "complete", text = "By this time Tarleton", n_predict = 8, reply = " saw that the battle was totally lost. The riflemen were running toward his horsemen, and their bullets were again whistling close." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The Highlanders were being", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-051"
+steps = [
+  { do = "complete", text = "The next major expedition into", n_predict = 8, reply = " the Olympic Mountains was promoted by Edmond Meany, the 27-year-old city editor of the Seattle Press. At" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " his instigation, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-052"
+steps = [
+  { do = "complete", text = "At least as formidable", n_predict = 8, reply = " as Jackson's veterans were the 140 North Carolinians under Maj. Joseph McDowell. They had fought at" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Musgrove's Mill and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-053"
+steps = [
+  { do = "complete", text = "The relative absence", n_predict = 8, reply = " of life on the forest floor begins in the soil. Pines create acid soil conditions which do not promote bacterial growth. Decay," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " therefore, carried on primarily", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-054"
+steps = [
+  { do = "complete", text = "Big Trees", n_predict = 8, reply = " Lodge. - In the Mariposa Grove of Big Trees, 35 miles from Yosemite Valley. European plan. Open" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " approximately June to September. A", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-055"
+steps = [
+  { do = "complete", text = "In some cases, the", n_predict = 8, reply = " clearing activities of prairie dogs may actually speed plant succession. As a direct result of overgrazing by domestic stock, much of the grassland of" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the semi-arid West was", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-056"
+steps = [
+  { do = "complete", text = "The tamarisk", n_predict = 8, reply = " spreads by runners and apparently reaches isolated springs when mammals and birds bring seeds in on their fur and feathers. Growing at" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the rate of nearly 2 meters", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-057"
+steps = [
+  { do = "complete", text = "The first occupant after", n_predict = 8, reply = " the State government moved to Lancaster was Charles Willson Peale, who, in 1802, received permission to use the upper floor of" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the State House (including", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-058"
+steps = [
+  { do = "complete", text = "Sloshing about in", n_predict = 8, reply = " the freshwater were amphibious and semi-aquatic species. Probably commonest was the duckbill dinosaur, an" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " enormous reptile that", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-059"
+steps = [
+  { do = "complete", text = "But most significant of", n_predict = 8, reply = " all, Javan's gas laser provided the first continuous output. This is commonly referred to as CW (continuous wave) operation. The" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " distinction between pulsed and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-060"
+steps = [
+  { do = "complete", text = "Workers generally laid down", n_predict = 8, reply = " and launched large vessels in pairs. But while floating two at a time out of a dry dock was standard practice, it was never approached casually. John" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Langan, a shipfitter", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-061"
+steps = [
+  { do = "complete", text = "No exotics have", n_predict = 8, reply = " yet appeared in this plant community. The grasses include prairie sandreed, sand bluestem, blue grama, needle-and-thread" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " grass, and Indian", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-062"
+steps = [
+  { do = "complete", text = "Sometimes as many as three", n_predict = 8, reply = " cubs, attended by their mother, make their appearance. Visitors never tire of watching the antics of these little balls of fur as they" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " frolic and play. An", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-063"
+steps = [
+  { do = "complete", text = "Pressure and heat changed", n_predict = 8, reply = " the rocks, especially the sedimentary rocks, which became harder and tougher. Shale changed progressively into slate and phyllite." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " All of these rocks are found in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-064"
+steps = [
+  { do = "complete", text = "For persons desiring to", n_predict = 8, reply = " spend less time en route to the park, fast air service is available to Fresno, Calif. This is furnished by the United Air" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Lines on their Seattle to", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-065"
+steps = [
+  { do = "complete", text = "The monster mountain", n_predict = 8, reply = " mass, of which Mount Lyell, 13,090 feet high, is the chief, lies on the eastern boundary of the park." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " It may be reached by trail from", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-066"
+steps = [
+  { do = "complete", text = "The restoration of", n_predict = 8, reply = " Congress Hall at Sixth Street brought into sharp contrast the condition of the Supreme Court building (Old City Hall) at Fifth Street. For" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " many years the American Institute of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-067"
+steps = [
+  { do = "complete", text = "Here and there in", n_predict = 8, reply = " sparkling beauty are exquisite miniatures of Niagaras, Gardens of Eden, cotton blossoms, forests, and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " castles. A number of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-068"
+steps = [
+  { do = "complete", text = "Before the day of", n_predict = 8, reply = " automobiles, all the peoples who traveled through Big Bend routed their trails from water to water. On the way to Oak Spring" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " you can sit in the shade", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-069"
+steps = [
+  { do = "complete", text = "Along with the introduction", n_predict = 8, reply = " of turbines came an innovation in the fuel that powered them. During the 1890s oil was introduced, used in combination" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " with coal. By 1910", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-070"
+steps = [
+  { do = "complete", text = "Located in southern", n_predict = 8, reply = " Oregon, on the crest of the lofty Cascade Range, Crater Lake National Park has a high place among the Nation's most" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " scenic wonderlands. It is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-071"
+steps = [
+  { do = "complete", text = "A limestone, long", n_predict = 8, reply = " ago altered to marble, is the soluble rock in which the passageways were formed. The caves offer outstanding underground beauty along" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " a route which brings visitors past their", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-072"
+steps = [
+  { do = "complete", text = "The yard was also", n_predict = 8, reply = " stripped of much of its equipment and ordered to sell the vessels in ordinary. Repair work fell to an all-time low: between the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 1883 docking of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-073"
+steps = [
+  { do = "complete", text = "Since coherent light", n_predict = 8, reply = " is something new, we can do things to matter that have not been done before, and see how it reacts. The laser is being used to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " investigate many problem areas in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-074"
+steps = [
+  { do = "complete", text = "Many early accounts attest", n_predict = 8, reply = " to the extent and scale of the Cape's original woodlands. Even at Provincetown, which must have always been the most barren area of the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Outer Cape, the Pilgrim", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-075"
+steps = [
+  { do = "complete", text = "The most obvious and best", n_predict = 8, reply = " way out of this difficulty is to raise the operating frequencies into the higher frequency bands. There are two reasons for this. First, it is clear that the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " wider the frequency band (the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-076"
+steps = [
+  { do = "complete", text = "The turbulent streams", n_predict = 8, reply = " which deposited the Runningwater Formation were flowing off newly uplifted land to the west. This was the beginning of the most recent major" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " uplift of the Rocky", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-077"
+steps = [
+  { do = "complete", text = "Shortly after the", n_predict = 8, reply = " camels were buried there was a brief period of erosion and then the Marsland Formation began to be deposited. Named for a little" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " village east of Agate,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-078"
+steps = [
+  { do = "complete", text = "During construction of the State", n_predict = 8, reply = " House the old custom of \"raising feasts\" was followed. When the main timbers in a building were raised, a sumptuous" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " feast was given for the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-079"
+steps = [
+  { do = "complete", text = "After the visitor has recovered", n_predict = 8, reply = " from his first shock of astonishment - for it is no less - at the beauty of the Valley, inevitably he wonders how nature" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " made it. How did it happen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-080"
+steps = [
+  { do = "complete", text = "The Yosemite", n_predict = 8, reply = " Valley was discovered in 1851 as an incidental result of the effort to settle Indian problems which had arisen in that region." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Dr. L. H.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-081"
+steps = [
+  { do = "complete", text = "All of these", n_predict = 8, reply = " plodding, grunting, gobbling creatures were kept in order with the help of one or two good dogs. If a" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " hunter's dogs were", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-082"
+steps = [
+  { do = "complete", text = "MOUNTAIN", n_predict = 8, reply = " BUCKWHEAT (Polygonum bistortoides). Although this flower is not especially attractive, its abundance in mountain" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " meadows gives it importance among the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-083"
+steps = [
+  { do = "complete", text = "As much as the", n_predict = 8, reply = " pioneers drew on Indian experience, they also depended on their own resourcefulness. One skill which the early settlers brought with them" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " into the Smoky Mountains involved", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-084"
+steps = [
+  { do = "complete", text = "Changing environmental conditions were", n_predict = 8, reply = " pushing Palaeocastor toward extinction in the Early Miocene. The disappearance of that ancient beaver, while not unusual, presents a" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " problem for the careless observer who", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-085"
+steps = [
+  { do = "complete", text = "Church missions and their", n_predict = 8, reply = " attendant schools were established. As early as 1801, members of the Society of United Brethren set up a station of missionaries at" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " a north Georgia site called Spring", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-086"
+steps = [
+  { do = "complete", text = "Through the use of powerful", n_predict = 8, reply = " snow plows Crater Lake National Park has been made accessible throughout the year over the Klamath and Medford approach roads. This is possible through" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the cooperation of the State highway", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-087"
+steps = [
+  { do = "complete", text = "Bears, while they", n_predict = 8, reply = " may be seen by the keen observer in many parts of the park, are most numerous around Park Headquarters and may be seen at almost any hour" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of the day foraging in the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-088"
+steps = [
+  { do = "complete", text = "The traveler swings", n_predict = 8, reply = " from the Tuolumne Meadows around Johnson Peak to Lyell Fork and turns southward up its valley. Huge Kuna Crest" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " borders the trail's left", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-089"
+steps = [
+  { do = "complete", text = "The trail steeply", n_predict = 8, reply = " ascends a slope of broken, fallen columns, weaving among the immense rock slabs like a mouse-run in a boulder field. I am" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " surprised to see a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-090"
+steps = [
+  { do = "complete", text = "The daily routines of", n_predict = 8, reply = " the other herds of grass- and leaf-eating animals generally follow somewhat different patterns from that of the rhinos. Of them, only the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " piglike oreodons", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-091"
+steps = [
+  { do = "complete", text = "A 7 weeks'", n_predict = 8, reply = " course in field study of Sierra Nevada natural history is offered by the Yosemite educational staff to students who have completed at least" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 2 years of college work.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-092"
+steps = [
+  { do = "complete", text = "Glacier Point Hotel.", n_predict = 8, reply = " - On the Valley rim. European plan. Open approximately June to September. The main building has accommodations for 150 guests in rooms with or" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " without bath and meals are served", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-093"
+steps = [
+  { do = "complete", text = "The occupation of Philadelphia by", n_predict = 8, reply = " the British had been a period of distress not only for the American cause but for the State House as well. The building had first been used as" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " quarters for British troops.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-094"
+steps = [
+  { do = "complete", text = "Each kind of oscillator", n_predict = 8, reply = " has some limit to the frequencies at which it can operate. The three-element electron tube has been successfully developed to oscillate at frequencies up to," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " but not including, the vibration", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-095"
+steps = [
+  { do = "complete", text = "Female hormones", n_predict = 8, reply = " in microgram amounts accelerate fattening of cattle and sheep. Before this method can be used on animals for human consumption, however, it must be" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " determined that no possible human", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-096"
+steps = [
+  { do = "complete", text = "Still another important field of", n_predict = 8, reply = " application is that of communications. Perhaps because it is less spectacular than burning holes in razor blades, we haven't heard as much" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " about it. Yet there are probably", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-097"
+steps = [
+  { do = "complete", text = "Why the interest in the", n_predict = 8, reply = " laser for communications? In a recent experiment all seven of the New York TV channels were transmitted over a single laser beam. In" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " terms of telephone", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-098"
+steps = [
+  { do = "complete", text = "Beneath the", n_predict = 8, reply = " expanding population of stars, I return to the comfort of hot coffee and the confines of my own world. For now, I am content with the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " memory of eagle and falcon.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-099"
+steps = [
+  { do = "complete", text = "Howard pointed to his", n_predict = 8, reply = " unbroken ranks and told Morgan that soldiers who retreated in that kind of order were not beaten. Morgan agreed and told him to stay with the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " men and he would ride back and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-100"
+steps = [
+  { do = "complete", text = "Many towns claim many associations", n_predict = 8, reply = " with the Pilgrims, and Truro can certainly claim its own. Myles Standish and a small Mayflower group discovered a basket of corn" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " that had been buried by Indians on", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-101"
+steps = [
+  { do = "complete", text = "GLACIER", n_predict = 8, reply = " LILY (Erythronium grandiflorum). This plant is similar, except that the flowers are yellow and slightly" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " smaller. It blooms earlier", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-102"
+steps = [
+  { do = "complete", text = "E. W.", n_predict = 8, reply = " SEABROOK HULL is an experienced writer and editor in technical and engineering fields. He is the author of The Bountiful Sea, published in" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 1964 by", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-103"
+steps = [
+  { do = "complete", text = "Color an outstanding character", n_predict = 8, reply = " of Crater Lake. - The color of Crater Lake is generally recognized as the most attractive feature of this region. Among spectacular lakes" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of the world there are none in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-104"
+steps = [
+  { do = "complete", text = "The sturgeon", n_predict = 8, reply = " used to populate the Snake in what are now park waters, but the erection of more than 20 hydroelectric and irrigation" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " dams downstream so changed the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-105"
+steps = [
+  { do = "complete", text = "Measuring age by", n_predict = 8, reply = " one of the long-lived radioisotopes requires a closed system. Usually this is some kind of crystal formed in a period of time that" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is short, compared to the time", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-106"
+steps = [
+  { do = "complete", text = "Accommodations", n_predict = 8, reply = " in Yosemite National Park offer a complete range from free public camp grounds to the highest class of hotel service. At all units except" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " housekeeping there is a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-107"
+steps = [
+  { do = "complete", text = "And accounts of these experiences", n_predict = 8, reply = " were related in a language that was part of the mountaineer's unique heritage. That language revealed a great deal about" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the people; it was strong and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-108"
+steps = [
+  { do = "complete", text = "In addition, most", n_predict = 8, reply = " plains animals contend with the semi-arid conditions of their environment by making efficient use of available moisture. Pronghorn, prairie" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " dogs, and kangaroo", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-109"
+steps = [
+  { do = "complete", text = "Samuel Cochran,", n_predict = 8, reply = " a longtime employee at Charlestown, recalled later in life that when he arrived at the yard as a young man during the Civil War \"the majority" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of the men employed were ship", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-110"
+steps = [
+  { do = "complete", text = "This \"Understanding the", n_predict = 8, reply = " Atom\" series of semi-technical lecture films is designed for inclusion in a high school senior-level chemistry or physics course, or it could" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " be used as an introductional unit", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-111"
+steps = [
+  { do = "complete", text = "Please read Bear Warning under", n_predict = 8, reply = " Backcountry Basics. Pets are not permitted on trails or in the backcountry. Most valley trails are open by early June. Highcountry" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " trails may remain closed by snow", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-112"
+steps = [
+  { do = "complete", text = "Physicists", n_predict = 8, reply = " welcomed the neutron as a bullet that could strike any nucleus, unopposed by electric repulsion. During the middle" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 1930s, a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-113"
+steps = [
+  { do = "complete", text = "Wawona Hotel.", n_predict = 8, reply = " - Twenty-seven miles from Yosemite Valley, near the Mariposa Grove of Big Trees. American and European plans." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Open approximately May to October. A", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-114"
+steps = [
+  { do = "complete", text = "The ocean is", n_predict = 8, reply = " constantly in motion - not just in the waves and tides that characterize its surface but in great currents that swirl between continents, moving" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " (among other things) great", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-118"
+steps = [
+  { do = "complete", text = "So complicated an", n_predict = 8, reply = " undertaking as the building of a warship required an array of specialized occupations falling under the general label of \"mechanics\": carpenters," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " sawyers, joiners,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-121"
+steps = [
+  { do = "complete", text = "SLOUGH:", n_predict = 8, reply = " A channel of slow-moving water in coastal marshland. The Shark River Slough and Taylor Slough are the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " main channels where the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-122"
+steps = [
+  { do = "complete", text = "The Cherokee", n_predict = 8, reply = " Boys' Club, a nonprofit organization incorporated in 1964, has improved the quality of life within the Qualla" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Boundary. The club's", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-123"
+steps = [
+  { do = "complete", text = "In cases like this,", n_predict = 8, reply = " one tries to find some other method to check the results in an independent way. After many attempts it was discovered that the same rock strata dated" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " by potassium-argon", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-124"
+steps = [
+  { do = "complete", text = "The Park Regulations are", n_predict = 8, reply = " designed for the protection of the natural features and scenery as well as for the comfort and convenience of visitors. The following synopsis is for the general" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " guidance of visitors, who", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5e-125"
+steps = [
+  { do = "complete", text = "Salt water borders the", n_predict = 8, reply = " Olympic Peninsula on three sides. Lowland on the south completes the isolation of the mountains. From atop some mountain peaks" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " one can see the Olympic", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-001"
+steps = [
+  { do = "complete", text = "The University of Miami has", n_predict = 8, reply = " successfully developed two methods for determining the ages of successive layers of deep ocean sediments based on the relative abundances of natural" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " radioelements, and thereby has established", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-002"
+steps = [
+  { do = "complete", text = "A visit to Olympic", n_predict = 8, reply = " is not complete without at least one trip into the high country. Aside from the numerous trails that lead up into the mountains, there are two high" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " country areas that may be reached by", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-003"
+steps = [
+  { do = "complete", text = "It would be difficult to", n_predict = 8, reply = " find a reason why anyone would really have to know the answers to these questions, yet they have been asked over and over again since the dawn of human" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " society. The records of every", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-004"
+steps = [
+  { do = "complete", text = "In 1803,", n_predict = 8, reply = " Abraham Enloe and his family moved up from South Carolina and joined the growing families of Mingus and Hughes. Enloe chose land" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " directly across the river from John", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-005"
+steps = [
+  { do = "complete", text = "Throughout the world,", n_predict = 8, reply = " more people are using more water for more purposes than ever before. Many areas of the world, including some that are densely populated, have been parched" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " since the dawn of history. In", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-006"
+steps = [
+  { do = "complete", text = "The Spanish-American War", n_predict = 8, reply = " broke this pattern, making Charlestown once again a repair yard. Besides the new warships the United States was trying out against the Spanish navy," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " there was also the \"mosquito", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-007"
+steps = [
+  { do = "complete", text = "QUEENCUP", n_predict = 8, reply = " BEADLILY (Clintonia uniflora). The hiker will find this attractive plant in flower at middle elevations," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mostly in the Canadian zone.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-008"
+steps = [
+  { do = "complete", text = "SUBALPINE", n_predict = 8, reply = " LUPINE (Lupinus subalpinus). Early in July the mountain meadows become ornamented with large patches of this" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " blue-flowered plant. Its", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-009"
+steps = [
+  { do = "complete", text = "The representative of the National", n_predict = 8, reply = " Park Service in immediate charge of Yosemite National Park is the superintendent, C. G. Thomson, whose office is located" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " in the Administration Building in the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-010"
+steps = [
+  { do = "complete", text = "The grass that", n_predict = 8, reply = " flourished on Tornillo Flat in its heyday was a very good clump-forming grass called tobosa. To" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the first settlers it looked as", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-011"
+steps = [
+  { do = "complete", text = "The Hallway, a", n_predict = 8, reply = " gorge 125 feet deep cut through pumice material by stream erosion, is located on a tributary to Castle Creek just" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " north of the White Horse", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-012"
+steps = [
+  { do = "complete", text = "The first traces of man", n_predict = 8, reply = " on the earth are dated at about one and three-quarter million years ago. Plant life then was very much like plant life today, but the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " animal population was quite different.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-013"
+steps = [
+  { do = "complete", text = "Such a helpful genie", n_predict = 8, reply = " exists as the radioactive atom: he is invisibly small, obedient, transportable, digestible, immune to fire," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " flood, or famine,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-014"
+steps = [
+  { do = "complete", text = "The trunk of the", n_predict = 8, reply = " western redcedar commonly tapers rapidly from a swollen and sometimes fluted base. Its bark is thin, fibrous, and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " stringy. The foliage", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-015"
+steps = [
+  { do = "complete", text = "Dr. Craven worked", n_predict = 8, reply = " during World War II for the Manhattan Project, which built the first atomic bomb. He earned bachelor's and graduate degrees at the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " University of North Carolina, and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-016"
+steps = [
+  { do = "complete", text = "To answer these questions,", n_predict = 8, reply = " scientists need some kind of miniature genie, one who will shout at the proper moment, \"I'm here!\" When the root" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " has reached the fertilizer or", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-017"
+steps = [
+  { do = "complete", text = "Democracy was the", n_predict = 8, reply = " keynote of the Cherokee Nation. \"White\" chiefs served during peacetime; \"Red\" chiefs served in time of war." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Priests once formed a special", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-018"
+steps = [
+  { do = "complete", text = "Superstition, combined", n_predict = 8, reply = " with Indian tradition, led to a strangely exact form of medicine. One recipe for general aches and pains consisted of star root," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " sourwood, rosemary,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-019"
+steps = [
+  { do = "complete", text = "The meadow across the", n_predict = 8, reply = " river is a solid yellow of blooming spurge. In contrast, the ground on the Monument side of the river presents only a few isolated" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " plants, and they are", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-020"
+steps = [
+  { do = "complete", text = "Trailhead parking", n_predict = 8, reply = " areas are patrolled regularly, but in recent years theft from cars parked overnight has become more common. Leave nothing of value visible" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " in your car and thoroughly lock up", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-021"
+steps = [
+  { do = "complete", text = "In time, the", n_predict = 8, reply = " harshness of the frontier softened a bit. Towns and cities replaced crude settlements and provided secure bases from which to look out at" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the wonders of the land.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-022"
+steps = [
+  { do = "complete", text = "In order to evaluate the", n_predict = 8, reply = " effects of these materials in the ocean environment, it is necessary to know many things. Just how much radiation is introduced? In what form?" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Where geographically? How are", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-023"
+steps = [
+  { do = "complete", text = "Angling amid scenes of", n_predict = 8, reply = " towering, multicolored cliffs in heavily trout-stocked waters of deepest blue is an experience long to be remembered." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Trout bite readily in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-024"
+steps = [
+  { do = "complete", text = "The rocks of the region", n_predict = 8, reply = " are complexly folded, faulted, and metamorphosed shales, sandstones, and minor bodies of limestone, intruded" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " by vast amounts of basic igneous", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-025"
+steps = [
+  { do = "complete", text = "As the day wears", n_predict = 8, reply = " on, the herd leaves the river and feeds on the leaves and stems of scattered trees and willow thickets along the river. When" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " twilight comes, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-026"
+steps = [
+  { do = "complete", text = "Most anglers are after", n_predict = 8, reply = " the blue, channel, and flathead catfish. The blue and flathead are favored food fish. The longnose gar may reach" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " over a meter (4 feet)", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-027"
+steps = [
+  { do = "complete", text = "Though unknown to people", n_predict = 8, reply = " generally, this superb Yosemite country north of the Valley has been the haunt for many years of the confirmed mountain lovers of the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Pacific coast. It has", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-028"
+steps = [
+  { do = "complete", text = "The museum grounds have recently", n_predict = 8, reply = " been beautified by plantings of native wild flowers and shrubs, a project made possible by a gift from Marjorie Montgomery Ward." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Flower lovers will find this", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-029"
+steps = [
+  { do = "complete", text = "The National Park Service", n_predict = 8, reply = " maintains extensive camp grounds in Yosemite Valley and at Glacier Point, Mariposa Grove, and Tuolumne Meadows," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " for the use of which no charge", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-030"
+steps = [
+  { do = "complete", text = "In the years", n_predict = 8, reply = " 1958 and 1959 more than two billion screwworm flies were deliberately released from airplanes over" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the entire state of Florida and parts", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-031"
+steps = [
+  { do = "complete", text = "Here is the cleverly", n_predict = 8, reply = " constructed nest of a gray wood rat. And there, crouched beneath a bush like some storybook monster is an enormous spiny" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " lizard. Rosy and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-032"
+steps = [
+  { do = "complete", text = "In its new role as", n_predict = 8, reply = " manufacturing center, the yard kept the ropewalk, rigging loft, and sail loft open. The forge began producing chain and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " anchors for the new steel", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-033"
+steps = [
+  { do = "complete", text = "In order to satisfy the", n_predict = 8, reply = " requirements for these and other applications, the AEC has begun developing a series of compact and highly reliable isotope power devices that are" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " designed to be economically", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-034"
+steps = [
+  { do = "complete", text = "Scientists are already beginning", n_predict = 8, reply = " to implant small sea floor laboratories. In the future, when large permanent undersea installations for scientific investigation, mining, or fish" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " farming become a reality, nuclear", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-035"
+steps = [
+  { do = "complete", text = "Roads within the park", n_predict = 8, reply = " are designed for scenic driving, so stay within the speed limits and be alert for slow vehicles and for others exiting and entering. Pull off the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " roads or park only at designated", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-036"
+steps = [
+  { do = "complete", text = "OREGON", n_predict = 8, reply = " OXALIS (Oxalis oregana). This small, delicate, white-flowered plant, has leaves that resemble a" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " three-leaf clover. It", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-037"
+steps = [
+  { do = "complete", text = "This process continues as the", n_predict = 8, reply = " photons are reflected back and forth between the ends of the crystal. (We might think of lone soldiers falling into step with a column of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " marching men.) The beam", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-038"
+steps = [
+  { do = "complete", text = "TIGER LILY", n_predict = 8, reply = " (Lilium columbianum) is a tall, leafy plant of the rich meadows that bears from two to many large," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " orange, brown-spotted", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-039"
+steps = [
+  { do = "complete", text = "Before you reach the limit", n_predict = 8, reply = " of the fresh-water marsh you will come to a side road leading to Mahogany Hammock. (A good foot trail makes it easy to" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " explore this hardwood jungle", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-040"
+steps = [
+  { do = "complete", text = "From a tall pine", n_predict = 8, reply = " upslope, a red squirrel chatters with indignation at discovering my intrusion into its domain. The bell-like song of a" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " rock wren answers from an", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-041"
+steps = [
+  { do = "complete", text = "To speak of history in", n_predict = 8, reply = " Wyoming is to speak of a mere hundred years. Events in the settlement are so recent that many residents can recite them as part of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " their family history. Before that", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-042"
+steps = [
+  { do = "complete", text = "The physically unstable", n_predict = 8, reply = " radioactive atom behaves chemically exactly like its stable counterpart until the instant it emits its radiation and becomes stable. For example, radioactive" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " phosphorus behaves,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-043"
+steps = [
+  { do = "complete", text = "Bears frequent valley", n_predict = 8, reply = " bottoms and other lowland areas during late autumn, winter, and spring and may be seen along streams during salmon runs. Apparently," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " bears in the Olympics", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-044"
+steps = [
+  { do = "complete", text = "Spring in Yosemite", n_predict = 8, reply = " is most refreshing and exhilarating. It rarely rains and is seldom even cloudy. The falls are at their best; the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " azalea bushes, which grow", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-045"
+steps = [
+  { do = "complete", text = "Projecting ourselves back those", n_predict = 8, reply = " 20 millions of years, we find ourselves in a landscape filled with animals. Some of the animals are not much different from those living today, but others" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " are so bizarre that you", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-046"
+steps = [
+  { do = "complete", text = "A few days later,", n_predict = 8, reply = " these men met Thomas Sumter, a former colonel in the South Carolina Continentals. He had fled to western South Carolina after the British" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " burned his plantation. The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-047"
+steps = [
+  { do = "complete", text = "Formation of the", n_predict = 8, reply = " crater by collapse was first proposed by J. S. Diller of the United States Geological Survey. Diller's explanation" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " differs from that of Williams", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-048"
+steps = [
+  { do = "complete", text = "As a consequence of these", n_predict = 8, reply = " happy circumstances, the study of uranium and lead has contributed a great deal to understanding the earth's history and the processes that go" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " on inside it. F.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-049"
+steps = [
+  { do = "complete", text = "Automobile stages from", n_predict = 8, reply = " Merced to Yosemite Valley are operated every day of the year. In summer, stages leave Fresno and Stockton for Yosemite" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Valley, the service being available", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-050"
+steps = [
+  { do = "complete", text = "All hikers are", n_predict = 8, reply = " warned to stay on designated trails - do not take short cuts across zigzags; you may dislodge rocks that will" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " injure someone below. On the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-051"
+steps = [
+  { do = "complete", text = "Oddly enough,", n_predict = 8, reply = " the first railroad advertisements enticed Cape Codders to Boston, rather than the reverse. But it was not long before the \"fashionable" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " world\" began to discover the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-052"
+steps = [
+  { do = "complete", text = "The trail emerges from", n_predict = 8, reply = " the deep north-slope forest, runs parallel to the visitor center access road for a short distance, and ends at the parking lot." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The glare of afternoon", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-053"
+steps = [
+  { do = "complete", text = "Only four monitors were", n_predict = 8, reply = " built by navy shipyards, but officers considered them the best produced during the war. Monadnock, a double-turreted" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " monitor built at Charlestown,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-054"
+steps = [
+  { do = "complete", text = "In this period the yard", n_predict = 8, reply = " specialized in the smaller battleships and the newest type of warship: destroyers. These fast, versatile ships had evolved from British" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " \"torpedo boat destroyers\"", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-055"
+steps = [
+  { do = "complete", text = "Even before the first hint", n_predict = 8, reply = " of light, robins had begun to sing softly. In these unhurried morning songs they prove themselves thrushes. With the increasing light," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the growing blend of wren,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-056"
+steps = [
+  { do = "complete", text = "The fission clock", n_predict = 8, reply = " method works this way: A cleavage face or a polished surface of a crystal or glass fragment is etched with a suitable solvent." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Different acids work best", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-057"
+steps = [
+  { do = "complete", text = "During the early", n_predict = 8, reply = " 1920s a number of investigators, including Harkins in the United States, Orme Masson in Australia, and Rutherford and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " his assistant James Chadwick in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-058"
+steps = [
+  { do = "complete", text = "An ingenious reverse", n_predict = 8, reply = " twist of induced mutation is being applied in the field of plant diseases. While some scientists are irradiating seeds and plants in" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " an effort to obtain disease-resistant", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-059"
+steps = [
+  { do = "complete", text = "At this time the square", n_predict = 8, reply = " contained the State House, with its wings and wooden sheds, and a small wooden platform erected in 1768. The latter was" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " constructed at the instigation", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-060"
+steps = [
+  { do = "complete", text = "With radioactive calcium", n_predict = 8, reply = " in a steer's diet (or injected into the blood), scientists can quickly tell how much of the excreted calcium comes" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " from the animal's blood and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-061"
+steps = [
+  { do = "complete", text = "Early fall, just as", n_predict = 8, reply = " the range begins to brown, is perhaps a perfect time to be at Devils Tower. The park is uncrowded after Labor Day. Protected" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " meadows are still green.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-062"
+steps = [
+  { do = "complete", text = "Before continuing on around", n_predict = 8, reply = " the circuit of Tower Trail, I stop at the visitor center for water. Beside the fountain sits an old man, leaning his" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " chin and hands on a cane", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-063"
+steps = [
+  { do = "complete", text = "More than the higher level", n_predict = 8, reply = " of general activity and the large numbers of workers (around 36,000 at this point), it was the volume of new construction that" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " characterized the wartime yard.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-064"
+steps = [
+  { do = "complete", text = "Thus after independence the", n_predict = 8, reply = " Mediterranean trade had been virtually closed to the United States. There was much unresolved debate about the problem, but when the pirates" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " spilled out into the Atlantic in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-065"
+steps = [
+  { do = "complete", text = "One of the greatest", n_predict = 8, reply = " puzzles to be solved by physicists arose from the work of geologists. When it became clear that coal and other fossil remains" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of living things date from many", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-066"
+steps = [
+  { do = "complete", text = "During the summer of", n_predict = 8, reply = " 1935, ranger naturalists discovered many small fumaroles near the top of the gray tuff and ash deposits of Wheeler Creek" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Canyon. Some of them", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-067"
+steps = [
+  { do = "complete", text = "The waters from the western", n_predict = 8, reply = " slopes of Lyell and Maclure find their way, through many streams and many lakelets of splendid beauty, into two lakes which are" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the headwaters of the famous", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-068"
+steps = [
+  { do = "complete", text = "He could even take some", n_predict = 8, reply = " of the emitted radiation and feed it back into the device to stimulate additional molecules, thereby creating an oscillator. This feedback arrangement, he" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " knew, could be carried out", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-069"
+steps = [
+  { do = "complete", text = "The joule is a", n_predict = 8, reply = " unit of energy and can be thought of as the total capacity to do work. One joule is equivalent to 1 watt-second, or" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " 1 watt applied for 1", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-070"
+steps = [
+  { do = "complete", text = "With agricultural products stored", n_predict = 8, reply = " dry, such as grain, tobacco, and wool, the chief agents of damage are not microbes, but insects. The" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " loss of stored field crops caused", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-071"
+steps = [
+  { do = "complete", text = "During the winter months visitors", n_predict = 8, reply = " may obtain the latest accurate information on the snow conditions and winter sports at the automobile association offices. Visit the quaint old town of Mariposa," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " center of the gold rush in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-072"
+steps = [
+  { do = "complete", text = "Natural disasters such", n_predict = 8, reply = " as hurricanes can also bring about great changes in the mangrove ecosystem. Yet biologists do not necessarily view the destruction of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mangroves by hurricanes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-073"
+steps = [
+  { do = "complete", text = "Keep in mind that all", n_predict = 8, reply = " species in the national parks are protected by law. Most wild animals are harmless as long as they are not molested. If you encounter" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " an animal you aren't sure", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-074"
+steps = [
+  { do = "complete", text = "It is probable that most", n_predict = 8, reply = " people who thought about this question at all during the next two thousand years answered the last question in the negative. The prevailing notion was that matter was" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " continuous, with no theoretical limit", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-075"
+steps = [
+  { do = "complete", text = "Work such as this has", n_predict = 8, reply = " emphasized the difficulty in making meaningful measurements of man-made radiation in the ocean. One problem is to separate the artificially produced radiation" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " from the natural radiation, namely that", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-076"
+steps = [
+  { do = "complete", text = "From my campsite along", n_predict = 8, reply = " the Belle Fourche - this narrow, meandering river the French fur trappers named \"the beautiful branch\" - I listen to the first" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " sounds of the day.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-077"
+steps = [
+  { do = "complete", text = "Groceries, cold", n_predict = 8, reply = " drinks, camping supplies, and film can be bought at the Basin, Rio Grande Village, Castolon, and Panther" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Junction. There is a gift", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-078"
+steps = [
+  { do = "complete", text = "During the next 25", n_predict = 8, reply = " years the Northwest Coast, including that of the Olympic Peninsula, was widely explored and mapped by Spaniards, Englishmen," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " and Americans. The Spaniards", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-079"
+steps = [
+  { do = "complete", text = "The town of Brewster", n_predict = 8, reply = " is on the sheltered Cape Cod Bay side of the upper arm where the trees grow taller and the grass thicker than they do between" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Eastham and Provincetown.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-080"
+steps = [
+  { do = "complete", text = "Archeologists now", n_predict = 8, reply = " believe that the Cape Cod Indians may have practiced a form of low-level woodland management, burning underbrush, or wooded" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " ridges, to provide browse", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-081"
+steps = [
+  { do = "complete", text = "A more complete record is", n_predict = 8, reply = " found in the river terraces of major streams, the North Platte to the south and the White and Cheyenne Rivers to the north. These" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " terraces tell the story of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-082"
+steps = [
+  { do = "complete", text = "By 1918", n_predict = 8, reply = " some 10,000 skilled workers, laborers, and clericals worked at Charlestown. Reflecting the growth of the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " labor movement over the last three", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-083"
+steps = [
+  { do = "complete", text = "The last house on the", n_predict = 8, reply = " loop road is the Carter Shields place, a one-story log house with loft. This cabin is about the average size of Smokies" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " cabins, but it is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-084"
+steps = [
+  { do = "complete", text = "GRAY JAY", n_predict = 8, reply = " - a usually silent, gray bird with a whitish area on top of the head and a black patch behind the white. It is a little larger" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " than a robin. This", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-085"
+steps = [
+  { do = "complete", text = "What happens to the missing", n_predict = 8, reply = " atomic weight of 0.0302? Physicists now realize that, as postulated in Einstein's formula, it" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " must be converted into energy! The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-086"
+steps = [
+  { do = "complete", text = "The shrill note of", n_predict = 8, reply = " the cony or pika may often be heard on rocky slopes, but, unless he moves, it is almost impossible to discover him because of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " his wonderful protective coloration.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-087"
+steps = [
+  { do = "complete", text = "A particularly rich vein", n_predict = 8, reply = " of the Cape's creative activity has been the literary treatment of the landscape itself. Thoreau's Cape Cod (1864)" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " was the first recognized classic of this", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-088"
+steps = [
+  { do = "complete", text = "The cypress heads sometimes", n_predict = 8, reply = " serve as alligator holes, where the big reptiles and other aquatic animals are able to survive dry periods. As you drive along the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " park road, stop and examine these", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-089"
+steps = [
+  { do = "complete", text = "In summer, deer", n_predict = 8, reply = " prefer the upper Hudsonian zone, where forest and meadow mingle to provide both nutritious food and nearby secluded shelter." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Hurricane Ridge and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-090"
+steps = [
+  { do = "complete", text = "Some claims have been made", n_predict = 8, reply = " that radiation can stimulate plant growth, germination, earlier maturity, and so on. Similar benefits are sometimes claimed for human health. These allegations" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " are almost never proved in reputable", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-091"
+steps = [
+  { do = "complete", text = "In the course of", n_predict = 8, reply = " Dr. Gabor's experiments, however, he did manage to make a special kind of picture, using coherent light, which he" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " called a hologram. He derived", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-092"
+steps = [
+  { do = "complete", text = "Just off Little", n_predict = 8, reply = " River Road between Sugarlands and Tremont is Little Greenbrier School (see pages 85 and 144). In" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the summer an interpreter often is on", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-093"
+steps = [
+  { do = "complete", text = "So why, after his", n_predict = 8, reply = " exploits aboard Constitution, when another ship command and the chance for further glory were his for the asking, did Bainbridge return" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " to Charlestown? Because", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-094"
+steps = [
+  { do = "complete", text = "With the flow of", n_predict = 8, reply = " men, money, and supplies from France, the war was brought to a virtual conclusion at Yorktown, Va., in 1781." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When Washington's", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-095"
+steps = [
+  { do = "complete", text = "Beginning in", n_predict = 8, reply = " 1853, the civilian shipyard workers living in surrounding communities, primarily Charlestown, assembled each morning to the ringing of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the bell atop the octagonal", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-096"
+steps = [
+  { do = "complete", text = "The presence of a", n_predict = 8, reply = " radioactive isotope can be detected by instruments like the familiar Geiger counter; for this reason isotopes make wonderful tracers. These telltale" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " atoms, which, in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-097"
+steps = [
+  { do = "complete", text = "Perhaps it was during the", n_predict = 8, reply = " last Ice Age that Indians drifted from Asia to this continent across what was then a land passage through Alaska's Bering Strait." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Finding and settling various regions", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-098"
+steps = [
+  { do = "complete", text = "The main source", n_predict = 8, reply = " of livelihood still is fishing. The Indians prefer to use dug-out canoes, but now these are usually propelled by" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " outboard motors. Nearly", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-099"
+steps = [
+  { do = "complete", text = "The ocean's", n_predict = 8, reply = " depth ranges from 600 feet or less above continental shelves to more than 35,000 feet at the Marianas" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Trench. The mean depth", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-100"
+steps = [
+  { do = "complete", text = "Several kilometers south of", n_predict = 8, reply = " Agate, the Sheep Creek Formation was laid down during the Middle and Late Miocene. The appearance of the grazing horse" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Merychippus in these", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-101"
+steps = [
+  { do = "complete", text = "The lower South became the", n_predict = 8, reply = " decisive theatre of the Revolutionary War. After the struggle settled into stalemate in the north, the British mounted their second campaign to conquer the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " region. British expeditionary forces captured", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-102"
+steps = [
+  { do = "complete", text = "Seldom has there been", n_predict = 8, reply = " a better example of the difference between the professional and the amateur soldier. In his letters urging militiamen to join him, Morgan had warned them" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " against the futility of fighting", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-103"
+steps = [
+  { do = "complete", text = "The park abounds with", n_predict = 8, reply = " the smaller game species that are of great interest to the visitor because of their friendly inquisitiveness. Members of the squirrel family have" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " learned that they will not be", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-104"
+steps = [
+  { do = "complete", text = "In addition to mammals", n_predict = 8, reply = " and birds there are other animals which, though smaller and with less apparent personality, may be equally interesting. They are part of the native wild fauna" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of the park and are accorded", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-105"
+steps = [
+  { do = "complete", text = "At several museums in", n_predict = 8, reply = " this country you can see mounted skeletons of several animals found at Agate, along with Menoceras slabs (sections of rock with the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " bones still imbedded)", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-106"
+steps = [
+  { do = "complete", text = "Lasing begins when an", n_predict = 8, reply = " excited atom spontaneously emits a photon parallel to the axis of the crystal (b). (Photons emitted" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " in other directions merely pass out of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-107"
+steps = [
+  { do = "complete", text = "And you must check out", n_predict = 8, reply = " when you return. This is the only safety precaution on climbing required by the U.S. Code of Federal Regulations. Depending on your" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mountain climbing experience here and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-108"
+steps = [
+  { do = "complete", text = "Best known of the", n_predict = 8, reply = " glades hammocks is Mahogany Hammock. A boardwalk trail in this lush, junglelike tree island leads past the giant" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mahogany tree for which", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-109"
+steps = [
+  { do = "complete", text = "A select group of", n_predict = 8, reply = " riflemen, considered the best shots in the army, were to advance another hundred yards on both sides of the Green River Road and begin" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " skirmishing with the British as", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-110"
+steps = [
+  { do = "complete", text = "The tepee of", n_predict = 8, reply = " Indian lore did not exist here. The Cherokee house was a rough log structure with one door and no windows. A small hole in the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " bark roof allowed smoke from a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-111"
+steps = [
+  { do = "complete", text = "Do not feed the", n_predict = 8, reply = " prairie dogs or let them get close to you; they carry fleas and they can bite you. Do not chase, harass," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " attempt to catch, or", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-112"
+steps = [
+  { do = "complete", text = "As the idea of environmental", n_predict = 8, reply = " education at Tremont and elsewhere spread by word of mouth, volunteers from across the country arrived and aided those already at work. High school and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " college students participated in and still", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-113"
+steps = [
+  { do = "complete", text = "Local and long-distance", n_predict = 8, reply = " telephone and telegraph service is maintained at the Administration Building in the New Village and at branch offices maintained at The Ahwahnee, Camp Curry," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " and Yosemite", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-114"
+steps = [
+  { do = "complete", text = "SPREADING", n_predict = 8, reply = " PHLOX (Phlox diffusa) is a prickly, mosslike plant that forms cushions or mats on dry," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " gravelly slopes above", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-115"
+steps = [
+  { do = "complete", text = "Take the auto caravan", n_predict = 8, reply = " tour of the Valley floor with your own car, starting from the museum at 9:30 a. m. and 2 p." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " m. A ranger-naturalist", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-116"
+steps = [
+  { do = "complete", text = "Soon it is full", n_predict = 8, reply = " morning with flies biting, lizards scuttling, and butterflies feeding in jackass clover. By noonday" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " a brisk breeze is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-117"
+steps = [
+  { do = "complete", text = "As battlefields go,", n_predict = 8, reply = " this one is fairly plain: a grassy clearing in a scrub-pine forest with no obvious military advantages. There are a thousand meadows like" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " it in upstate South", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-118"
+steps = [
+  { do = "complete", text = "Such are the eastern", n_predict = 8, reply = " cottonwoods with their heart-shaped leaves, the evergreen live oaks and smooth sycamores, the sweet-smelling honey" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " locust and eucalyptus", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-119"
+steps = [
+  { do = "complete", text = "Rocky Mountain National Park", n_predict = 8, reply = " is northwest of Denver and about 3 kilometers (2 miles) west of the community of Estes Park, Colorado. The park is one" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of America's most accessible", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-120"
+steps = [
+  { do = "complete", text = "NO. 8.", n_predict = 8, reply = " PHILADELPHIA (Merchants') EXCHANGE, on the northeast corner of Third and Walnut Streets. Built between" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " 1832 and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-121"
+steps = [
+  { do = "complete", text = "Surgeons have long", n_predict = 8, reply = " wanted a better technique for treating extremely small areas of tissue. A laser beam, focused into a small spot, performs perfectly as a" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " lilliputian surgical", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-122"
+steps = [
+  { do = "complete", text = "Today, standing on the", n_predict = 8, reply = " porch of the visitor center or walking along the path to University and Carnegie Hills, visitors find themselves in the midst of the shortgrass" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " prairie. Five distinctive", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-123"
+steps = [
+  { do = "complete", text = "Summer heat, because of", n_predict = 8, reply = " elevation and dry air, radiates quickly but never becomes stifling. Winds are strong and steady and there is always a danger of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " exposure for those unprepared", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-124"
+steps = [
+  { do = "complete", text = "Thus, while the", n_predict = 8, reply = " incandescent electric bulb is a great advance over fire, it is still a very inefficient source of light. Because" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " it depends upon incandescence,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-125"
+steps = [
+  { do = "complete", text = "The ocean also", n_predict = 8, reply = " invaded parts of the land, creating estuaries and embayments at the mouths of these glacial valleys, such as those at" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Pamet Harbor and Blackfish", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-126"
+steps = [
+  { do = "complete", text = "The ROOSEVELT", n_predict = 8, reply = " ELK is also popularly known as the Olympic elk, because the largest remaining herds of this animal are on the Olympic" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Peninsula. The number", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-127"
+steps = [
+  { do = "complete", text = "Turning animal and", n_predict = 8, reply = " vegetable fibers into cloth necessitated several steps. The fibers had to be washed and then carded, or straightened, with" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " wire-toothed implements.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-128"
+steps = [
+  { do = "complete", text = "Our planet moves in a", n_predict = 8, reply = " certain orbit around the sun. If we attached a large enough rocket to the earth we theoretically could move it closer to or farther away from the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " sun. In the atom, we", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-129"
+steps = [
+  { do = "complete", text = "The commandant's", n_predict = 8, reply = " hilltop house surveyed 25 acres of scattered buildings and grassy tidal flats directly across the \"stream\" (the Charles River) from" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Boston. There was a marine", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-130"
+steps = [
+  { do = "complete", text = "While events of the early", n_predict = 8, reply = " 19th century in the surrounding southland and the nation were moving inexorably toward conflict on bloody battlefields to decide issues which could" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " not or would not be resolved in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-131"
+steps = [
+  { do = "complete", text = "One of the popular", n_predict = 8, reply = " attractions is a launch trip around the lake, leaving the boat landing at 9 o'clock each morning during the travel season. A ranger-naturalist" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " describes to the launch", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-132"
+steps = [
+  { do = "complete", text = "Dryness is a", n_predict = 8, reply = " fact of life in these woodlands. The north-facing slope is densely covered with trees, while the opposite south-facing slope exhibits" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mostly ocotillo and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-133"
+steps = [
+  { do = "complete", text = "Perhaps it was that report", n_predict = 8, reply = " which helped Morgan make his decision. One suspects he almost welcomed the news that the army was, for all practical purposes, trapped and fighting was" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the only alternative. There was enough", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-134"
+steps = [
+  { do = "complete", text = "In 1960", n_predict = 8, reply = " the chairman of the board of a large U. S. corporation made a fundamental policy decision for his company: Since the greatest critical need of man in" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the next decade would be fresh", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-135"
+steps = [
+  { do = "complete", text = "This fundamental truth is now", n_predict = 8, reply = " called the Law of Definite Proportions. Another important principle, called the Law of Multiple Proportions, is illustrated by hydrogen" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " peroxide, which is made", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-136"
+steps = [
+  { do = "complete", text = "For light was indeed found", n_predict = 8, reply = " to be a wave phenomenon, no different in principle from the water waves you have seen a thousand times. If you stand at the seashore," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " you can easily count the number of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-137"
+steps = [
+  { do = "complete", text = "Along its land", n_predict = 8, reply = " edges, the sea is constantly working on the shore - sometimes gently, sometimes violently - breaking down rock cliffs, opening bays and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " harbors, closing channels", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-138"
+steps = [
+  { do = "complete", text = "These many kinds of", n_predict = 8, reply = " rays and waves vary tremendously in the ways they interact with matter. But they are all part of a single family. The only difference among" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " them, as with the colors", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-139"
+steps = [
+  { do = "complete", text = "Farther north a prominent", n_predict = 8, reply = " series of east-west valleys cross the high plains of Wellfleet and Truro, separated by the so-called \"hogback\"" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " hills of Truro. Most", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-140"
+steps = [
+  { do = "complete", text = "At one time to stop", n_predict = 8, reply = " epidemic spread of plant diseases was virtually impossible; farmers had to abandon fields and crops. Such catastrophes caused by" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " microbes have changed the course", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-141"
+steps = [
+  { do = "complete", text = "When such altogether", n_predict = 8, reply = " different techniques give the same number, one can have some confidence that the number is exact. It would be difficult to imagine a disturbance in nature" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " that would cause these unrelated methods", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-142"
+steps = [
+  { do = "complete", text = "Countless stalagmites", n_predict = 8, reply = " and stalactites telling the story of the patience of the ages are seen by visitors during the 2-hour guided trips through the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " caves. Especially", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-143"
+steps = [
+  { do = "complete", text = "Camp Curry Housekeeping", n_predict = 8, reply = " Section. - A section of Camp Curry is devoted to tents arranged and equipped for housekeeping. The tents are permanently erected" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " on frames with board floors and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-144"
+steps = [
+  { do = "complete", text = "Diminutive", n_predict = 8, reply = " alpine creatures aren't seen from a car, but much of the park's wildlife bounty reveals itself to casual" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " observers. The national park tries", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-145"
+steps = [
+  { do = "complete", text = "Scheduled airlines", n_predict = 8, reply = " serve the Jackson Hole Airport, 7 miles north of Jackson on Highway 26, 89, and 191. Denver," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Colorado; Salt Lake City,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-146"
+steps = [
+  { do = "complete", text = "Everglades may not", n_predict = 8, reply = " be our largest national park (that honor belongs to Wrangell-St. Elias in Alaska), but it is certainly the wettest. During" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " and after the rainy season,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-147"
+steps = [
+  { do = "complete", text = "Entering the park from", n_predict = 8, reply = " the northeast, you are on a road traversing the pineland-and-hammock \"ridge.\" This elevated part of the South Florida" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " limestone bedrock, which at", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-148"
+steps = [
+  { do = "complete", text = "Vast areas of the", n_predict = 8, reply = " world are still geologically unexplored. The geologic time scale is still fragmentary and crude. Thousands of important" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " geologic questions remain to be", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-149"
+steps = [
+  { do = "complete", text = "The American scientists present", n_predict = 8, reply = " on that historic December day were part of the tremendous super-secret scientific and industrial complex that bore the unrevealing title Manhattan District." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The United States had been at war", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-150"
+steps = [
+  { do = "complete", text = "Untouched by the", n_predict = 8, reply = " hand of man, except for insect and tree disease control, and carefully guarded against the ravages of fire, the forests of Crater" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Lake form one of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-151"
+steps = [
+  { do = "complete", text = "The mountain people were as", n_predict = 8, reply = " solidly a part of the Smokies as the boulders themselves. These residents of branch and cove, of Medlin and Proctor" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " and all the other tiny settlements", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-152"
+steps = [
+  { do = "complete", text = "Over the crater's", n_predict = 8, reply = " rim, down the trail to the lake, one is attracted to the trailing raspberry (Rubus lasiococcus)," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " clothing the steep banks,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-153"
+steps = [
+  { do = "complete", text = "Pacific Greyhound", n_predict = 8, reply = " Lines, covering the United States, operate super highway motor coaches through Medford and Klamath Falls where connections are made with Crater Lake stages" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " during the travel season. The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-154"
+steps = [
+  { do = "complete", text = "The process called", n_predict = 8, reply = " photosynthesis whereby green plants use energy from the sun to convert simple compounds from air and soil into complex, energy-rich substances has been" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " termed the most important chemical reaction", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-155"
+steps = [
+  { do = "complete", text = "That left cattle as the", n_predict = 8, reply = " only \"gold,\" with their owners ready to fight for what they considered their rights. The puzzling yet invigorating diversity among people is" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " part of the long evolution of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-156"
+steps = [
+  { do = "complete", text = "Another prominent characteristic of the", n_predict = 8, reply = " climate is the mildness of the winters at low elevations. In fact, western Washington is milder in winter than any other" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " section of the continent in the same", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-157"
+steps = [
+  { do = "complete", text = "The proper use of the", n_predict = 8, reply = " room was always a knotty problem. Following the Haviland restoration, the room was rented on occasions for exhibiting paintings and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " sculpture. Its principal", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-158"
+steps = [
+  { do = "complete", text = "One of the first of", n_predict = 8, reply = " the newly discovered electromagnetic radiations to be put to work was the radio wave, which is characterized by long wavelength and low" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " frequency. The low", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-159"
+steps = [
+  { do = "complete", text = "The chief source", n_predict = 8, reply = " of the enormous quantities of energy used daily by modern civilization is fossil fuels in the form of coal, petroleum, and natural" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " gas. Concentrated sources", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-160"
+steps = [
+  { do = "complete", text = "Asa Eldridge", n_predict = 8, reply = " (right) of Yarmouth served as captain of the clipper ship Red Jacket (above) when it set a record crossing from New York to" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Liverpool of 13", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-161"
+steps = [
+  { do = "complete", text = "Of the \"background", n_predict = 8, reply = " radiation\" that has existed since the earth was formed, part comes from cosmic rays (from outer space) and part from radioactive materials in" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the earth itself. One of these", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-162"
+steps = [
+  { do = "complete", text = "The ocean,", n_predict = 8, reply = " by and large, is an opaque fluid through which light travels only a few hundred feet and most other radiant energy not much more than" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " a few yards; yet through this", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-163"
+steps = [
+  { do = "complete", text = "When you pick up your", n_predict = 8, reply = " permit, check on areas that may be closed to backcountry use. No overnight camping is permitted at Lake Solitude, Bradley Lake," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Taggart Lake, Laurel", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-164"
+steps = [
+  { do = "complete", text = "The southward-creeping", n_predict = 8, reply = " waters of the glades eventually meet and mingle with the salty waters of the tidal estuaries. In this transition zone and along the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " gulf and Florida Bay", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-165"
+steps = [
+  { do = "complete", text = "This creates two problems.", n_predict = 8, reply = " First, because the energy stored in the atom is quite small, it comes out not as a continuous wave but as a tiny packet of radiation -" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " a photon. It has an", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-166"
+steps = [
+  { do = "complete", text = "Informative booklets are", n_predict = 8, reply = " available at visitor centers or the trailheads to guide you on short-to-modest hikes along established trails that explore the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " history or nature of the Tetons", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-167"
+steps = [
+  { do = "complete", text = "The Indians hunted and", n_predict = 8, reply = " fished in this valley for all those hundreds of years and left no mark. The white man has been here less than one hundred and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " has left many marks. Today we", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-168"
+steps = [
+  { do = "complete", text = "That year the yard laid", n_predict = 8, reply = " down the keel of its only postwar vessel and the last one it built: the LST Suffolk County, first of a larger and faster" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " class of LSTs.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-169"
+steps = [
+  { do = "complete", text = "They learn, first of", n_predict = 8, reply = " all, fundamental concepts that are expressed simply: \"You don't have to have a lot of fancy buildings to do a good program,\" or \"You" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " know, sometimes we teach a lot", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-170"
+steps = [
+  { do = "complete", text = "Grand Teton National Park", n_predict = 8, reply = " and Jackson Hole have no corner on the Snake River, boasting as they do a mere 40 miles or so of the sinuous" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Snake's more than", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-171"
+steps = [
+  { do = "complete", text = "More than once their", n_predict = 8, reply = " burrows have saved them from talon and teeth, and they take care to maintain the mounds surrounding the entrances to their tunnels." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " These structures serve not only as", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-172"
+steps = [
+  { do = "complete", text = "The environmental type seen on", n_predict = 8, reply = " the Great Plains of North America is elsewhere best developed in the Pampas of Argentina, the Puztas of Hungary, the Veld of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Africa, and the Steppes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-173"
+steps = [
+  { do = "complete", text = "Identifying the species of", n_predict = 8, reply = " fish, however, is more difficult. The voracious-looking Florida spotted gar is an exception. This important predator on smaller" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " fishes, which is in turn", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-174"
+steps = [
+  { do = "complete", text = "Tarleton obeyed with", n_predict = 8, reply = " his usual speed. His dragoons ranged far ahead of his little army, which now numbered about 700 men. By the end" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of the day he concluded that there", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-175"
+steps = [
+  { do = "complete", text = "In this position the", n_predict = 8, reply = " Liberty Bell remained until a more intense interest, awakened by the approaching celebration of the Centennial Anniversary, caused it" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " to be moved to the hallway.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-176"
+steps = [
+  { do = "complete", text = "The Waterwheel", n_predict = 8, reply = " Falls may be reached by a good trail 5.5 miles from the Tioga Road down the Tuolumne River Gorge to the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Glen Aulin High Sierra", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-177"
+steps = [
+  { do = "complete", text = "In support of this", n_predict = 8, reply = " program, the AEC has built and is operating at Gloucester, Massachusetts, a prototype commercial seafood irradiator plant capable of processing" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " 2000 pounds", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-178"
+steps = [
+  { do = "complete", text = "Conceived as a", n_predict = 8, reply = " means of reclaiming some of the neighborhood around Independence Square and to preserve the many significant historical buildings in the area for the benefit and enjoyment" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of the American people, the historical", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-179"
+steps = [
+  { do = "complete", text = "Gold discoveries in", n_predict = 8, reply = " today's South Dakota portion of the Black Hills forced the final clash with the plains tribes. Custer had confirmed gold reports and the pressure" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of the excited rush that followed", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-180"
+steps = [
+  { do = "complete", text = "These methods are based on", n_predict = 8, reply = " closed systems in which the daughter products of the radioactive decay are locked with the parent material from the beginning of the system, and nothing is added or removed" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " thereafter. To state it in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-181"
+steps = [
+  { do = "complete", text = "In recent years scientists", n_predict = 8, reply = " have used chemical tests to compare the amount of calcium in the diet against the amount excreted. The apparent digestibility of such" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " minerals has thus been computed", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-182"
+steps = [
+  { do = "complete", text = "These exotic tenants", n_predict = 8, reply = " proved a source of worry to the Assembly. Their carelessness with fire posed such a serious threat to public records that, in" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " 1759, the Assembly", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-183"
+steps = [
+  { do = "complete", text = "At almost the same", n_predict = 8, reply = " moment, the Highlanders, whose weight, if they had joined the charge, would probably have been decisive, received an unexpected" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " blast of musketry from their", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-184"
+steps = [
+  { do = "complete", text = "Following the arrival of the", n_predict = 8, reply = " Spanish, these early Indians disappeared from the scene. They were apparently wiped out, destroyed by the white man's diseases as much as" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " by his aggression; but some", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-185"
+steps = [
+  { do = "complete", text = "Between the river and the", n_predict = 8, reply = " dry ground is a second community - the marsh - which is often more wet than dry. The marsh has its own characteristic plant association. Most" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " familiar are the cattails,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-186"
+steps = [
+  { do = "complete", text = "The Mescalero", n_predict = 8, reply = " Apaches roasted the mescal or century plant using the same technique they used for sotol. The mescal was as central to the Apache way of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " life as the bison was to", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-187"
+steps = [
+  { do = "complete", text = "But even instinctive", n_predict = 8, reply = " digging habits and well engineered burrows, by themselves, would not have permitted prairie dogs to achieve their once staggering population levels -" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " estimated to have been about", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-188"
+steps = [
+  { do = "complete", text = "But events now occurred with", n_predict = 8, reply = " a rapidity that made it impossible for the cavalry to respond. The center of Tarleton's line of infantry surged up the slope after" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the Continentals, bayonets", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-189"
+steps = [
+  { do = "complete", text = "The park's array", n_predict = 8, reply = " of plants and animals is a blend of tropical species, most of which made their way across the water from the Caribbean islands, and species from" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the Temperate Zone, which", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-190"
+steps = [
+  { do = "complete", text = "Other important geological events", n_predict = 8, reply = " started about a million years ago. As the climate of the world became colder a great ice sheet formed to the north and moved down across Canada into" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the United States. There were periods", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-191"
+steps = [
+  { do = "complete", text = "Llao Rock", n_predict = 8, reply = " rises nearly 2,000 feet above the lake level. As mentioned in the geologic story of the lake, this rock was formed" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " by a lava flow which", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-192"
+steps = [
+  { do = "complete", text = "Much of our present knowledge", n_predict = 8, reply = " of Everglades plantlife has been garnered by amateurs. Much more needs to be accumulated before an environmental management program for the park can" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " be perfected, and serious students", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-193"
+steps = [
+  { do = "complete", text = "The Tennessee portion", n_predict = 8, reply = " of the Great Smoky Mountains has seen its share of major accomplishments through imagination and hard work. One such accomplishment is Gatlinburg's" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Arrowmont School of Arts and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-194"
+steps = [
+  { do = "complete", text = "The technique of radiation", n_predict = 8, reply = " breeding can be used on any form of life where large numbers can be grown and discarded at little cost. The output of penicillin has" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " been increased a thousandfold by", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-195"
+steps = [
+  { do = "complete", text = "The use or possession of", n_predict = 8, reply = " fish eggs - real or artificial - or fish as bait in any park waters are prohibited. (Some dead non-game fish are permitted on the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " shores of Jackson Lake only.)", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-196"
+steps = [
+  { do = "complete", text = "One of the least", n_predict = 8, reply = " satisfactory aspects of the laser has been its notoriously low efficiency. For a while the best that could be accomplished was about 1%." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " That is, a hundred", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-197"
+steps = [
+  { do = "complete", text = "While World War I", n_predict = 8, reply = " sped up Charlestown's evolution from naval backwater to modern shipyard, other factors had set the process in motion. Time and expected technological" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " advances accounted for some of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-198"
+steps = [
+  { do = "complete", text = "Pinyon pines", n_predict = 8, reply = " grow abundantly across both Mexico and the American Southwest. In the Chisos you'll find them almost anywhere above 1,500" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " meters (4,800", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-199"
+steps = [
+  { do = "complete", text = "Normally more of the", n_predict = 8, reply = " molecules in any substance are in low-energy states than in high ones. He would change the natural balance and create a situation with an" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " abnormally large number of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-200"
+steps = [
+  { do = "complete", text = "They were moderately tall", n_predict = 8, reply = " and rather slender with long black hair and sometimes very light complexions. They wore animal skin loincloths and robes, moccasins" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " and a knee-length", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-201"
+steps = [
+  { do = "complete", text = "Ironically, the", n_predict = 8, reply = " grasslands needed the periodic despoilment of bison and burrow. When the bison herd moved on, it left behind tons of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " fertilizer, key to the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-202"
+steps = [
+  { do = "complete", text = "A new shipways built", n_predict = 8, reply = " in early 1941 helped quicken the pace of production. In that year 10 destroyers were laid down, the most in any" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " one year. By late", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-203"
+steps = [
+  { do = "complete", text = "But if you have ever", n_predict = 8, reply = " tried to force a searchlight beam or shine automobile headlights through heavy fog, rain, or snow, you will appreciate the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " magnitude of the problem under", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-204"
+steps = [
+  { do = "complete", text = "Powerful voices were raised", n_predict = 8, reply = " in the House Naval Affairs Committee, and in 1883 Congress appropriated money for the steel cruisers Atlanta, Boston, and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Chicago, and the dispatch vessel", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-205"
+steps = [
+  { do = "complete", text = "Three Indian reservations", n_predict = 8, reply = " lie within the ocean strip and a fourth adjoins it on the south. One of these, the Ozette at the northern end," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " is no longer inhabited, but", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-206"
+steps = [
+  { do = "complete", text = "Moving farther away from", n_predict = 8, reply = " the stream, we rise up onto terraces within the valley. These terraces represent levels where the stream paused in its downcutting and cut sideways" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " for awhile. At a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-207"
+steps = [
+  { do = "complete", text = "Gathering up", n_predict = 8, reply = " knapsack and camera. I start my hike to the Tower. Already the sash of river fog has lifted and the air warmed to" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " shirtsleeve comfort.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-208"
+steps = [
+  { do = "complete", text = "For crops that provide", n_predict = 8, reply = " high per-acre income such as some vegetables and vine and tree fruits, chemical control of fungous diseases is economically possible; in" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " fact, it is a real", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-209"
+steps = [
+  { do = "complete", text = "The frustrated", n_predict = 8, reply = " Georgians and South Carolinians let Pickens go home. On December 12, Cruger sent a detachment of regulars and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " loyalist militia to attack", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-210"
+steps = [
+  { do = "complete", text = "Even before the use of", n_predict = 8, reply = " tracers, agronomists realized the inefficiency of spreading fertilizer uniformly over a seed-bed. They know the fertilizer" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " should be placed somewhere near the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-211"
+steps = [
+  { do = "complete", text = "By projecting the present", n_predict = 8, reply = " slopes of the crater rim upward and making adjustments to conform to the slopes of similar volcanoes, it has been estimated that" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " approximately 17 cubic", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-212"
+steps = [
+  { do = "complete", text = "Florida Bay, larger than", n_predict = 8, reply = " some of our States, is so shallow that at low tide some of it is out of water; its greatest depth is about 9 feet." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The shallows and mudflats", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-213"
+steps = [
+  { do = "complete", text = "In this Massachusetts Bay town", n_predict = 8, reply = " you can see Plymouth Rock, the traditional landing spot of the Pilgrims after they left Cape Cod in 1620; go" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " aboard a replica of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-214"
+steps = [
+  { do = "complete", text = "Some mammal populations", n_predict = 8, reply = " also rise and fall with the rains. Ord kangaroo rats may not breed at all during long periods of drought, but when" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " a good rainy season produces an", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-215"
+steps = [
+  { do = "complete", text = "Lechuguilla", n_predict = 8, reply = " reproduces both by seeds and by rhizomes, and you sometimes find tiny new rosettes breaking ground on the runners of a" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " mature plant. Peccaries", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-216"
+steps = [
+  { do = "complete", text = "There were, finally,", n_predict = 8, reply = " the loader and skidders. The railroad-mounted steam loader was nicknamed the \"Sarah Parker\" after \"a lady who must have" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " been real strong.\" The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-217"
+steps = [
+  { do = "complete", text = "The monument, covering", n_predict = 8, reply = " 480 acres, was established by proclamation of President Taft on July 12, 1909. During recent years numerous" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " improvements, such as new", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-218"
+steps = [
+  { do = "complete", text = "This kind of process is", n_predict = 8, reply = " called spontaneous emission, since each atom \"makes up its own mind\". All we know is that within a certain period of time - a short" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " period, to be sure - a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-219"
+steps = [
+  { do = "complete", text = "The burrow is to", n_predict = 8, reply = " the prairie dog what speed and endurance is to the pronghorn: its chief means of protection. Yet it is more than just a" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " hole in the ground, a temporary", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-220"
+steps = [
+  { do = "complete", text = "The British set up", n_predict = 8, reply = " forts, garrisoned by regulars and loyalists, in various districts of South Carolina and told the people if they swore an oath of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " allegiance to the king", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-221"
+steps = [
+  { do = "complete", text = "Each animal species is adapted", n_predict = 8, reply = " to the conditions of its preferred environment. The prairie dog and red squirrel have similar roles in their respective habitats, as do the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " meadowlark in the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-222"
+steps = [
+  { do = "complete", text = "At first, Eakin", n_predict = 8, reply = " and his few assistants limited their duties to the basics; they marked boundaries, prevented hunting, fought and forestalled fire. But as" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " the months passed, as the park", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-223"
+steps = [
+  { do = "complete", text = "Other significant additions:", n_predict = 8, reply = " masting shears looming over the new shear wharf; a sparmaker's shed, masthouse, and sail loft;" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " new timber docks; a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-224"
+steps = [
+  { do = "complete", text = "There were rumors of", n_predict = 8, reply = " yard closings. Nothing happened immediately, but less and less work came to Charlestown. Then, in 1883, the Navy suspended" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " all repair and construction work at the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-225"
+steps = [
+  { do = "complete", text = "Increasingly the park", n_predict = 8, reply = " recognized the value of the human history of the Smokies. Out of that recognition came interpretive projects and exhibits at Cades Cove," },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Oconaluftee,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-226"
+steps = [
+  { do = "complete", text = "Many of the mountain", n_predict = 8, reply = " people, of course, followed the example of their neighbors throughout the region and put on the formal uniform of blue or gray. There were sharp divisions within" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " counties, towns, and families", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-227"
+steps = [
+  { do = "complete", text = "Northwestern Nebraska,", n_predict = 8, reply = " northeastern Colorado, southeastern Wyoming, and southwestern South Dakota today remain a promised land for paleontologists studying mammal" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " life in North America during the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-228"
+steps = [
+  { do = "complete", text = "Tarleton ordered Young to", n_predict = 8, reply = " ride beside him. He asked him many questions about Morgan's army. He was particularly interested in how many dragoons Washington had." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " \"He had seventy,\" Young", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-229"
+steps = [
+  { do = "complete", text = "PILIATED", n_predict = 8, reply = " WOODPECKER - a big, black, crow-sized woodpecker with a white streak down each side of head and" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " neck. The male has a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-230"
+steps = [
+  { do = "complete", text = "On September 17,", n_predict = 8, reply = " 1787, 4 months after the Convention had assembled, the finished Constitution was signed \"By unanimous consent of the States present.\"" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The Federal Convention was over. The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-231"
+steps = [
+  { do = "complete", text = "Thomas Young, sitting on", n_predict = 8, reply = " his horse among Washington's cavalry, later recalled the noise of the battle. \"At first it was pop pop pop (the sound" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " of the rifles) and then", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-232"
+steps = [
+  { do = "complete", text = "It was not only", n_predict = 8, reply = " romantic tradition that kept naval shipbuilding in its antebellum condition. Burning coal in warships cost money; the wind, if not as" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " dependable, was free.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-233"
+steps = [
+  { do = "complete", text = "But his real passion was", n_predict = 8, reply = " the great ship he could watch taking shape from his window. He even suggested the name: Independence. Bainbridge chafed to \"give" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " John Bull an opportunity of testing the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-234"
+steps = [
+  { do = "complete", text = "Tarleton halted his", n_predict = 8, reply = " army and summoned his loyalist guides. They instantly recognized the place where Morgan had chosen to fight - the Cowpens. It was familiar" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " to everyone who had visited or lived", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-235"
+steps = [
+  { do = "complete", text = "Finally, the sample", n_predict = 8, reply = " counters are made of specially selected metal tubing that is extremely low in radioactive content, with a fine wire stretched down the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " middle. (In some", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-236"
+steps = [
+  { do = "complete", text = "The sea is a", n_predict = 8, reply = " chemistry, too. Over 60 elements have been discovered in measurable amounts in solution or in suspension in the ocean. Many of" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " these are in the form of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-237"
+steps = [
+  { do = "complete", text = "The turtles of", n_predict = 8, reply = " the park include terrestrial, fresh-water, and marine species. Box turtles are often seen along the roads. The softshell and snapping" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " turtles live in the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-238"
+steps = [
+  { do = "complete", text = "Scientists are experimenting", n_predict = 8, reply = " with a new kind of \"lens\", one that uses variations in the density of gases to focus and guide the beam automatically. Since there are no" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " surfaces in the path of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-239"
+steps = [
+  { do = "complete", text = "By far the most", n_predict = 8, reply = " ambitious road project was the Oconaluftee Turnpike. In 1832, the North Carolina legislature chartered the" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Oconaluftee Turnpike", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5r-243"
+steps = [
+  { do = "complete", text = "The numbers Pickens", n_predict = 8, reply = " brought with him were disappointing. But he and his men knew the back country intimately. They were the eyes and ears Morgan's little" },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " army desperately", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-001"
+steps = [
+  { do = "complete", text = "As the pioneers became", n_predict = 1, reply = " more settled and turned into farmers, they built barns to provide shelter for their cows, oxen, sheep, and horses, plus" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " some of their farming equipment and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-002"
+steps = [
+  { do = "complete", text = "Of the approximately 20", n_predict = 1, reply = " species of epiphytic ferns in the park, the most common is the curious resurrection fern. Sometimes called the poor man's" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " barometer, it has leaves that", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-003"
+steps = [
+  { do = "complete", text = "In comparatively recent", n_predict = 1, reply = " geologic time enormous flows of molten rock poured out over an area of more than 100,000 square miles, extending" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " into Oregon,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-004"
+steps = [
+  { do = "complete", text = "As the ice moved west", n_predict = 1, reply = " along the northern border of the mountains, it plowed and scraped the deepened and ancient valley that filled with water when the ice melted." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " This valley contains Lakes Crescent", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-005"
+steps = [
+  { do = "complete", text = "New England's largest", n_predict = 1, reply = " island, Martha's Vineyard is 24 miles long and 10 miles wide. Vineyard Haven was a major" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " port until the Cape Cod Canal", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-006"
+steps = [
+  { do = "complete", text = "But the victory is only", n_predict = 1, reply = " temporary. Although plants are bred to resist the pathogen (fungus) of the moment, Nature is constantly changing the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " microbial population by mutation", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-007"
+steps = [
+  { do = "complete", text = "Many insects pass the", n_predict = 1, reply = " dry months as the seeds do, lying dormant in eggs or cocoons. The same life-giving rains that waken" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the seeds quicken the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-008"
+steps = [
+  { do = "complete", text = "Perhaps the soundest of", n_predict = 1, reply = " the native Cherokee businesses is the Qualla Arts and Crafts Mutual. Since 1947, the Qualla Co-op" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " has marketed the work of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-009"
+steps = [
+  { do = "complete", text = "The very first", n_predict = 1, reply = " deep-ocean, taut-moored buoy system was developed for the government in 1954, and has since become an important" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " tool for oceanographers", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-010"
+steps = [
+  { do = "complete", text = "A fine paved road", n_predict = 1, reply = " extends from Mather down to the Hetch Hetchy Dam, a distance of 9 miles, where one may see San Francisco's gigantic" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 300-foot Hetch", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-011"
+steps = [
+  { do = "complete", text = "Two venerable", n_predict = 1, reply = " warships, the 1797 frigate U.S.S. Constitution and the powerful 1943 destroyer," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " U.S.S.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-012"
+steps = [
+  { do = "complete", text = "It is apparent that the", n_predict = 1, reply = " plans from which the State House was constructed were drawn by Edmund Woolley, master carpenter, who was also the principal builder under the direction" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of Andrew Hamilton. To", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-013"
+steps = [
+  { do = "complete", text = "What constitutes the", n_predict = 1, reply = " enduring allure of a place like Cape Cod? What makes more people than ever cross the Cape Cod Canal bridges at all seasons in" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " search of something they believe lies in", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-014"
+steps = [
+  { do = "complete", text = "The Ahwahnee.", n_predict = 1, reply = " - In Yosemite Valley. American plan. Open all year. Commanding all major Yosemite Valley views, The Ahwahnee" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is one of the most distinctive", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-015"
+steps = [
+  { do = "complete", text = "Located near the", n_predict = 1, reply = " Rim Campground is the community house, with its great stone fireplace, where campers and visitors gather at night for recreation. It" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is open at all times for the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-016"
+steps = [
+  { do = "complete", text = "Trout found in the", n_predict = 1, reply = " streams include cutthroat, rainbow, brook, Dolly Varden, and steelhead. The steelhead spends the greater part" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of its life in the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-017"
+steps = [
+  { do = "complete", text = "Numerous birds nest", n_predict = 1, reply = " on the offshore islands. Many others make rest stops during migration, as the strip lies within a major migration flyway. Birds, including" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " gulls, crows,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-018"
+steps = [
+  { do = "complete", text = "Much experimental science is a", n_predict = 1, reply = " matter of cooling, heating, grinding, squeezing, or otherwise abusing matter to see how it will react. With each new" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " tool - ultrafast", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-019"
+steps = [
+  { do = "complete", text = "The period in which the", n_predict = 1, reply = " Cooks took over the ranch was one of transition from the frontier days of migrations and Indian wars to more settled, orderly lives." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Ranching and farming became", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-020"
+steps = [
+  { do = "complete", text = "Yet for the first couple", n_predict = 1, reply = " of years the laser seemed able to do nothing but blaze holes in razor blades for TV commercials. Somehow the device never seemed to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " emerge from the laboratory,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-021"
+steps = [
+  { do = "complete", text = "The prairie dogs near", n_predict = 1, reply = " the road do not even bother to sound a warning as I approach. They seem to be different creatures from the wild, suspicious animals farther from the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " road. Laconic and fat from", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-022"
+steps = [
+  { do = "complete", text = "Step from the sawgrass", n_predict = 1, reply = " glades into one of these hammocks or heads; you will find yourself in another world. You cannot know the park until you have investigated these" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " plant-and-animal communities", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-023"
+steps = [
+  { do = "complete", text = "In 1792,", n_predict = 1, reply = " Capt. Robert Grey, an American trader, discovered the harbor at the southern margin of the Olympic Peninsula which was later named in" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " his honor. Of all the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-024"
+steps = [
+  { do = "complete", text = "You may think time is", n_predict = 1, reply = " fixed but it's not. Its many speeds here include car time, float time, horseback time, and hiking time. Car time" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is, well, just car", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-025"
+steps = [
+  { do = "complete", text = "South of the Ogle", n_predict = 1, reply = " place you come to Roaring Fork Auto Tour. On this one-way 8-kilometer (5-mile) tour you can see that" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " nature has reclaimed most of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-026"
+steps = [
+  { do = "complete", text = "Not all vessels were built", n_predict = 1, reply = " outside: in the summer of 1942, shipfitters fabricated in their shop 150 fifty-foot LCMs" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " (Landing Craft,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-027"
+steps = [
+  { do = "complete", text = "In the Charlestown Navy", n_predict = 1, reply = " Yard's first half-century, world events, U.S. politics, and sectional rivalries affected the ebb and flow of work" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and the hiring and firing of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-028"
+steps = [
+  { do = "complete", text = "Dry years help the", n_predict = 1, reply = " prairie dog maintain control over the vegetation, and thus favor town expansion, while wet years speed recovery of the grasses and work against the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " town. Towns that had spread", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-029"
+steps = [
+  { do = "complete", text = "Before we can follow the", n_predict = 1, reply = " atom down into the sea, we must understand something about the potentials, both good and bad, of this incursion of one of our" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " most advanced technologies into one of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-030"
+steps = [
+  { do = "complete", text = "Looking out over the", n_predict = 1, reply = " rippling grasses, you grasp the fact that Nebraska is larger than all of New England and feel the awesome spaciousness of the Great" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Plains. The word \"distance\"", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-031"
+steps = [
+  { do = "complete", text = "Chota, in the", n_predict = 1, reply = " Overhill country on the Little Tennessee River, was a center of civil and religious authority; it was also known as a \"Town" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of Refuge,\" a place of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-032"
+steps = [
+  { do = "complete", text = "On the morning of the", n_predict = 1, reply = " 16th, a militia detachment miles down the river in the opposite direction made an alarming discovery. Tarleton was across! He had" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " doubled back in the dark", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-033"
+steps = [
+  { do = "complete", text = "Settlers used", n_predict = 1, reply = " ginseng sparingly, for it brought a high price when sold to herb-dealers for shipment to China. The" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " main problem lay in locating the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-034"
+steps = [
+  { do = "complete", text = "To Tarleton, the", n_predict = 1, reply = " contest seemed \"equally balanced,\" and he judged it the moment to throw in his reserve. He ordered Major McArthur and his" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 71st Highlanders into", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-035"
+steps = [
+  { do = "complete", text = "Outside the shiphouse,", n_predict = 1, reply = " very few workers could have been found among the silent buildings. Charlestown was a moribund yard, barely functioning since its repair and construction duties" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " had been suspended the year", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-036"
+steps = [
+  { do = "complete", text = "De Morgan evidently did not", n_predict = 1, reply = " keep up with the latest developments in science, however, because two years before his birth, John Dalton, an English schoolteacher, had changed" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the atomic theory of matter from a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-037"
+steps = [
+  { do = "complete", text = "Launches and", n_predict = 1, reply = " rowboats. - Rowboats may be hired for 50 cents per hour for one person and 25 cents for each" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " additional person. Regularly", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-038"
+steps = [
+  { do = "complete", text = "For providing illumination,", n_predict = 1, reply = " the fluorescent tube is far more efficient than the incandescent lamp: a 40-watt fluorescent tube gives" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " as much light as a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-039"
+steps = [
+  { do = "complete", text = "A disturbance of the", n_predict = 1, reply = " chemical balance of the sea is thought to be responsible, at least in part, for the periodic, disastrous plankton \"blooms\"" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " known as \"red tides\".", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-040"
+steps = [
+  { do = "complete", text = "Still others find, along", n_predict = 1, reply = " the Cape's many well-preserved village streets, in its old farmhouses and meandering stone walls of glacial boulders," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " its lighthouses, fishing", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-041"
+steps = [
+  { do = "complete", text = "Cumberland's", n_predict = 1, reply = " worth as a leaner warship was proven in the first months of the Civil War. Assigned to the Atlantic Blockading Squadron, the vessel took eight" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Confederate prizes in three", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-042"
+steps = [
+  { do = "complete", text = "The Roosevelt", n_predict = 1, reply = " administration's program to stimulate the economy, provide jobs, and pull the nation out of the Depression was the first step in Charlestown's" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " transformation into a true ship construction", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-043"
+steps = [
+  { do = "complete", text = "In 1958", n_predict = 1, reply = " A. L. Schawlow of Bell Telephone Laboratories and Dr. Townes outlined the theory and proposed a structure for an optical" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " maser. They suggested that", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-044"
+steps = [
+  { do = "complete", text = "During the ensuing tens", n_predict = 1, reply = " of millions of years, the gradual erosion of the overlying rock strata revealed these intruded plugs of volcanic rock." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Since this dense, hard", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-045"
+steps = [
+  { do = "complete", text = "The maximum speed on park", n_predict = 1, reply = " roads is 72 kilometers (45 miles) per hour. Slower limits are posted; please observe them. Do not pass or park" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " on curves, and take road", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-046"
+steps = [
+  { do = "complete", text = "The cannon added to", n_predict = 1, reply = " Tarleton's confidence. They could hurl a 3-pound round shot almost 1,000 yards. There was little" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " likelihood that Morgan had any", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-047"
+steps = [
+  { do = "complete", text = "Despite the fact that it", n_predict = 1, reply = " is low, flat, and largely under water, Everglades is a park of many environments: shallow, key-dotted Florida Bay; the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " coastal prairie; the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-048"
+steps = [
+  { do = "complete", text = "As insignificant", n_predict = 1, reply = " as these glaciers are compared to the colossal sheets that repeatedly lumbered through the Tetons and Jackson Hole, they slowly exact a" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " toll on this hard rock,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-049"
+steps = [
+  { do = "complete", text = "What we are getting", n_predict = 1, reply = " at, of course, is the fact that the coherence of the laser beam permits it to be concentrated into a tiny area. Thus" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " whatever total energy is being sent", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-050"
+steps = [
+  { do = "complete", text = "Commercial fishing", n_predict = 1, reply = " boats still work out of Chatham harbors, but the main activity in the summer is tending to vacationers' needs. Main" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Street, Mass.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-051"
+steps = [
+  { do = "complete", text = "Some of the best places", n_predict = 1, reply = " on the Lower Cape for birdwatching include Fort Hill, Coast Guard Beach, and Nauset Marsh in Eastham, the heathlands near" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Marconi Station, the Massachusetts", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-052"
+steps = [
+  { do = "complete", text = "With propellers, even", n_predict = 1, reply = " the most hidebound captains could appreciate the better maneuverability steam gave them during combat. Gradually the tactical roles of steam and sail" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " were reversed, with", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-053"
+steps = [
+  { do = "complete", text = "Located 160", n_predict = 1, reply = " miles southwest of Crater Lake, the Oregon Caves National Monument in Josephine County, administered by the superintendent and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " staff of the Crater Lake", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-054"
+steps = [
+  { do = "complete", text = "Apples were a big", n_predict = 1, reply = " part of the settlers' diet in a variety of forms: cider, vinegar, brandy, sauces, and pies." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " And of course they ate", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-055"
+steps = [
+  { do = "complete", text = "This small area of", n_predict = 1, reply = " grassland, sandwiched between the base of the Tower and the encircling river, supports a surprising amount of life. Yet from all" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " appearances, it would seem", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-056"
+steps = [
+  { do = "complete", text = "Heat and aridity", n_predict = 1, reply = " are the chief factors controlling all Chihuahuan Desert life. Most desert creatures stay in hiding during the day, keeping out of the sun" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " in underground burrows, under", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-057"
+steps = [
+  { do = "complete", text = "The two units generally used", n_predict = 1, reply = " are joules and watts. You are familiar with a watt and have an idea of its magnitude: think, for example, of a" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 15-watt or a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-058"
+steps = [
+  { do = "complete", text = "Not far from Wizard", n_predict = 1, reply = " Island is a formation called the Phantom Ship. It rises from the waters of the lake, a twisted and strangely formed mass of" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " lava. Its shape strongly suggests a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-059"
+steps = [
+  { do = "complete", text = "Nature is always more complex", n_predict = 1, reply = " than our perception of it. For countless centuries the Great Plains had survived its many moods of drought, dust storm, and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " wildfire, its scattered", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-060"
+steps = [
+  { do = "complete", text = "Willow heads that do", n_predict = 1, reply = " have alligator holes have a seasonal concentration of aquatic animals and the birds and mammals that prey upon them. They rarely support" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " orchids or bromeliads,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-061"
+steps = [
+  { do = "complete", text = "Helpful parasites and", n_predict = 1, reply = " predators must first be identified before they can be used. In the case of small or nocturnal insects, this can be exceedingly" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " troublesome. Tagging the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-062"
+steps = [
+  { do = "complete", text = "Registration and information on", n_predict = 1, reply = " oversnow travel are available at the Moose Visitor Center. Off-season camping is available at Colter Bay across from the visitor center," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " which provides restrooms and water.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-063"
+steps = [
+  { do = "complete", text = "Perhaps the most characteristic", n_predict = 1, reply = " realization of the scientist today is that the universe is too complex to be fully described, that concepts must change repeatedly to absorb new findings," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and that the recurring", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-064"
+steps = [
+  { do = "complete", text = "Also under the jurisdiction", n_predict = 1, reply = " of Crater Lake National Park administrative offices are the Oregon Caves National Monument, 50 miles from Grants Pass in southern Oregon," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and the Lava Beds National", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-065"
+steps = [
+  { do = "complete", text = "These plains are rarely", n_predict = 1, reply = " broken by cultivation and only a few houses with their few trees break the landscape. The land's major change comes where the Niobrara" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " River, here little more than", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-066"
+steps = [
+  { do = "complete", text = "Thus Herschel discovered", n_predict = 1, reply = " infrared rays (the kind of heat we get from the sun) adjoining the visible red light, and at the same time found that" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " they were merely a continuation of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-067"
+steps = [
+  { do = "complete", text = "Before long, the", n_predict = 1, reply = " basins within the Rockies filled with sediments. The basins overflowed, and at last sediments began to cover the Great Plains. This" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " was near the end of the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-068"
+steps = [
+  { do = "complete", text = "Monitor fought", n_predict = 1, reply = " Virginia to a standoff the day after the latter sank Cumberland. It was the first clash between steam-powered" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " ironclads, and the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-069"
+steps = [
+  { do = "complete", text = "There are no prairie", n_predict = 1, reply = " dogs left above ground now to challenge my trespass as I head back toward the welcome firelights of the campground. The" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " deer have left their daybeds", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-070"
+steps = [
+  { do = "complete", text = "Action of streams and", n_predict = 1, reply = " glaciers on the mountain in the course of its building. - In the section of layers forming the rim of the mountain we find evidences of" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " wash by water. In some", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-071"
+steps = [
+  { do = "complete", text = "Internal waves, far", n_predict = 1, reply = " below the surface, develop between water masses that have different densities and between which there is relative motion. These waves are much like the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " wind-driven waves on the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-072"
+steps = [
+  { do = "complete", text = "To survive predatory", n_predict = 1, reply = " perils, the new generation of prairie dogs, like countless previous ones, must master a two-pronged defense system evolved" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " over millions of years. First,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-073"
+steps = [
+  { do = "complete", text = "At Crater Lake", n_predict = 1, reply = " long-distance telephone and telegraph services are available at the lodge, at park headquarters, and at various ranger stations." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " At Oregon Caves such", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-074"
+steps = [
+  { do = "complete", text = "During the 19th", n_predict = 1, reply = " century, the program of restoration and preservation had been concerned largely with work on Independence Hall, little thought having been given to the entire group" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of historical structures on the square.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-075"
+steps = [
+  { do = "complete", text = "Because the battle", n_predict = 1, reply = " was a continuous flow of action from the opening skirmish to the pell-mell flight of the Legion dragoons at the end," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " the important maneuvers cannot all", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-076"
+steps = [
+  { do = "complete", text = "In some ways Kate Cook", n_predict = 1, reply = " represented both the old and the new in Nebraska. She was a fine horsewoman; one day she rode a bucking horse" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " through the streets of Cheyenne", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-077"
+steps = [
+  { do = "complete", text = "Provincetown has always been", n_predict = 1, reply = " the Cape community that has had to contend most with change. During the 19th century the moving dunes of the Province Lands threatened to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " bury its houses and silt up", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-078"
+steps = [
+  { do = "complete", text = "Tracer experiments reveal", n_predict = 1, reply = " that roots cannot distinguish potassium (needed in large amounts) from other elements which are chemically similar but quite different in size. Once inside the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " plant, only potassium can", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-079"
+steps = [
+  { do = "complete", text = "Behind the geographical", n_predict = 1, reply = " crest of the hill, Morgan and Pickens had managed to steady and reorganize the militia. Morgan galloped back toward the military crest" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " on which he assumed the Continentals", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-080"
+steps = [
+  { do = "complete", text = "August has been the most", n_predict = 1, reply = " active climbing month in recent years. The heat on the south-facing side of the Tower presents serious problems though. Climbers usually try to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " start as early as possible before the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-081"
+steps = [
+  { do = "complete", text = "There are no doctors", n_predict = 1, reply = " or nurses in the park. The closest hospital, in Alpine, is 174 kilometers (108 miles) from park" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " headquarters. Terlingua", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-082"
+steps = [
+  { do = "complete", text = "The next two zones also", n_predict = 1, reply = " are forest, but somewhat different. The highest, or fourth, zone is treeless. The boundaries between the forest zones here are not sharp; it is" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " difficult to know exactly where one", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-083"
+steps = [
+  { do = "complete", text = "Snell left the yard", n_predict = 1, reply = " in 1943 and served in Europe for the duration of the war. He recalled his impressions upon returning in 1946," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " comparing the yard to \"a", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-084"
+steps = [
+  { do = "complete", text = "Much as he dreaded", n_predict = 1, reply = " the thought of a retreat, Morgan was too experienced a soldier not to prepare for one. He sent his quartermaster across the Broad River with orders to" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " set up magazines of supplies for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-085"
+steps = [
+  { do = "complete", text = "Two characteristics of soils", n_predict = 1, reply = " besides fertility are vitally important and difficult to measure. These characteristics are moisture and density. Moisture must be determined frequently for efficient" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " irrigation. Density", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-086"
+steps = [
+  { do = "complete", text = "The pine rockland", n_predict = 1, reply = " is quite different from the other plant-and-animal communities you will see as you drive through the park: it is the only ecosystem you" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " can explore on foot in any", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-087"
+steps = [
+  { do = "complete", text = "The Mayflower arrived", n_predict = 1, reply = " at Plymouth from Provincetown on December 16, 1620, after failing to cross December 15 because of bad" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " weather. The Pilgrims", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-088"
+steps = [
+  { do = "complete", text = "The whitetail community is", n_predict = 1, reply = " a much less highly developed social structure than the blacktail community. The animals are unable to enjoy the luxury of long summers. In the short season" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " they must spend a great amount of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-089"
+steps = [
+  { do = "complete", text = "Monument visitors are offered hotel", n_predict = 1, reply = " accommodations at the Oregon Caves Chateau near the cave's entrance. Lodging and dining-room" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " service is provided. From the floor", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-090"
+steps = [
+  { do = "complete", text = "Camping on the beach", n_predict = 1, reply = " is pleasant during dry weather. There is ample firewood everywhere and small streams flow out of the forest, providing fresh water. Some of the streams may" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " be contaminated, however,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-091"
+steps = [
+  { do = "complete", text = "Administrative headquarters", n_predict = 1, reply = " of the monument are maintained at Indian Well, where a park ranger is in charge. A small museum of old war relics and volcanic" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " specimens is maintained here.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-092"
+steps = [
+  { do = "complete", text = "Thus on October", n_predict = 1, reply = " 29, 1964, the Nobel Prize in Physics was awarded, not only to Townes, but to Basov and Prokhorov" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " as well. The award was for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-093"
+steps = [
+  { do = "complete", text = "Most farmers had a", n_predict = 1, reply = " small blacksmith shop where they could bang out a few tools, horseshoes, hinges, and, later on, parts for farm" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " machinery. These structures were", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-094"
+steps = [
+  { do = "complete", text = "Time periods as short as", n_predict = 1, reply = " two million years are not easy to measure by potassium-argon. The amount of argon produced in that time is extremely small, and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " contamination by argon from", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-095"
+steps = [
+  { do = "complete", text = "The land is currently being", n_predict = 1, reply = " restored to its appearance at the time of the battle. In 1781, this field was a grassy meadow dotted with tall" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " hardwoods. A locally known", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-096"
+steps = [
+  { do = "complete", text = "In Yosemite", n_predict = 1, reply = " National Park few anglers, even the most inexperienced, use bait during the summer or autumn. Of the various artificial" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " flies the California Royal Coachman", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-097"
+steps = [
+  { do = "complete", text = "Each day the young spend", n_predict = 1, reply = " more time above ground. Nearby, the mother remains alert for danger and solicitous, accepting the maulings of her playful and" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " increasingly independent pups.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-098"
+steps = [
+  { do = "complete", text = "This, however, is", n_predict = 1, reply = " practically the same as the amplification principle we discussed earlier. In that case, a small radio signal is jacked up into a large one by" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " stimulating an available power", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-099"
+steps = [
+  { do = "complete", text = "Another very interesting mineral", n_predict = 1, reply = " is zircon (a silicate of zirconium), one of the accessory minerals found in small quantities in many crystalline" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " rocks. Zircon usually", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-100"
+steps = [
+  { do = "complete", text = "Tall, slender", n_predict = 1, reply = " spout; flat, wedge-shaped head; dark gray above white belly; left side dark gray, right side including lower jaw white" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " like belly; gray stripes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-101"
+steps = [
+  { do = "complete", text = "In Florida Bay and the", n_predict = 1, reply = " estuaries, look for the porpoise, or bottlenosed dolphin, a small member of the whale order that has endeared" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " itself to Americans through its", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-102"
+steps = [
+  { do = "complete", text = "Life on this greening", n_predict = 1, reply = " land seems too good to be true. Entertainment is everywhere. Grasshopper nymphs, which the adult prairie dogs occasionally capture and consume" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " unceremoniously, provide", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-103"
+steps = [
+  { do = "complete", text = "Behind the house is", n_predict = 1, reply = " an essential building, the meathouse. Here meat, mostly pork, was layered on the shelf at the far end and covered with a" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " thick coating of salt. After", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-104"
+steps = [
+  { do = "complete", text = "Generally, the", n_predict = 1, reply = " elk spend winters in the lowland forests and summers in the higher mountain meadows. Many of them, however, remain in the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " lowlands even in summer, so", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-105"
+steps = [
+  { do = "complete", text = "Quileute and", n_predict = 1, reply = " Quinault Indians dip silver smelt out of the surf with nets. These small fish ride in on the surf to spawn in the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " sand, especially during the highest", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-106"
+steps = [
+  { do = "complete", text = "An endless phase of", n_predict = 1, reply = " animal nutrition research deals with efficiency of rations, that is, the pounds gained by the animal per pound of feed" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " consumed. The standard form of", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-107"
+steps = [
+  { do = "complete", text = "The way to manufacture", n_predict = 1, reply = " usable amounts of plutonium, an element that had never before been detected on earth, is to expose uranium to a very intense neutron" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " bombardment. The", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-108"
+steps = [
+  { do = "complete", text = "But it was also,", n_predict = 1, reply = " for Horace Kephart, a new and invigorating home. He loved it. He thrived in it. At first he concentrated his" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " senses on the natural beauty around", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-110"
+steps = [
+  { do = "complete", text = "A trip to Devils", n_predict = 1, reply = " Tower National Monument is a trip to Wyoming, a state fully proud of its Western traditions. Car license plates display the bucking" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " bronco to advertise", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-112"
+steps = [
+  { do = "complete", text = "One survivor of", n_predict = 1, reply = " this coastal erosion is the Old Harbor Life Saving Station. Now a maritime museum at Race Point Beach in Provincetown, it began" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " life in 1897", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-113"
+steps = [
+  { do = "complete", text = "Of all the elements that", n_predict = 1, reply = " are part of the useful parent-daughter systems, only potassium is common enough to be analyzed by conventional chemical techniques. All the other" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " elements, especially the radiogenic", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-114"
+steps = [
+  { do = "complete", text = "By the beginning of the", n_predict = 1, reply = " Woodland Period, about 2,500 years ago, Indian settlements had grown even more numerous, larger, and more sedentary." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " About 800 years ago", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-115"
+steps = [
+  { do = "complete", text = "Smaller birds frequently seen", n_predict = 1, reply = " are the mountain bluebird, Townsend solitaire, Sierra junco, pine siskin, Sierra creeper, red" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " breasted nuthatch, mountain", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-116"
+steps = [
+  { do = "complete", text = "Native Americans broil fish", n_predict = 1, reply = " in this Theodore de Bry 1590 engraving (below) of a John White watercolor. Samuel de Champlain's" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " 1606 map (below", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-117"
+steps = [
+  { do = "complete", text = "After the glacier's", n_predict = 1, reply = " final withdrawal, Cape Cod was only a rough sketch of its present streamlined form. Its moraines, high tablelands, valleys," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " and kame fields stood high and", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-118"
+steps = [
+  { do = "complete", text = "But other advantages would", n_predict = 1, reply = " accrue. For one thing the relatively sparse population of emitting atoms in a gas provides an almost ideally homogeneous medium. That" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " is, the emitting atoms", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-119"
+steps = [
+  { do = "complete", text = "The time of this early", n_predict = 1, reply = " and relatively rapid separation of uranium and lead on a worldwide scale is the event that plumbologists can determine, and the" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " period since then is what they mean", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-120"
+steps = [
+  { do = "complete", text = "Were it not for", n_predict = 1, reply = " the meadows and wooded ravines that surround the higher reaches of the pine forest, the Monument could not support as many deer as it" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " does. Deer like a mix", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-121"
+steps = [
+  { do = "complete", text = "To work effectively in any", n_predict = 1, reply = " environment, we must first know and understand it. This is the job of science. In the quest for knowledge and understanding" },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " of the ocean, nuclear", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc4-p5p-123"
+steps = [
+  { do = "complete", text = "Most of the park's", n_predict = 1, reply = " native fish are of minnow size but the Rio Grande does attract anglers. The major attractions are catfish, gizzard shad," },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " carp and suckers,", expect = ["restore"] },
+]

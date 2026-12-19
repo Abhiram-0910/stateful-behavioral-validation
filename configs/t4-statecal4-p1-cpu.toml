@@ -1,0 +1,1981 @@
+# T4 state calibration (round 4) for P1 on CPU: the T3 step patterns on fresh text, with
+# replays, on the pinned engine (v1.1.1). Calibrates t3-p1-cpu.toml (FA off and on).
+# [run], [engine], [model] and [server] are copied from t3-p1-cpu.toml, so the configuration ids
+# are T3's. The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+#
+# Cases: 120 chat (sc4-p1c-*) and 120 prose (sc4-p1s-*), one step pattern, so 240 per matching set.
+# One text, one case: no text or reply occurs twice in the four round-4 files of a backend, in
+# T3 or in rounds 1 to 3. So the case id is the text id, and no text is in both halves.
+# Halves: the fitting half is the ids whose SHA-256 starts with an even hex digit. Every
+# matching set splits 120/120. Ids are numbered; a number whose half was full was skipped, before
+# any data existed. Never rename an id after a run. scripts/check_statecal4.py checks all this.
+#
+# Prose: passages of U.S. government booklets in the public domain, Project Gutenberg numbers
+# 48993, 49036, 49070, 51675, 51817, 54970, 55010, 55319, 55414, 56303, 58587, 60572, 62413,
+# 65512, 66246, 66268, 70885, 72365, one passage per case.
+# Chat: written for this file.
+# Segment lengths in tokens (/tokenize of the pinned CPU build, BOS on turn 0; T3 in brackets):
+#   chat turns 0-2: 38-45, 25-30, 25-29 [37, 24, 24]
+#   chat replies: 25-38, 25-42 [34, 36]
+#   prose turn 0, reply, turn 1, reply, turn 2: 13-17, 30-34, 23-28, 29-34, 17-22 [15, 33, 26, 29, 20]
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cpu"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = 0
+device = "none"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "sc4-p1c-001"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do glasses help?</s>\n<|assistant|>\n", n_predict = 8, reply = "Curved lenses bend light before it reaches the eye. The picture then falls in the right place at the back, and everything looks sharp." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an eye test?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "You read rows of letters that get smaller and smaller. The optician tries several lenses to find the pair that helps you most." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat are contact lenses?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-002"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I grow basil?</s>\n<|assistant|>\n", n_predict = 8, reply = "Give it a warm, sunny place and water it when the soil feels dry. Pinch off the tops so that the plant grows bushy." },
+  { do = "complete", text = "</s>\n<|user|>\nCan I freeze it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Yes, chop the leaves and freeze them in oil in an ice tray. The cubes are handy for sauces, but the leaves turn dark." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is pesto?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-003"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a submarine cable?</s>\n<|assistant|>\n", n_predict = 8, reply = "It is a long cable on the sea bed that carries data between continents. Thin glass fibres inside it send pulses of light." },
+  { do = "complete", text = "</s>\n<|user|>\nHow is it repaired?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A ship lifts the broken ends to the surface with a hook. Workers join them on board and lower the cable back to the bottom." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a modem?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-004"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a mortgage?</s>\n<|assistant|>\n", n_predict = 8, reply = "A mortgage is a long loan used to buy a home. If the buyer stops paying, the bank can take the house and sell it." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a deposit?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A deposit is the part of the price that you pay yourself. A larger one means a smaller loan and usually a lower rate." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is rent?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-005"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is oxygen?</s>\n<|assistant|>\n", n_predict = 8, reply = "Oxygen is a gas that makes up about a fifth of the air. Most living things need it to release energy from their food." },
+  { do = "complete", text = "</s>\n<|user|>\nDoes it burn?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "No, it does not burn by itself, but it helps other things to burn. In pure oxygen, even steel wool flares up brightly." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is helium?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-006"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a novel?</s>\n<|assistant|>\n", n_predict = 8, reply = "A novel is a long story in prose about invented people and events. Most have several chapters and take many hours to read." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a plot?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "The plot is the chain of events in a story. One thing leads to another, and the tension usually grows until near the end." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a narrator?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-007"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy is the sea salty?</s>\n<|assistant|>\n", n_predict = 8, reply = "Rain washes tiny amounts of salt out of rocks and rivers carry it to the sea. The water evaporates but the salt stays behind." },
+  { do = "complete", text = "</s>\n<|user|>\nWhich sea is saltiest?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "The Dead Sea is among the saltiest bodies of water on earth. It is so dense that people float on it without any effort." },
+  { do = "complete", text = "</s>\n<|user|>\nCan we drink seawater?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-008"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is the stock market?</s>\n<|assistant|>\n", n_predict = 8, reply = "The stock market is where people buy and sell small parts of companies. Prices rise when many want to buy and fall when many sell." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a dividend?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A dividend is a share of the profit that a company pays to its owners. Not every company pays one, even in good years." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a bond?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-009"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I learn a language?</s>\n<|assistant|>\n", n_predict = 8, reply = "Practise a little every day and speak from the very first week. Learn whole phrases, listen a lot and do not fear mistakes." },
+  { do = "complete", text = "</s>\n<|user|>\nHow long will it take?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "It depends on the language and on how often you use it. With daily practice, simple talks are possible after a few months." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an accent?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-010"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy does bread rise?</s>\n<|assistant|>\n", n_predict = 8, reply = "Yeast feeds on sugar in the dough and gives off gas. The gas is trapped in small bubbles, so the loaf swells before baking." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat makes a crust brown?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "High heat makes sugars and proteins on the surface react. New flavours and dark colours form, which is why toast smells so good." },
+  { do = "complete", text = "</s>\n<|user|>\nHow is toast made?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-011"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow are coins made?</s>\n<|assistant|>\n", n_predict = 8, reply = "Blank discs are punched from long strips of metal and heated. A press then stamps both sides at once with great force." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a mint?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A mint is the place where a country makes its coins. It also strikes medals and special pieces that people like to collect." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a banknote?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-012"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I wash a car?</s>\n<|assistant|>\n", n_predict = 8, reply = "Rinse off the loose dirt first and work from the roof down. Use a soft sponge, two buckets and a soap made for cars." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I dry it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Wipe the body with a clean cloth before the water leaves spots. Open the doors and dry the edges, where drops like to hide." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is car wax?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-013"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow does a camera work?</s>\n<|assistant|>\n", n_predict = 8, reply = "A lens throws an image onto a sensor for a fraction of a second. The sensor measures the light and the camera stores it as numbers." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a tripod?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A tripod is a stand with three legs that keeps the camera still. It helps at night, when the picture takes longer to make." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a flash for?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-014"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I ride a horse?</s>\n<|assistant|>\n", n_predict = 8, reply = "Sit tall, keep your heels down and hold the reins softly. Press gently with your legs to go and sit back to slow down." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat should I wear?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Wear a helmet, long trousers and boots with a small heel. The heel keeps your foot from sliding through if you lose your balance." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a saddle?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-015"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a dam?</s>\n<|assistant|>\n", n_predict = 8, reply = "A dam is a wall built across a river to hold back water. The lake behind it can supply towns, fields and power stations." },
+  { do = "complete", text = "</s>\n<|user|>\nHow does it make power?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Water falls through pipes and spins large wheels with blades. These turn generators, which send electricity along wires to homes and factories." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a reservoir?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-016"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is rice paper?</s>\n<|assistant|>\n", n_predict = 8, reply = "Rice paper is a thin, dry sheet made from rice flour and water. Dip it briefly in warm water and it becomes soft enough to roll." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat do I put inside?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Try noodles, carrots, herbs and prawns or fried tofu. Roll it up tightly and serve it with a sauce of peanuts or lime." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a dumpling?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-017"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is mould?</s>\n<|assistant|>\n", n_predict = 8, reply = "Mould is a kind of fungus that grows on damp food and walls. It spreads by tiny spores that float through the air." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I remove it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Wipe small patches with a cleaner made for the job and wear gloves. Then air the room each day, or it will come back." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is mildew?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-018"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is mint used for?</s>\n<|assistant|>\n", n_predict = 8, reply = "Mint gives a cool taste to tea, sauces, sweets and toothpaste. In some countries it is served fresh with lamb or with yoghurt." },
+  { do = "complete", text = "</s>\n<|user|>\nIs it easy to grow?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "It is almost too easy, because its roots spread everywhere. Plant it in a pot, or it will soon take over the whole bed." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is rosemary?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-019"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I use chopsticks?</s>\n<|assistant|>\n", n_predict = 8, reply = "Rest one stick still between the thumb and the ring finger. Hold the other like a pen and move only that one to grip food." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat should I avoid?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Do not stand them upright in a bowl of rice, because it recalls funerals. Pointing at people with them is also thought rude." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is miso?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-020"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I iron a shirt?</s>\n<|assistant|>\n", n_predict = 8, reply = "Start with the collar and the cuffs, then do the sleeves. Finish with the back and the front while the cloth is still slightly damp." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat heat should I use?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Check the label first, because silk and nylon need low heat. Cotton and linen can take a hot iron with plenty of steam." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I fold it?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-021"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy does popcorn pop?</s>\n<|assistant|>\n", n_predict = 8, reply = "Each kernel holds a drop of water inside a hard shell. Heat turns the water to steam, and the shell bursts and turns inside out." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do some stay shut?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "They may be too dry or have a crack in the shell. The steam leaks out slowly, so the pressure never gets high enough." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is caramel?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-022"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do ships float?</s>\n<|assistant|>\n", n_predict = 8, reply = "A ship pushes aside water that weighs as much as the ship does. The water pushes back, and that keeps even a steel hull up." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is ballast?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Ballast is heavy material kept low in a ship. It stops the vessel from rolling over when the sea is rough or the hold is empty." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an anchor?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-023"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do planes fly?</s>\n<|assistant|>\n", n_predict = 8, reply = "The wings push air downwards as the plane moves forward, and the air pushes the wings up. The engines supply the speed they need." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a rudder?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A rudder is a movable panel on the tail. The pilot uses it to turn the nose to the left or the right during flight." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is drag?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-024"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a mosaic?</s>\n<|assistant|>\n", n_predict = 8, reply = "A mosaic is a picture made from many small pieces of stone, glass or tile. The pieces are set close together in wet plaster." },
+  { do = "complete", text = "</s>\n<|user|>\nWho made them first?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "People in ancient Mesopotamia used coloured stones to decorate walls. Later the Romans covered whole floors with scenes of animals, gods and the sea." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a fresco?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-025"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I pack a suitcase?</s>\n<|assistant|>\n", n_predict = 8, reply = "Put heavy things such as shoes near the wheels. Roll soft clothes, fill the gaps with socks and lay shirts flat on the top." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat goes in hand luggage?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Keep your papers, medicine, money and chargers with you. Add one change of clothes in case your bag arrives a day late." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a carry strap?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-026"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a herb garden?</s>\n<|assistant|>\n", n_predict = 8, reply = "A herb garden is a small bed or a row of pots with plants for the kitchen. Most people keep it close to the door." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat grows in shade?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Parsley, mint and chives do well with only a few hours of sun. Sage and thyme need more light and much drier soil." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is lavender?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-027"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do birds migrate?</s>\n<|assistant|>\n", n_predict = 8, reply = "Many birds fly to warmer places when food runs short in winter. They return in spring to nest where the days are long." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do they navigate?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "They use the sun, the stars and the magnetic field of the earth. Young birds of some kinds learn the route from older ones." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a flock?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-028"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a haiku?</s>\n<|assistant|>\n", n_predict = 8, reply = "A haiku is a short poem from Japan with three lines. In English it often has five, seven and then five syllables in its lines." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a limerick?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A limerick is a funny poem with five lines. The first, second and last lines rhyme, and the two in the middle are shorter." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a sonnet?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-029"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I repot a plant?</s>\n<|assistant|>\n", n_predict = 8, reply = "Pick a pot that is slightly larger and has holes in the bottom. Loosen the roots, fill the space with fresh soil and water well." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen is the best time?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Early spring is best, just before new growth begins. Wait if the plant is in flower, because the move could make it drop them." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is drainage?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-030"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is an archive?</s>\n<|assistant|>\n", n_predict = 8, reply = "An archive is a collection of old records such as letters, maps and photographs. They are kept in cool, dry rooms so that they last." },
+  { do = "complete", text = "</s>\n<|user|>\nWho uses an archive?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Historians, writers and people who study their families use them. You often have to book a seat and leave your bag outside." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a diary?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-031"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWho was Marie Curie?</s>\n<|assistant|>\n", n_predict = 8, reply = "Marie Curie was a scientist who studied radioactivity. She discovered two elements and won Nobel Prizes in both physics and chemistry." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat did she discover?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "She discovered polonium and radium with her husband Pierre. They worked for years in a cold shed with tonnes of ore from a mine." },
+  { do = "complete", text = "</s>\n<|user|>\nWho was Ada Lovelace?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-032"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a snail?</s>\n<|assistant|>\n", n_predict = 8, reply = "A snail is a soft animal that carries a spiral shell. It glides on one foot over a film of slime and eats plants at night." },
+  { do = "complete", text = "</s>\n<|user|>\nWhere does it go in winter?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "It hides under stones or leaves and seals its shell with a thin skin. It stays there without food until the spring rain comes." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a slug?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-033"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is an igloo?</s>\n<|assistant|>\n", n_predict = 8, reply = "An igloo is a round shelter built from blocks of hard snow. The snow holds a lot of air, so it keeps the warmth in." },
+  { do = "complete", text = "</s>\n<|user|>\nHow long does it last?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A good one can stand for weeks while the weather stays cold. Hunters built small ones for a night and larger ones for winter." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a yurt?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-034"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do 3D glasses work?</s>\n<|assistant|>\n", n_predict = 8, reply = "Each lens lets through a different picture. The brain joins the two pictures into one, and the scene seems to have depth." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do they hurt my eyes?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Your eyes focus on the screen while they aim at points nearer to you. That is tiring, so take a break when you feel it." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a hologram?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-035"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do stars twinkle?</s>\n<|assistant|>\n", n_predict = 8, reply = "Their light passes through moving layers of warm and cold air. The air bends it this way and that, so each star seems to flicker." },
+  { do = "complete", text = "</s>\n<|user|>\nDo planets twinkle?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Planets twinkle much less because they look like tiny discs. Light from the many points on a disc evens out before it reaches us." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a comet?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-036"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I remove a stain?</s>\n<|assistant|>\n", n_predict = 8, reply = "Act quickly and dab the spot with a clean cloth. Never rub it, because that pushes the dirt deeper into the threads." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat about red wine?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Cover it with salt to soak up the liquid, then rinse with cold water. Wash the cloth as usual and check it before drying." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat removes ink?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-037"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a lighthouse for?</s>\n<|assistant|>\n", n_predict = 8, reply = "It warns ships about rocks and shallow water at night. Each one flashes in its own pattern, so sailors can tell where they are." },
+  { do = "complete", text = "</s>\n<|user|>\nAre they still used?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Many still shine, although ships now steer mostly by satellite. Nearly all of them run by themselves, without a keeper living there." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a buoy?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-038"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I prune a rose?</s>\n<|assistant|>\n", n_predict = 8, reply = "Cut back dead and crossing stems at the end of winter. Make each cut at a slant just above a bud that faces outwards." },
+  { do = "complete", text = "</s>\n<|user|>\nWill it grow back?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Yes, strong new shoots appear within a few weeks. They carry the flowers of the year, so do not be afraid to cut hard." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a thorn?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-039"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is bamboo?</s>\n<|assistant|>\n", n_predict = 8, reply = "Bamboo is a giant grass with hollow, woody stems. Some kinds grow almost a metre in a day, which is faster than any tree." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is it used for?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "People build houses, bridges and furniture with it. The young shoots are eaten, and the fibres can be turned into paper or cloth." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat eats bamboo?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-040"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I sharpen a knife?</s>\n<|assistant|>\n", n_predict = 8, reply = "Hold the blade at a steady low angle against a wet stone. Push it along from heel to tip, then do the other side." },
+  { do = "complete", text = "</s>\n<|user|>\nHow often should I?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A home cook may need to do it every few months. Between times, a few strokes on a steel will keep the edge straight." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a whetstone?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-041"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do cats purr?</s>\n<|assistant|>\n", n_predict = 8, reply = "Cats often purr when they are content and relaxed. They may also purr when they are hurt or afraid, perhaps to calm themselves." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do cats knead?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Kittens press on their mother to help the milk flow. Many adult cats keep the habit and do it on a soft blanket or lap." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do cats hide?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-042"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is inflation?</s>\n<|assistant|>\n", n_predict = 8, reply = "Inflation means that prices rise over time. The same amount of money then buys less than it did a year or two before." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat causes it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Prices rise when people want more than shops can supply. They also rise when fuel, wages or materials cost more to pay for." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a recession?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-043"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a will?</s>\n<|assistant|>\n", n_predict = 8, reply = "A will is a document that says who should get your things after you die. It can also name a person to look after your children." },
+  { do = "complete", text = "</s>\n<|user|>\nWho should have one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Anyone who owns a home or has a family should write one. Without it, the law decides how everything is shared out." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an heir?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-044"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a bicycle?</s>\n<|assistant|>\n", n_predict = 8, reply = "A bicycle is a vehicle with two wheels that you power with your legs. The pedals turn a chain, and the chain turns the back wheel." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do gears help?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Low gears make it easier to climb but you move slowly. High gears are harder to push and let you go fast on flat roads." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I fix a flat?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-045"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I paint a wall?</s>\n<|assistant|>\n", n_predict = 8, reply = "Wash the wall, fill any holes and cover the floor. Cut in the edges with a brush and use a roller for the rest." },
+  { do = "complete", text = "</s>\n<|user|>\nHow many coats?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Two thin coats usually look better than a single thick one. Let the first dry for several hours before you start on the second." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is primer?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-046"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a dictionary?</s>\n<|assistant|>\n", n_predict = 8, reply = "A dictionary is a list of words with their meanings. Most also show how to say a word, where it came from and how it is used." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a thesaurus?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A thesaurus groups together words with similar meanings. Writers use it when the first word they think of does not feel quite right." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an atlas?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-047"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a scarecrow?</s>\n<|assistant|>\n", n_predict = 8, reply = "A scarecrow is a figure made of old clothes and straw. Farmers put it in a field to keep birds away from the seeds." },
+  { do = "complete", text = "</s>\n<|user|>\nDoes it really work?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "It works for a few days, until the birds get used to it. Moving it often or adding shiny strips helps it last longer." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a barn?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-048"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy does metal rust?</s>\n<|assistant|>\n", n_predict = 8, reply = "Iron reacts with oxygen when water is present and turns into a flaky brown crust. Salt makes it happen faster, so cars near the sea suffer." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I stop it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Keep the metal dry and cover it with paint or oil. A thin layer of zinc also protects steel, even if it gets scratched." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an alloy?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-049"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a volcano?</s>\n<|assistant|>\n", n_predict = 8, reply = "A volcano is an opening in the crust of the earth. Melted rock, ash and gas escape through it, sometimes gently and sometimes violently." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is lava?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Lava is melted rock that has reached the surface. It glows red or orange at first and turns to dark stone as it cools down." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is pumice?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-050"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a comet's tail made of?</s>\n<|assistant|>\n", n_predict = 8, reply = "It is made of gas and dust that the sun drives off the icy core. It always points away from the sun, whatever the direction." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen can I see one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Bright ones appear only once every few years. Watch the news and look from a dark place, just after sunset or before dawn." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a meteor?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-051"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a tapestry?</s>\n<|assistant|>\n", n_predict = 8, reply = "A tapestry is a picture woven by hand from coloured threads. Large ones hung in castles, where they kept out drafts and showed wealth." },
+  { do = "complete", text = "</s>\n<|user|>\nHow long did one take?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A team of weavers could spend years on a single large piece. Each person finished only a small patch in the course of a month." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a loom?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-052"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I care for a goldfish?</s>\n<|assistant|>\n", n_predict = 8, reply = "Give it a large tank with a filter and change part of the water weekly. Feed it only what it can eat in two minutes." },
+  { do = "complete", text = "</s>\n<|user|>\nIs a bowl enough?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "No, a bowl holds too little water and gets dirty quickly. A goldfish can grow long and live for over ten years in a tank." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an aquarium?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-053"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do bees make honey?</s>\n<|assistant|>\n", n_predict = 8, reply = "Bees collect nectar and carry it back to the hive. Other bees fan it with their wings until most of the water is gone." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do bees dance?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A returning bee dances to tell the others where food is. The angle and length of the dance give the direction and the distance." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a queen bee?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-054"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a lottery?</s>\n<|assistant|>\n", n_predict = 8, reply = "A lottery is a game in which people buy tickets and hope that their numbers are drawn. A few win, and nearly everyone loses." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat are the odds?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "In large games, the chance of the top prize is one in many millions. Being struck by lightning is far more likely than that." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a raffle?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-055"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a referee?</s>\n<|assistant|>\n", n_predict = 8, reply = "A referee makes sure that players follow the rules of a game. They can stop play, give penalties and send a player off the field." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is offside?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A player is offside if they wait too close to the goal when the ball is passed. The rule keeps attackers from simply standing there." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a linesman?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-056"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a treaty?</s>\n<|assistant|>\n", n_predict = 8, reply = "A treaty is a written agreement between two or more countries. It can end a war, set a border or make rules about trade." },
+  { do = "complete", text = "</s>\n<|user|>\nWho signs a treaty?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Leaders or their ministers usually sign it first. In many countries the parliament must then approve it before it has any force." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an embassy?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-057"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do submarines sink?</s>\n<|assistant|>\n", n_predict = 8, reply = "They let seawater flow into large tanks, which makes them heavy. To rise again, they push the water out with air kept under pressure." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do crews breathe?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Machines make oxygen from water and remove stale gas from the air. Large submarines can stay below for months and only need more food." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a periscope?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-058"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a vineyard?</s>\n<|assistant|>\n", n_predict = 8, reply = "A vineyard is a field where grapes are grown, mostly to make wine. The vines are tied to wires and cut back each winter." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen is the harvest?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "In Europe the grapes are picked in September and October. Pickers often start at dawn, when the fruit is still cool and firm." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a raisin?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-059"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do parachutes work?</s>\n<|assistant|>\n", n_predict = 8, reply = "A wide piece of cloth catches the air and slows the fall. The person below then drops gently enough to land on their feet." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat if one fails?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Jumpers always carry a second one in the same pack. Many also have a device that opens it by itself at a low height." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a glider?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-060"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a glacier?</s>\n<|assistant|>\n", n_predict = 8, reply = "A glacier is a thick mass of ice that moves slowly downhill. It forms where more snow falls in winter than melts in summer." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a moraine?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A moraine is a ridge of stones and soil left by moving ice. It often marks the place where a glacier once stopped." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an iceberg?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-061"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I choose a melon?</s>\n<|assistant|>\n", n_predict = 8, reply = "Pick one that feels heavy for its size and has no soft spots. Tap it lightly and listen for a deep, hollow sound." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I cut it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Slice off both ends so that it stands firmly on the board. Cut away the skin from top to bottom, then divide the flesh." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a pumpkin?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-062"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a crossword?</s>\n<|assistant|>\n", n_predict = 8, reply = "A crossword is a puzzle in which answers fit into a grid. Clues are given for words that run across and for words that run down." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I get better?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Start with easy ones and look for short words first. After a while you will notice that the same answers come up often." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a sudoku?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-063"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a lemon good for?</s>\n<|assistant|>\n", n_predict = 8, reply = "Its juice adds a sharp taste to fish, salads, cakes and drinks. The yellow peel holds an oil that smells fresh and strong." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I store lemons?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Keep them in a bag in the fridge and they will last about a month. Once cut, wrap them well and use them soon." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a lime?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-064"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a notary?</s>\n<|assistant|>\n", n_predict = 8, reply = "A notary is an official who witnesses the signing of papers. Their stamp shows that the right people signed and that nobody forced them." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen do I need one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "You may need one when you buy a house or make a will. Some forms for travel or study abroad also have to be stamped." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a contract?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-065"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a typewriter?</s>\n<|assistant|>\n", n_predict = 8, reply = "A typewriter is a machine that prints one letter for each key you press. A metal arm strikes an inked ribbon against the paper." },
+  { do = "complete", text = "</s>\n<|user|>\nWho still uses one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A few writers like the sound and the lack of distractions. Collectors also repair old ones and trade parts with people all over the world." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is shorthand?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-066"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow is salt produced?</s>\n<|assistant|>\n", n_predict = 8, reply = "Some salt is dug from deep mines, and some comes from the sea. Shallow pools are left in the sun until only crystals remain." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do we need it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Nerves and muscles need a small amount of it to work. Too much over many years can raise the pressure of the blood." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is brine?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-067"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a hedgehog?</s>\n<|assistant|>\n", n_predict = 8, reply = "A hedgehog is a small animal with thousands of sharp spines. When it is afraid, it rolls into a ball and waits for danger to pass." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat does it eat?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "It eats beetles, worms, slugs and caterpillars that it finds at night. Gardeners like to have one because it keeps pests down." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a porcupine?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-068"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat does a plumber do?</s>\n<|assistant|>\n", n_predict = 8, reply = "A plumber fits and repairs the pipes that carry water and gas. They also fix taps, toilets, boilers and blocked drains in homes." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I stop a drip?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Turn off the water and take the tap apart. In most cases a worn rubber ring is to blame, and a new one is cheap." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a valve?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-069"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a pilot?</s>\n<|assistant|>\n", n_predict = 8, reply = "A pilot is a person who flies an aircraft. Airline crews usually have two, and they share the work and check each other." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I become one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "You need good health, many hours of lessons and several exams. Some people learn in the air force, and others go to flying schools." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a cockpit?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-070"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is an opera?</s>\n<|assistant|>\n", n_predict = 8, reply = "An opera is a play in which the words are sung. An orchestra plays in front of the stage, and there are often grand costumes." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an aria?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "An aria is a long song for one voice in an opera. It lets a character show strong feelings while the action stands still." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a soprano?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-071"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a sauna?</s>\n<|assistant|>\n", n_predict = 8, reply = "A sauna is a small wooden room heated to a very high temperature. People sit inside to sweat, and then cool off with cold water." },
+  { do = "complete", text = "</s>\n<|user|>\nHow long do I stay?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Ten to fifteen minutes is enough for most people. Drink water afterwards, and leave at once if you start to feel dizzy or sick." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a steam room?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-072"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a kite?</s>\n<|assistant|>\n", n_predict = 8, reply = "A kite is a light frame covered with cloth or paper. It rises when the wind pushes against it and you hold the string." },
+  { do = "complete", text = "</s>\n<|user|>\nWhere can I fly one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Choose an open field or a beach with a steady wind. Stay well away from trees, roads and power lines at all times." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy have a tail?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-073"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a rehearsal?</s>\n<|assistant|>\n", n_predict = 8, reply = "A rehearsal is a practice before a show or a concert. Everyone goes through the parts together and fixes whatever does not work yet." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is stage fright?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Stage fright is the fear of performing in front of others. Slow breathing, good practice and a friendly face in the crowd can help." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a curtain call?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-074"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do geese fly in a V?</s>\n<|assistant|>\n", n_predict = 8, reply = "Each bird gets a lift from the air that rolls off the wing in front. This saves energy on long trips and keeps them together." },
+  { do = "complete", text = "</s>\n<|user|>\nWho flies at the front?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "They take turns, because the leader has the hardest work. When it gets tired, it drops back and another bird moves forward." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a swan?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-075"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I cook rice?</s>\n<|assistant|>\n", n_predict = 8, reply = "Rinse it, add one and a half parts of water and bring it to the boil. Cover it, turn down the heat and wait twelve minutes." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy is mine sticky?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Too much starch on the grains makes them cling together. Rinse it until the water is clear, and do not stir while it cooks." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is risotto?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-076"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is democracy?</s>\n<|assistant|>\n", n_predict = 8, reply = "Democracy is a system in which people choose their leaders by voting. Laws protect the rights of those who did not vote for the winner." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a ballot?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A ballot is the paper or screen on which you mark your choice. It is kept secret so that nobody can punish you for it." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a senate?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-077"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I plant bulbs?</s>\n<|assistant|>\n", n_predict = 8, reply = "Dig a hole three times as deep as the bulb is tall. Put the pointed end up, cover it with soil and water it once." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen do I plant them?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Plant spring flowers in the autumn, before the ground freezes. Bulbs that bloom in summer should wait until the last frost has passed." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a perennial?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-078"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is tea?</s>\n<|assistant|>\n", n_predict = 8, reply = "Tea is a drink made from the dried leaves of one kind of shrub. Green, black and white tea all come from the same plant." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I brew it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Warm the pot, add the leaves and pour on hot water. Wait about four minutes for black tea and rather less for green tea." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a tea ceremony?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-079"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I back up my files?</s>\n<|assistant|>\n", n_predict = 8, reply = "Copy them to a separate drive and to a safe place online. Do it on a fixed day each week, so that you do not forget." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I test a backup?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Open a few files from the copy and see if they work. It is better to find a problem now than after a crash." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a folder?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-080"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow does soap work?</s>\n<|assistant|>\n", n_predict = 8, reply = "One end of a soap molecule likes water and the other likes grease. Together they lift dirt off the skin so it rinses away." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy does soap foam?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Soap weakens the surface of water, so air can be trapped in thin films. Rubbing your hands folds in more and more air." },
+  { do = "complete", text = "</s>\n<|user|>\nIs foam needed?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-081"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a hot air balloon?</s>\n<|assistant|>\n", n_predict = 8, reply = "It is a large bag of cloth with a basket hanging below. A burner heats the air inside, and the balloon rises because it is lighter." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do you steer it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "You cannot steer it directly, so you change height to find another wind. The crew on the ground follows by car to the landing place." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an airship?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-082"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow is cheese made?</s>\n<|assistant|>\n", n_predict = 8, reply = "Milk is warmed and thickened until it forms soft curds. The liquid is drained off, and the curds are salted, pressed and left to ripen." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy does it have holes?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Bacteria in some cheeses give off gas while they ripen. The bubbles cannot escape from the firm paste, so round holes are left behind." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is whey?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-083"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a wetsuit?</s>\n<|assistant|>\n", n_predict = 8, reply = "A wetsuit is a tight suit of soft rubber for cold water. It traps a thin layer of water, which the body quickly warms up." },
+  { do = "complete", text = "</s>\n<|user|>\nWho wears one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Surfers, divers and people who swim in lakes wear them. Thick suits are used in winter, and thin ones are enough in the summer." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a snorkel?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-084"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do we sleep?</s>\n<|assistant|>\n", n_predict = 8, reply = "Sleep gives the brain time to sort memories and the body time to repair itself. Without enough of it, we think slowly and fall ill." },
+  { do = "complete", text = "</s>\n<|user|>\nHow much is enough?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Most adults need between seven and nine hours a night. Teenagers need more, and older people often wake up earlier than they used to." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a nap?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-085"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do we have fingerprints?</s>\n<|assistant|>\n", n_predict = 8, reply = "The fine ridges probably help us to grip and to feel textures. They form before birth, and they stay the same for life." },
+  { do = "complete", text = "</s>\n<|user|>\nAre any two alike?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Nobody has ever found two people with the same pattern. Even twins who look exactly alike have small differences in their ridges." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is DNA?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-086"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a desert?</s>\n<|assistant|>\n", n_predict = 8, reply = "A desert is a place that gets very little rain. Some are hot and sandy, but others are cold, rocky or covered with ice." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat lives there?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Snakes, foxes, beetles and tough plants live there. Many animals hide from the sun all day and look for food at night." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a mirage?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-087"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is concrete?</s>\n<|assistant|>\n", n_predict = 8, reply = "Concrete is a mix of cement, sand, stones and water. It can be poured into any shape and becomes as hard as rock." },
+  { do = "complete", text = "</s>\n<|user|>\nHow is it made stronger?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Steel bars are placed in the mould before the pour. They stop the finished piece from cracking when it is bent or pulled." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is asphalt?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-088"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a thermometer?</s>\n<|assistant|>\n", n_predict = 8, reply = "A thermometer measures how hot or cold something is. Older ones have a coloured liquid in a thin tube, and newer ones show numbers." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a fever?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A fever is a body temperature above about thirty eight degrees. It is a sign that the body is fighting an infection." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is frostbite?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-089"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I make soup?</s>\n<|assistant|>\n", n_predict = 8, reply = "Fry chopped onion, carrot and celery in a little oil until soft. Add stock and beans, then let it simmer for half an hour." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I thicken it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Mash some of the beans or add a diced potato early on. A spoon of flour stirred into cold water works as well." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is stock?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-090"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is chess?</s>\n<|assistant|>\n", n_predict = 8, reply = "Chess is a board game for two players with sixteen pieces each. The aim is to trap the king of the other side." },
+  { do = "complete", text = "</s>\n<|user|>\nHow does a knight move?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A knight moves two squares in one direction and one to the side. It is the only piece that can jump over others." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is castling?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-091"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a drum?</s>\n<|assistant|>\n", n_predict = 8, reply = "A drum is a hollow body with a skin stretched tightly across it. It makes a sound when you hit it with sticks or your hands." },
+  { do = "complete", text = "</s>\n<|user|>\nHow is it tuned?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Tightening the skin raises the note, and loosening it makes the note lower. Players turn small screws around the rim to do this." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a cymbal?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-092"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a raft?</s>\n<|assistant|>\n", n_predict = 8, reply = "A raft is a flat boat made from logs or barrels tied together. It has no sides, so people sit low and move carefully." },
+  { do = "complete", text = "</s>\n<|user|>\nHow is it steered?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Use a long pole in shallow water and a paddle where it is deep. The current does most of the work, so plan your stops early." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a canoe?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-093"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow does a seed grow?</s>\n<|assistant|>\n", n_predict = 8, reply = "A seed takes in water and swells until its coat splits. A root pushes down first, and then a shoot reaches for the light." },
+  { do = "complete", text = "</s>\n<|user|>\nDoes it need soil?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Not at the start, because it carries its own store of food. Beans will sprout on a piece of damp cotton in a glass jar." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is pollen?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-094"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat does a judge do?</s>\n<|assistant|>\n", n_predict = 8, reply = "A judge leads a trial and makes sure that it is fair. In some courts the judge also decides who is right and sets the penalty." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a jury?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A jury is a group of ordinary people who listen to a case. They discuss it in private and agree on a verdict." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is an appeal?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-095"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a planetarium?</s>\n<|assistant|>\n", n_predict = 8, reply = "A planetarium is a room with a round ceiling that shows the night sky. A projector in the middle moves the stars as time passes." },
+  { do = "complete", text = "</s>\n<|user|>\nWho goes there?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "School classes, families and tourists sit back and watch the show. A guide points out patterns and tells the old stories behind them." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a constellation?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-096"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a black hole?</s>\n<|assistant|>\n", n_predict = 8, reply = "A black hole is a region where gravity is so strong that light cannot leave. Many of them form when very heavy stars collapse." },
+  { do = "complete", text = "</s>\n<|user|>\nCan we see one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Not directly, but we can see hot gas circling around it. Astronomers have also made an image of the shadow of a huge one." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a nebula?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-097"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a lease?</s>\n<|assistant|>\n", n_predict = 8, reply = "A lease is an agreement to use something that belongs to another person. It says how long you can keep it and what you must pay." },
+  { do = "complete", text = "</s>\n<|user|>\nCan I end it early?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Often you can, if you give notice or pay a fee. Read the terms before you sign and ask about anything that seems unclear." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a landlord?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-098"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is sourdough?</s>\n<|assistant|>\n", n_predict = 8, reply = "Sourdough is bread raised with wild yeast instead of yeast from a packet. A starter of flour and water gives it a mild sour taste." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I keep a starter?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Feed it with fresh flour and water every few days. In the fridge it can wait a week, but it should bubble before use." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is rye bread?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-099"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I draw a face?</s>\n<|assistant|>\n", n_predict = 8, reply = "Begin with an oval and draw a light cross to guide you. The eyes sit halfway down, which is lower than most people expect." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat pencil should I use?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Use a hard pencil for the first light lines and a soft one for the shadows. Keep a clean eraser ready to lift out highlights." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is shading?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-100"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a census?</s>\n<|assistant|>\n", n_predict = 8, reply = "A census is an official count of all the people in a country. It also asks about homes, work, age and the size of families." },
+  { do = "complete", text = "</s>\n<|user|>\nHow often is it held?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Many countries hold one every ten years. The results help to plan schools, roads and hospitals in the places where people live." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a survey?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-101"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is an iceberg made of?</s>\n<|assistant|>\n", n_predict = 8, reply = "It is made of fresh water that fell as snow on land. A glacier carried it to the coast, where a large piece broke off." },
+  { do = "complete", text = "</s>\n<|user|>\nHow much is hidden?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "About nine tenths of it lies below the surface. Its shape under water is hard to guess, so ships keep well away from it." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is pack ice?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-102"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow does a zip work?</s>\n<|assistant|>\n", n_predict = 8, reply = "The slider pushes two rows of small teeth together at an angle. They hook into each other and stay shut until it is pulled back." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I free one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Rub a little soap or a pencil along the teeth and pull gently. Check that no cloth is caught before you try any harder." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a button?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-103"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is origami?</s>\n<|assistant|>\n", n_predict = 8, reply = "Origami is the art of folding paper into shapes. Most models start from one square sheet and use no scissors and no glue." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is easy to fold?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A paper boat or a simple hat makes a good start. The crane is harder, but it is the most famous model of all." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a paper plane?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-104"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do dogs wag tails?</s>\n<|assistant|>\n", n_predict = 8, reply = "Dogs use their tails to show how they feel. A loose, wide wag is friendly, but a stiff, high tail can be a warning." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do dogs bark?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "They bark to warn, to greet or to ask for attention. A bored dog may bark all day, so walks and games often help." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a puppy?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-105"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do bridges stay up?</s>\n<|assistant|>\n", n_predict = 8, reply = "They pass the weight of the traffic down into the ground. Arches push it outwards, while cables carry it up to tall towers." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is the longest kind?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Bridges that hang from cables can cross the widest gaps. The road is held by thin ropes attached to two main cables above." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a ferry?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-106"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do I hang a picture?</s>\n<|assistant|>\n", n_predict = 8, reply = "Find a solid place in the wall and mark it with a pencil. Hammer in a hook at an angle and hang the wire over it." },
+  { do = "complete", text = "</s>\n<|user|>\nHow high should it go?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Place the centre of the picture at about eye level. Above a sofa, leave the width of a hand between the two." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a spirit level?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-107"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhy do we shiver?</s>\n<|assistant|>\n", n_predict = 8, reply = "Shivering is a way for the body to warm itself. The muscles tighten and relax very quickly, and that work produces heat." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat are goose bumps?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Tiny muscles pull each hair upright when we are cold or afraid. In animals with thick fur, this traps more air near the skin." },
+  { do = "complete", text = "</s>\n<|user|>\nWhy do we sweat?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-108"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a budget?</s>\n<|assistant|>\n", n_predict = 8, reply = "A budget is a plan for your money. You write down what comes in, what must be paid, and how much you would like to save." },
+  { do = "complete", text = "</s>\n<|user|>\nHow do I start one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Write down everything you spend for one month. Then sort the costs into groups and decide which of them you could easily cut." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is interest?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-109"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat causes thunder?</s>\n<|assistant|>\n", n_predict = 8, reply = "Lightning heats the air around it in an instant. The hot air swells at once and sends out a shock wave, and we hear that as thunder." },
+  { do = "complete", text = "</s>\n<|user|>\nHow far away is it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Count the seconds between the flash and the sound. Every three seconds means that the storm is roughly one kilometre away from you." },
+  { do = "complete", text = "</s>\n<|user|>\nIs it safe outside?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-110"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a catapult?</s>\n<|assistant|>\n", n_predict = 8, reply = "A catapult is an old weapon that threw heavy stones at walls. It stored energy in twisted ropes or in a bent wooden arm." },
+  { do = "complete", text = "</s>\n<|user|>\nHow far could it throw?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A large one could hurl a stone for several hundred metres. Crews needed a lot of time to load it and to find the range." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a moat?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-111"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a recipe?</s>\n<|assistant|>\n", n_predict = 8, reply = "A recipe is a set of instructions for making a dish. It lists the ingredients first and then explains each step in order." },
+  { do = "complete", text = "</s>\n<|user|>\nMust I follow it?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Follow it closely when you bake, because the amounts matter. With soups and stews you can change things and taste as you go." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a pinch?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-112"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is an ambulance?</s>\n<|assistant|>\n", n_predict = 8, reply = "An ambulance is a van that takes sick or injured people to hospital. Its crew can give first aid and oxygen on the way." },
+  { do = "complete", text = "</s>\n<|user|>\nWhen should I call one?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Call at once for chest pain, heavy bleeding or trouble with breathing. Stay calm, give the address clearly and answer all the questions." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is first aid?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-114"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a library card?</s>\n<|assistant|>\n", n_predict = 8, reply = "A library card lets you borrow books from a public library. It is often free, and you may need proof of where you live." },
+  { do = "complete", text = "</s>\n<|user|>\nHow long can I borrow?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Most libraries lend books for two or three weeks. You can often renew them online unless somebody else has asked for the same title." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a late fee?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-116"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow do airbags work?</s>\n<|assistant|>\n", n_predict = 8, reply = "A sensor notices the sudden stop and sends a spark to a small charge. It fills the bag with gas faster than you can blink." },
+  { do = "complete", text = "</s>\n<|user|>\nDo I still need a belt?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Yes, the belt holds you in the right position for the bag. Without it, the bag can hurt you as it shoots out." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a crash test?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-117"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a fossil?</s>\n<|assistant|>\n", n_predict = 8, reply = "A fossil is the trace of a living thing from long ago. Bones, shells, leaves and even footprints can be kept in layers of rock." },
+  { do = "complete", text = "</s>\n<|user|>\nWhere are fossils found?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Most are found in rocks that began as mud or sand. Cliffs, quarries and dry river beds are good places to begin a search." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is amber?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-121"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a pearl?</s>\n<|assistant|>\n", n_predict = 8, reply = "A pearl is a smooth, shiny ball that forms inside an oyster. The animal covers an irritating speck with layer after layer of shell." },
+  { do = "complete", text = "</s>\n<|user|>\nAre most pearls natural?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "No, nearly all of them come from farms. Workers place a small bead inside each oyster and wait for two or three years." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a ruby?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-125"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow is chocolate made?</s>\n<|assistant|>\n", n_predict = 8, reply = "Cocoa beans are fermented, dried, roasted and ground into a paste. Sugar and sometimes milk are added, and it is stirred for hours." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is white chocolate?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "White chocolate contains cocoa butter, sugar and milk. It has none of the dark cocoa solids, so it is pale and tastes very sweet." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a truffle?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-126"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nHow does a clock tick?</s>\n<|assistant|>\n", n_predict = 8, reply = "A spring or a weight drives a set of wheels. A small part stops and frees them again and again, and that makes the tick." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a pendulum?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "A pendulum is a weight that swings from a fixed point. Each swing takes the same time, so it keeps the clock running evenly." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a sundial?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-131"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is gravity?</s>\n<|assistant|>\n", n_predict = 8, reply = "Gravity is the pull that every object has on every other. The earth is so large that its pull keeps us all on the ground." },
+  { do = "complete", text = "</s>\n<|user|>\nIs it weaker on the moon?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Yes, it is about a sixth as strong there. You could jump much higher, and a heavy bag would feel as light as a book." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a vacuum?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1c-133"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nWhat is a jellyfish?</s>\n<|assistant|>\n", n_predict = 8, reply = "A jellyfish is a soft sea animal shaped like a bell. It has no brain or bones, and it drifts along with the current." },
+  { do = "complete", text = "</s>\n<|user|>\nDo they all sting?</s>\n<|assistant|>\n", expect = ["prompt_cache"], reply = "Most can sting, but many are too weak for people to notice. A few kinds in warm seas are dangerous and need quick medical help." },
+  { do = "complete", text = "</s>\n<|user|>\nWhat is a starfish?</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-001"
+steps = [
+  { do = "complete", text = "Both North and South Carolina now seemed prostrate. There was no", n_predict = 8, reply = " patriot army in either state strong enough to resist the thousands of British regulars. Georgia had been conquered by a combined British naval and land force in" },
+  { do = "complete", text = " late 1778 and early 1779. There were rumors that America's allies,", expect = ["prompt_cache"], reply = " France and Spain, were tired of the war and ready to call a peace conference. Many persons thought that the Carolinas and Georgia would be abandoned at this" },
+  { do = "complete", text = " conference. In the Continental Congress, some already considered them lost. \"It is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-002"
+steps = [
+  { do = "complete", text = "The information whetted Tarleton's appetite. It", n_predict = 8, reply = " seemed obvious to him that he should \"hang upon General Morgan's rear\" to cut off any militia reinforcements that might show up. If" },
+  { do = "complete", text = " Morgan tried to cross the Broad, Tarleton would be in a position to \"perplex his design,\" as he put", expect = ["prompt_cache"], reply = " it - a stuffy way of saying he could cut him to pieces. Around midnight, other loyalist scouts brought in a" },
+  { do = "complete", text = " rumor of more American reinforcements on their way - a \"corps of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-003"
+steps = [
+  { do = "complete", text = "But perhaps even more important than the fortunes and exotic souvenirs", n_predict = 8, reply = " these ship captains brought home from foreign ports was the broad perspective gained by their experience. It was said that many a Cape Codder had" },
+  { do = "complete", text = " been to China who had never gone to Boston by land. Wives and children often sailed with the shipmasters,", expect = ["prompt_cache"], reply = " and several of Cape Cod's small villages boasted a cosmopolitan culture unusual among mid-19th-century New England towns. Many" },
+  { do = "complete", text = " of the retired ship captains became selectmen in their towns, and, as Kittredge", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-004"
+steps = [
+  { do = "complete", text = "As evening comes on, the doves come in from the desert,", n_predict = 8, reply = " flying low along the line of seepage. The vultures return to roost, lazily circling the cottonwood's crown." },
+  { do = "complete", text = " While it is still light the butterflies seek cover in the cottonwood leaves. As it gets dark the", expect = ["prompt_cache"], reply = " moths come out, and after them the bats, beep-beeping as they cut erratic patterns through the dusky air. Soon" },
+  { do = "complete", text = " the breeze will die down, and the starlit night will throb with", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-005"
+steps = [
+  { do = "complete", text = "Vocalizations distinguish the prairie dog from all other rodents.", n_predict = 8, reply = " At least ten different calls have been identified in the blacktail class of prairie dogs. Most of the calls - such as the challenge bark," },
+  { do = "complete", text = " defense bark, disputing \"churr,\" fighting snarl, fear scream, muffled", expect = ["prompt_cache"], reply = " bark, and tooth chattering - do not involve the entire community. Except for the fear scream, which is immediately noted by" },
+  { do = "complete", text = " all members, these vocal signals are largely ignored by neighboring animals since they usually denote a local", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-006"
+steps = [
+  { do = "complete", text = "The sense of urgency and focus engendered by war and the", n_predict = 8, reply = " accelerated pace of technological change pushed the yard to extraordinary levels of production. So it was not surprising that with the coming of peace the activity here and" },
+  { do = "complete", text = " at other yards fell off. But the drop was precipitous. At war's end, in sheer numbers and", expect = ["prompt_cache"], reply = " in engine technology, the U.S. fleet compared favorably with those of the European powers. In the weeks after Appomattox, however," },
+  { do = "complete", text = " the fleet shrank dramatically and continued to decline thereafter. In the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-007"
+steps = [
+  { do = "complete", text = "Mount Olympus occupies a central position on the Peninsula.", n_predict = 8, reply = " To the west the ridges descend gradually and merge with the coastal plain which varies from a few to 20 miles in width. The eastern half" },
+  { do = "complete", text = " of the Olympics maintains a high elevation all the way to the eastern edge. There they drop steeply", expect = ["prompt_cache"], reply = " to Hood Canal, an arm of Puget Sound, leaving but little lowland on that side of the Peninsula. The mountains end abruptly" },
+  { do = "complete", text = " on the north side, too, but with some foothills between them and the shores", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-008"
+steps = [
+  { do = "complete", text = "After you have toured the main points on the major park roads,", n_predict = 8, reply = " you may want to see more by vehicle. You can do so on the primitive roads, which introduce further varieties of scenery and interesting plants, animals," },
+  { do = "complete", text = " and historic features. Plan your trip in advance, don't just turn off a main road on the spur of the", expect = ["prompt_cache"], reply = " moment. And register at park headquarters, getting current information about road conditions from a ranger. On these primitive roads you are on your" },
+  { do = "complete", text = " own, so play it safe. Primitive roads are patrolled only infrequently.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-009"
+steps = [
+  { do = "complete", text = "He chose the Great Smokies almost by accident. Using maps and", n_predict = 8, reply = " a compass while he rested at his father's home in Dayton, Ohio, he located the nearest wilderness and then determined the most remote" },
+  { do = "complete", text = " corner of that wilderness. After his recuperation he traveled to Asheville, North Carolina, where he", expect = ["prompt_cache"], reply = " took a railroad line that wound through a honeycomb of hills to the small way station of Dillsboro. And from there," },
+  { do = "complete", text = " at the age of 42, he struck out, with a gun and a fishing", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-010"
+steps = [
+  { do = "complete", text = "In Cades Cove you will find some of the finest log", n_predict = 8, reply = " buildings in America. Some are original; the others come from elsewhere in the park. The first log house on the 18-kilometer" },
+  { do = "complete", text = " (11-mile)-loop-road tour belonged to John and Lurena Oliver, who bought their land", expect = ["prompt_cache"], reply = " in 1826. Their cabin, with its stone chimney and small windows, is typical of many in the Smokies, and it" },
+  { do = "complete", text = " remained in the Oliver family until the park was established. A stone in the Primitive", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-011"
+steps = [
+  { do = "complete", text = "Even in Paradise an occasional calamity can occur.", n_predict = 8, reply = " Agate's misfortune appeared in the form of a drought. To the west of the plain built by the ancient Niobrara" },
+  { do = "complete", text = " River, the Rocky Mountains began to rise again. This renewed uplift, after millions of years of", expect = ["prompt_cache"], reply = " relative quiet, eventually led to an even drier climate and a replacement of the savanna with a landscape of unbroken grasslands from the mountains to" },
+  { do = "complete", text = " the Mississippi River and beyond. Trees then could survive only on canyon slopes", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-012"
+steps = [
+  { do = "complete", text = "In the chemical field the sharp beam and monochromatic energy of", n_predict = 8, reply = " the laser hold great promise in the exploration of molecular structure and the nature of chemical reactions. Chemical reactions usually are set off by" },
+  { do = "complete", text = " heat, agitation, electricity, or other broadly applied means. None of these energizers allow the fine control", expect = ["prompt_cache"], reply = " that the laser beam does. Its extremely fine beam can be focused to a tiny spot, thus allowing chemical activity to be pinpointed. But there" },
+  { do = "complete", text = " is a second advantage: The monochromaticity of coherent light also makes it", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-013"
+steps = [
+  { do = "complete", text = "Ocean currents may transport concentrations of radionuclides essentially", n_predict = 8, reply = " undiluted for thousands of miles. Surface currents move at speeds of up to five knots (nautical miles per hour). Normally" },
+  { do = "complete", text = " current waters do not mix readily with the water mass through which they pass. Because of the slowness of vertical", expect = ["prompt_cache"], reply = " circulation in the ocean, radionuclides deposited on the surface of the ocean may take a thousand years to reach the" },
+  { do = "complete", text = " bottom. But the vertical transport sometimes is much more rapid: When the wind piles too much", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-014"
+steps = [
+  { do = "complete", text = "The work of clearing demanded strong muscles, long hours, and", n_predict = 8, reply = " sturdy spirits. It meant denting the hard armor of the forest and literally fighting for a tiny patch of cropland. Men axed the" },
+  { do = "complete", text = " huge trees with stroke after grinding stroke, then either wrenched the stumps from the earth with teams of", expect = ["prompt_cache"], reply = " oxen or burned them when they had dried. Some trees were so immense that all a man could do was \"girdle\" them," },
+  { do = "complete", text = " which meant deep-cutting a fatal circle into the bark to arrest the flow of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-015"
+steps = [
+  { do = "complete", text = "It is in the northern canyons, however, that the greatest", n_predict = 8, reply = " of all fishing grounds in the entire park are found. Many of the waters of that great area of 500 square miles or more north of the" },
+  { do = "complete", text = " Tuolumne River were stocked years ago with rainbow and eastern brook. Conditions for continued propagation seem", expect = ["prompt_cache"], reply = " to have been exceedingly favorable, with the result that practically all of the lakes and streams now teem with fish life, and the" },
+  { do = "complete", text = " fisherman who seeks fishing de luxe amid surroundings of the most fascinating", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-016"
+steps = [
+  { do = "complete", text = "The Jackson-Rock Springs Stage, (307)", n_predict = 8, reply = " 733-3133, provides daily summer connections to Greyhound Bus Lines in Rock Springs, Wyoming. The address is" },
+  { do = "complete", text = " 72 S. Glenwood, Jackson, WY 83001. From early June through mid-September", expect = ["prompt_cache"], reply = " the Grand Teton Lodge Company runs regular bus service between Jackson Lake Lodge and Jackson twice daily. The company also meets all incoming flights" },
+  { do = "complete", text = " at the airport (see map) and runs a service to Signal Mountain Lodge,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-017"
+steps = [
+  { do = "complete", text = "History is what the homecoming is about. The people of", n_predict = 8, reply = " Cataloochee worship and sing and eat and celebrate because they are back. And being back, they remember. They walk up the narrow creeks," },
+  { do = "complete", text = " banked by thick tangles of rhododendron and dog-hobble, to the sites of old", expect = ["prompt_cache"], reply = " homesteads. They watch their small children and grandchildren wade the water and trample the grass of once-familiar fields. They call themselves" },
+  { do = "complete", text = " Caldwell, Palmer, Hannah, Woody, Bennett, Messer.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-018"
+steps = [
+  { do = "complete", text = "The first large-scale application of thermonuclear energy was the", n_predict = 8, reply = " so-called hydrogen bomb, or \"H-bomb.\" For a brief time an exploding fission bomb develops a temperature of hundreds" },
+  { do = "complete", text = " of millions of degrees Fahrenheit, hot enough to cause some light nuclei to fuse. In the hydrogen", expect = ["prompt_cache"], reply = " bomb, light nuclei of deuterium and/or tritium are exposed to this temperature during such a fission explosion. The" },
+  { do = "complete", text = " resulting fusion of these nuclei causes the explosion to be hundreds of times more", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-019"
+steps = [
+  { do = "complete", text = "The schoolhouse itself is old, built in 1882", n_predict = 8, reply = " out of poplar logs and white oak shingles. Its single room used to double as a church for the community, but now the two long," },
+  { do = "complete", text = " narrow windows on either side open out onto the protected forest of the park. A woman stands in the doorway, dressed", expect = ["prompt_cache"], reply = " in a pink bonnet and an old-fashioned, ankle-length dress. She rings a cast iron bell. The" },
+  { do = "complete", text = " children, who have been out walking on this early spring morning, hear the bell and begin to", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-020"
+steps = [
+  { do = "complete", text = "As you round a bend, a pair of great blue herons", n_predict = 8, reply = " lifts from the shallows where they've been standing stilt-legged. Now with necks folded and long legs dangling they" },
+  { do = "complete", text = " flap across to the farther shore. Ahead of you a blue-winged teal keeps lifting and settling", expect = ["prompt_cache"], reply = " further downstream. Ducks are seldom seen on the river in summer, but a dozen different species put down as migrants, and some even" },
+  { do = "complete", text = " winter on the river. Now a slim pair of inca doves crosses", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-021"
+steps = [
+  { do = "complete", text = "In the drowned habitats of Everglades it is not", n_predict = 8, reply = " surprising to find water-bound mammals such as the porpoise; or fish-eating amphibious mammals such as the" },
+  { do = "complete", text = " otter; or even land mammals, such as the raccoon, that characteristically feed upon aquatic life.", expect = ["prompt_cache"], reply = " But to see mammals that one ordinarily does not associate with water behaving as though they were born to it is another matter. The" },
+  { do = "complete", text = " white-tailed deer is an example. It is so much a part of this", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-022"
+steps = [
+  { do = "complete", text = "The more Morgan studied the terrain around him, the more he liked", n_predict = 8, reply = " it. The militia leaders were right. This was the best place to fight Tarleton. Sitting on his horse, looking down the slope to the Green" },
+  { do = "complete", text = " River Road, Morgan noted the way the land fell off to the left and right toward several creeks. The Cowpens", expect = ["prompt_cache"], reply = " was bordered by marshy ground that would make it difficult for Tarleton to execute any sweeping flank movements with his cavalry. As his" },
+  { do = "complete", text = " friend Richard Winn had told him, that was not Tarleton's style, anyway.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-023"
+steps = [
+  { do = "complete", text = "Even this process wasn't entirely without problems. The difficulty lay in", n_predict = 8, reply = " the fact that ordinary sedimentary rocks (shale, sandstone, and limestone) cannot be dated by the usual nuclear methods because they present no suitable" },
+  { do = "complete", text = " closed systems. Only some volcanic sediments can be reliably dated by the mica, feldspar, and", expect = ["prompt_cache"], reply = " zircon they contain; but these ancient ashfalls are rare, usually are only a few inches thick, and are not easy to identify at the surface" },
+  { do = "complete", text = " because they weather quickly to clay. Only about a dozen volcanic beds have been", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-024"
+steps = [
+  { do = "complete", text = "The DEEP WATER ISOTOPIC CURRENT", n_predict = 8, reply = " ANALYZER (DWICA) was developed under a contract with William H. Johnson Laboratories, Inc. It relies on" },
+  { do = "complete", text = " radioisotope drift time over a fixed course to measure seawater flow rates ranging from 0.002", expect = ["prompt_cache"], reply = " to 10.0 knots. The device embodies 12 radiation sensors spaced equally in a circle around a" },
+  { do = "complete", text = " radioisotope-injection nozzle. Current direction can be determined to within", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-025"
+steps = [
+  { do = "complete", text = "Astonished and appalled, Tarleton sent an officer racing", n_predict = 8, reply = " to the British Legion cavalry with orders for them to form a line of battle about 400 yards away, on the left of the road." },
+  { do = "complete", text = " He rode frantically among his fleeing infantry, trying to rally them. His first purpose was", expect = ["prompt_cache"], reply = " \"to protect the guns.\" To lose a cannon was a major disgrace in 18th-century warfare. The artillerymen" },
+  { do = "complete", text = " were the only part of the British center that had not succumbed to the general", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-026"
+steps = [
+  { do = "complete", text = "The Cooks became involved in a great scientific enterprise quite accidentally", n_predict = 8, reply = " around 1885, the year before their marriage. On a ride up the conical buttes not far from the ranch house, a" },
+  { do = "complete", text = " glitter under a rock shelf caught Cook's eye. They found fragments of bones scattered on the", expect = ["prompt_cache"], reply = " ground. At first they assumed the bones were those of an Indian. But Cook found instead \"a beautifully petrified piece of the shaft" },
+  { do = "complete", text = " of some creature's leg bone.\" They carried it back to the house but didn't", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-027"
+steps = [
+  { do = "complete", text = "Today, come to this national park with an open mind, open", n_predict = 8, reply = " eyes, and an open heart. Leave your conveyance; walk the trails up into the canyons, around the lakes, into the" },
+  { do = "complete", text = " hills, canoe on some of the lakes. Stand quietly at dusk by a beaver pond and you", expect = ["prompt_cache"], reply = " may see a moose or two or three, some ducks, a great blue heron, a pair of trumpeter swans. The list" },
+  { do = "complete", text = " is long of what may be seen. And the list is equally long - or longer - of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-028"
+steps = [
+  { do = "complete", text = "And among those visitors who would begin to search the mountains during", n_predict = 8, reply = " the approaching 20th century, the folk song collectors and the ballad seekers could find here a repository of rare, pure music - much of" },
+  { do = "complete", text = " it now forgotten even in its own homeland. The visitors would find a way of life that might seem static but which", expect = ["prompt_cache"], reply = " was, indeed, changing. For the early pioneers had yielded to the authentic mountaineer. His log cabin was being replaced by sash-sawn" },
+  { do = "complete", text = " lumber in a frame house. Extensive apple orchards and corn crops yielded", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-029"
+steps = [
+  { do = "complete", text = "With nearly 700 miles of well-defined trails", n_predict = 8, reply = " radiating from Yosemite Valley to all sections of the park, and with, for the most part, camps, lodges, or" },
+  { do = "complete", text = " hotels situated within an easy day's walking distance from each other, conditions in Yosemite are particularly adapted to", expect = ["prompt_cache"], reply = " hiking trips. The hiker may go \"light\", depending upon the hotels and lodges for accommodations, or he may pack his entire" },
+  { do = "complete", text = " outfit either on his back or upon a pack animal and thereby be entirely independent. During July", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-030"
+steps = [
+  { do = "complete", text = "Spanish explorers called Big Bend the \"unknown land,\" and for", n_predict = 8, reply = " hundreds of years civilization passed it by on either side. Entrenched behind deep river canyons and walled in by rough and" },
+  { do = "complete", text = " rugged mountains, this vast country remains today a world apart. Fewer than 13,000 people", expect = ["prompt_cache"], reply = " occupy an area about the size of Maryland, mostly in two or three towns strung along the highway to the north. Only three paved roads run" },
+  { do = "complete", text = " south into Big Bend, and whatever route you take, you'll find yourself in", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-031"
+steps = [
+  { do = "complete", text = "The seawater sample passes through a column lined with thallium.", n_predict = 8, reply = " The thallium is oxydized and goes into solution. It then passes between two facing pancake-shaped radiation counters that record the level" },
+  { do = "complete", text = " of beta radiation from the thallium-204. Since the rate of oxidation, and therefore the rate", expect = ["prompt_cache"], reply = " of release of the thallium to solution, is proportional to the amount of dissolved oxygen in the water, it is simple to" },
+  { do = "complete", text = " calibrate the device to show oxygen content. The system is sensitive enough to detect", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-032"
+steps = [
+  { do = "complete", text = "After demonstrating its competence with Bridge, Charlestown was assigned", n_predict = 8, reply = " Brazos, two other fuel ships, and a destroyer tender. The war-spurred building program helped Charlestown stay busy when peace came, as" },
+  { do = "complete", text = " the last three vessels weren't laid down until after the armistice. In fact the number of employees actually", expect = ["prompt_cache"], reply = " rose, to almost 13,000 in 1919. Besides the shipbuilding, there was work converting ships to troop" },
+  { do = "complete", text = " transports to bring the soldiers home and stripping military gear from ships returning to civilian", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-033"
+steps = [
+  { do = "complete", text = "At Fort Leavenworth, Kansas, you meet several", n_predict = 8, reply = " cattlemen who tell you and your friend where to get work as cattle herders. Before many years have passed you have been a cowpuncher in" },
+  { do = "complete", text = " Texas, you have fought Comanches, and you have bossed a ranch crew for a wealthy", expect = ["prompt_cache"], reply = " Englishman. You go on to fight the famous Apache Chieftain Geronimo as a scout with the U.S. Cavalry, and you" },
+  { do = "complete", text = " befriend a famous Sioux chief, Red Cloud. You marry, buy a ranch in", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-034"
+steps = [
+  { do = "complete", text = "The rattle of a kingfisher precedes its sudden appearance", n_predict = 8, reply = " around the sharp bend in the river. Skimming low across the water, the blue and white bird darts upward to perch on a" },
+  { do = "complete", text = " cottonwood snag that overhangs the river. Its large crest and straight bill make the kingfisher look", expect = ["prompt_cache"], reply = " more caricature than real. Intently studying the river below, it need not wait long before plummeting from its observation post straight into the" },
+  { do = "complete", text = " water. Reappearing a second later, it quickly regains its perch, the silver", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-035"
+steps = [
+  { do = "complete", text = "The Cherokees were among the first. They were the first to", n_predict = 8, reply = " inhabit the Smokies, the first to leave them and yet remain behind. By the 1600s these Indians had built in the Southern" },
+  { do = "complete", text = " Appalachians a Nation hundreds of years old, a way of life in harmony with the surrounding natural", expect = ["prompt_cache"], reply = " world, a culture richly varied and satisfying. But barely two centuries later, the newly formed government of the United States was pushing the Cherokees" },
+  { do = "complete", text = " ever farther west. In the struggle for homeland, a new era had arrived: a time", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-036"
+steps = [
+  { do = "complete", text = "Women enjoyed the same status in Cherokee society as men.", n_predict = 8, reply = " Clan kinship, land included, followed the mother's side of the family. Although the men hunted much of the time, they helped" },
+  { do = "complete", text = " with some household duties, such as sewing. Marriages were solemnly negotiated. And it was possible for women", expect = ["prompt_cache"], reply = " to sit in the councils as equals to men. Indeed, Nancy Ward, one of those equals who enjoyed the rank of Beloved Woman, did much" },
+  { do = "complete", text = " to strengthen bonds of friendship between Cherokee and white during the turbulent", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-037"
+steps = [
+  { do = "complete", text = "The bobcat, so-called because of its short tail,", n_predict = 8, reply = " limits his diet to mammals, birds, and insects. This smallest and most common of the wild cats prefers rocky canyons" },
+  { do = "complete", text = " and outcrops in pine-oak woodlands. Hunting mostly at night and on the ground,", expect = ["prompt_cache"], reply = " he prowls on padded feet, hides for hours beside a game trail, and springs on his prey in one lethal" },
+  { do = "complete", text = " pounce. The ringtail is the busiest of small predators. Strictly", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-038"
+steps = [
+  { do = "complete", text = "As Cape Cod was being smoothed, slimmed, and", n_predict = 8, reply = " invaded by the rising sea, it was also being lengthened. Like a sculptor working in clay, the ocean currents took much of" },
+  { do = "complete", text = " the eroded cliff material and, carrying it both north and south, created the elaborate forms of the barrier beaches,", expect = ["prompt_cache"], reply = " barrier islands, and sand hooks that give the Outer Cape its characteristic filigreed coastline. Monomoy Island, North Beach," },
+  { do = "complete", text = " Nauset Beach, Coast Guard Beach, and Jeremy Point are some of the more prominent of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-039"
+steps = [
+  { do = "complete", text = "In the early 1950s, when the", n_predict = 8, reply = " potassium-argon (parent-daughter) method was being developed by scientists at the University of Chicago, it was thought that" },
+  { do = "complete", text = " the potash-bearing variety of the mineral feldspar would be an ideal closed system, because it was usually", expect = ["prompt_cache"], reply = " optically clear and free of flaws. This widely shared, logical, and perfectly scientific deduction soon turned out to be quite wrong. The scientific workers" },
+  { do = "complete", text = " discovered that when feldspar and mica from the same rock (and thus of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-040"
+steps = [
+  { do = "complete", text = "Cowboy songs and stories of Western American folklore often mentioned the", n_predict = 8, reply = " Belle Fourche River. The first ranchers to settle along it established small-scale cattle outfits centered about Hulett within sight of" },
+  { do = "complete", text = " Devils Tower. These early-day settlers may not have revered the Tower as the Indians did, but neither were", expect = ["prompt_cache"], reply = " they disposed to see it exploited for private gain. There was enough feeling to cause Wyoming's Senator Francis E. Warren to introduce into the" },
+  { do = "complete", text = " U.S. Senate in July of 1892 a bill to establish Devils", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-041"
+steps = [
+  { do = "complete", text = "The Press explorers had been out of the wilderness but a", n_predict = 8, reply = " few weeks when another expedition was organized. The Oregon Alpine Club furnished a scientific staff and much of the money; the Army supplied Lieutenant" },
+  { do = "complete", text = " O'Neil to lead the party and soldiers to assist. During the summer of 1890 this expedition crossed", expect = ["prompt_cache"], reply = " the Olympic Mountains from Hood Canal to Lake Quinault by way of the Skokomish and Quinault Rivers. They," },
+  { do = "complete", text = " too, left names on many geographic features. O'Neil Pass and", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-042"
+steps = [
+  { do = "complete", text = "On resuming command in March 1813 he lobbied", n_predict = 8, reply = " again for a wharf and building slip. As a well-known ship's captain he was used to getting the attention of the Navy" },
+  { do = "complete", text = " Department. But his sphere of activity had shifted from quarterdeck to desktop, and he had to watch coveted", expect = ["prompt_cache"], reply = " funds go to ships bound for sea. He was not, however, one to hold his tongue. He bombarded the Secretary of the Navy with letters" },
+  { do = "complete", text = " (the tone of which, in this and other matters, sometimes bordered on sarcasm)", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-043"
+steps = [
+  { do = "complete", text = "In places where ocean waves have worn back the land there are", n_predict = 8, reply = " rocky platforms that are under shallow water when the tide is in and uncovered when the tide is out. Myriads of animals may" },
+  { do = "complete", text = " be seen among slippery sea plants, under rocks, and in pools left behind when the water recedes. This", expect = ["prompt_cache"], reply = " is a between-the-tides museum, with mussels and barnacles in dense communities holding to rocks near shore, purple shore crabs" },
+  { do = "complete", text = " scurrying for shelter under rocks, ochre and purple starfish", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-044"
+steps = [
+  { do = "complete", text = "We can think of the nucleus of an atom as a sort of", n_predict = 8, reply = " drop - a bunch of NEUTRONS and PROTONS held together by very strong short-range forces. These elementary particles within a nucleus" },
+  { do = "complete", text = " are not arranged in any fixed or rigid array, but are free to move about within the grip of these forces.", expect = ["prompt_cache"], reply = " These motions may be quite violent, but for most NUCLIDES found in nature, the nuclear forces are powerful enough to keep everything" },
+  { do = "complete", text = " confined; thus the nuclei of these atoms hold together, and are said to be", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-045"
+steps = [
+  { do = "complete", text = "Advancing, hesitating, and advancing again, the", n_predict = 8, reply = " glacier moved as far south as Long Island, Block Island, Martha's Vineyard, and Nantucket. Then, as the climate" },
+  { do = "complete", text = " warmed, the front edges of the glacier began to melt; the ice sheet retreated north of the present outline", expect = ["prompt_cache"], reply = " of Cape Cod, dropping rocks and large chunks of ice as it went. Then, as cooler weather returned, it paused, and," },
+  { do = "complete", text = " as the flow of ice exceeded the rate of melting, the glacial lobes once", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-046"
+steps = [
+  { do = "complete", text = "There is no evidence that \"mooncussing\" was ever engaged", n_predict = 8, reply = " in by Cape Codders, but they were both philosophic and industrious about what the sea threw up on their shores, whether drift whales" },
+  { do = "complete", text = " or freighters filled with useful cargo. During the 19th century wrecking became a true business.", expect = ["prompt_cache"], reply = " Salvaging crews were organized and hired by owners of wrecked ships to refloat or unload the vessels. Some local farmers" },
+  { do = "complete", text = " spent as much time on the beaches as they did in their fields. E.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-047"
+steps = [
+  { do = "complete", text = "By 1930, the inhabitants of the Qualla", n_predict = 8, reply = " Boundary had reached a kind of balance between the customs of the past and the demands of the present. Most families owned 12 or 16" },
+  { do = "complete", text = " hectares (30 or 40 acres) of woodland, with a sixth of that cleared and planted", expect = ["prompt_cache"], reply = " in corn, beans, or potatoes. A log or frame house, a small barn and other outbuildings, and the animals - a" },
+  { do = "complete", text = " horse, a cow, a few hogs, chickens - rounded out the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-048"
+steps = [
+  { do = "complete", text = "Persons desiring to fish in the waters of Yosemite", n_predict = 8, reply = " National Park must secure a sporting fishing license, as required by the laws of California. These laws provide that every person over the age of" },
+  { do = "complete", text = " 18 years who obtains fish without first taking out a license is guilty of a misdemeanor. The license fee", expect = ["prompt_cache"], reply = " for residents is $2; for nonresidents, $3; and for aliens, $5. These licenses may be obtained from any county" },
+  { do = "complete", text = " clerk, from the State Board of Fish and Game Commissioners, Wawona, Carl", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-049"
+steps = [
+  { do = "complete", text = "At the same time, valley glaciers flowed out of the", n_predict = 8, reply = " mountains of British Columbia, joined forces, and formed a piedmont glacier that moved southward into Puget Sound and against the eastern edge of the" },
+  { do = "complete", text = " Olympic Mountains. A lobe of this glacier branched off and flowed westward through Juan de Fuca", expect = ["prompt_cache"], reply = " Strait. This piedmont glacier, at least 3,000 feet thick, rubbed the northern edge of the Olympic Mountains" },
+  { do = "complete", text = " and sent ice fingers up the valleys. It brought granite boulders from", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-050"
+steps = [
+  { do = "complete", text = "For the rest, the park includes, in John Muir's", n_predict = 8, reply = " words, \"the headwaters of the Tuolumne and Merced Rivers, two of the most songful streams in the world; innumerable" },
+  { do = "complete", text = " lakes and waterfalls and smooth silky lawns; the noblest forests, the loftiest granite", expect = ["prompt_cache"], reply = " domes, the deepest ice-sculptured canyons, the brightest crystalline pavements, and snowy mountains soaring into" },
+  { do = "complete", text = " the sky twelve and thirteen thousand feet, arrayed in open ranks and", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-051"
+steps = [
+  { do = "complete", text = "On the North Carolina slopes of the Smokies, companies purchased", n_predict = 8, reply = " land in swaths stretching from ridge to ridge, staking off watersheds like so many claims. In 1903," },
+  { do = "complete", text = " W. M. Ritter Lumber Company set up its operations along Hazel Creek. A year later,", expect = ["prompt_cache"], reply = " Montvale Lumber Company moved into the adjacent Eagle Creek area. To the west of Montvale would, in time, lie the" },
+  { do = "complete", text = " Kitchin mill and its Twentymile Creek domain; to the east of Ritter,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-052"
+steps = [
+  { do = "complete", text = "During both the roundup and the drive, livestock marks played", n_predict = 8, reply = " a critical role of identification. These were devised by each farmer - and acknowledged by his neighbors - as the \"brand\" signifying ownership." },
+  { do = "complete", text = " These might be various \"crops,\" \"knicks,\" and \"notches:\" an \"underbit\" (a", expect = ["prompt_cache"], reply = " crop out of the under part of the ear), or a \"topbit\" or a \"swallow-fork\" cut in the skin below" },
+  { do = "complete", text = " the neck, or a combination of them all. If several kinds of animals were included on a", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-053"
+steps = [
+  { do = "complete", text = "But apart from geologic work, what else is in store?", n_predict = 8, reply = " It is difficult to predict, but probably the most important advance in the next decade or two will come when we obtain samples of rock from the moon. Will" },
+  { do = "complete", text = " there be young rocks there or will they all be 4550 million years old? Or will they perhaps be some", expect = ["prompt_cache"], reply = " other age? The chemical composition and nuclear ages of the first moon samples will probably be the most important information we can hope to obtain from them. These results" },
+  { do = "complete", text = " from the moon will contribute enormously to our understanding of the processes that formed the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-054"
+steps = [
+  { do = "complete", text = "Adding to this reassurance was 45-year-old", n_predict = 8, reply = " Daniel Morgan's appearance and reputation. He was over six feet tall, with massive shoulders and arms, toughened from his youthful years as" },
+  { do = "complete", text = " a wagonmaster in western Virginia. In his younger days he had been one of the champion sluggers and wrestlers", expect = ["prompt_cache"], reply = " of the Shenandoah Valley. His wide volatile face could still flash from cheerfulness to pugnacity in an instant. In the five" },
+  { do = "complete", text = " years of the Revolution, Morgan had become a living legend: the man who led a", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-055"
+steps = [
+  { do = "complete", text = "After the Monroe Creek interval, near the end of the", n_predict = 8, reply = " Oligocene, deposition of the famous Agate Fossil Beds began. Geologists have named this sequence of grayish silts and" },
+  { do = "complete", text = " sands the Harrison Formation for its occurrence near Harrison, Nebraska. A short interval of erosion separates", expect = ["prompt_cache"], reply = " it in some areas from the Monroe Creek Formation below, and its coarser sands indicate increasing uplift of lands to the west." },
+  { do = "complete", text = " Wind played a smaller role in deposition than in Monroe Creek times, though that is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-056"
+steps = [
+  { do = "complete", text = "The way up is through a vast basin of tumbled granite,", n_predict = 8, reply = " encircled at its climax by a titanic rampart of nine sharp, glistening peaks and hundreds of spear-like" },
+  { do = "complete", text = " points, the whole usually cloaked in enormous sweeping shrouds of snow. Presently the granite spurs", expect = ["prompt_cache"], reply = " inclose one. And directly, beyond these, looms a mighty wall of glistening granite which apparently forbids further approach to the mountain's" },
+  { do = "complete", text = " shrine. But another half hour brings one face to face with Lyell's", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-057"
+steps = [
+  { do = "complete", text = "After the construction boom created by World War II, Charlestown", n_predict = 8, reply = " resumed its traditional role of \"serving the fleet\" (the yard's motto). In the early 1950s it was the" },
+  { do = "complete", text = " home yard for 121 vessels, including U.S.S. Cassin Young, the destroyer now on", expect = ["prompt_cache"], reply = " exhibit at the yard. All types of ships, but especially destroyers, came for everything from minor repairs to overhauls on established" },
+  { do = "complete", text = " cycles. The latter, which often involved some degree of modernization, could require", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-058"
+steps = [
+  { do = "complete", text = "One of the valley's most famous residents, author Struthers", n_predict = 8, reply = " Burt, once wrote: \"I am afraid for my own country unless some help is given it - some wise direction. It is too beautiful and now too" },
+  { do = "complete", text = " famous. Sometimes I dream of it unhappily.\" When Burt wrote this there had irrupted at Jenny", expect = ["prompt_cache"], reply = " Lake and nearby, in front of the most impressive view of the main Teton peaks, a gasoline station, tourist cabins," },
+  { do = "complete", text = " a hot dog stand, a dance hall, and some rusting bodies of automobiles.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-059"
+steps = [
+  { do = "complete", text = "Since 1868 the nation's naval shipyards", n_predict = 8, reply = " had each been organized into departments corresponding to those at the Navy Department level. Each department head, though nominally under the yard commandant," },
+  { do = "complete", text = " really worked for his boss in Washington. So each department became in effect a separate plant protecting its own", expect = ["prompt_cache"], reply = " interests and budget. When a yard built relatively simple wooden-hulled ships powered by steam engines, the tasks of the" },
+  { do = "complete", text = " Construction and Steam Engineering departments differed enough that there was little overlap. The old", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-060"
+steps = [
+  { do = "complete", text = "The frightening weapon that had handed the U.S.", n_predict = 8, reply = " Navy its worst defeat began its career as the hull of a wooden steam vessel. A week after the surrender of Fort Sumter, the loss of the" },
+  { do = "complete", text = " important Gosport Navy Yard at Norfolk to rebel troops became inevitable. Evacuating Union forces -", expect = ["prompt_cache"], reply = " under cover of Cumberland - burned and scuttled several warships to keep them from falling into Confederate hands. But some were" },
+  { do = "complete", text = " salvageable, including a large steam frigate on which everything below the waterline was", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-061"
+steps = [
+  { do = "complete", text = "Very well, but how about the lead from the core? Where can", n_predict = 8, reply = " we hope to find a sample of it? It turns out to be easier than you might think. Astronomers believe it highly probable that most meteorites" },
+  { do = "complete", text = " are fragments of a former planet that broke up for reasons that are not entirely clear. It is pretty definite, however, that", expect = ["prompt_cache"], reply = " this protoplanet (or these protoplanets, for there may have been more than one) had an iron core, and this core (or these" },
+  { do = "complete", text = " cores) is the source of the iron meteorites sailing around in space.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-062"
+steps = [
+  { do = "complete", text = "Some grasshoppers are ground dwellers that have lived on the desert", n_predict = 8, reply = " pavement so long that they even look like stones. Many come in conventional grasshopper shape but are mottled in shades of gray and mauve." },
+  { do = "complete", text = " The toadhopper that inhabits wash bottoms and rocky areas has taken on the color, shape, and", expect = ["prompt_cache"], reply = " texture of rock. Fat and squatty, he will camouflage himself, tucking his antenna right down in front of" },
+  { do = "complete", text = " his face and pulling his legs in close to his body. You can't even see him", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-063"
+steps = [
+  { do = "complete", text = "None of these fascinating tales escaped the attention of", n_predict = 8, reply = " Horace Kephart. As he regained his health, the sustained energy of his probing mind also returned. Keeping a detailed journal of his" },
+  { do = "complete", text = " experiences, he drove himself as he had done in the past. He developed almost an obsession to record all", expect = ["prompt_cache"], reply = " that he learned, to know this place and people completely, to stop time for an interval and capture this mountain way of life in his mind and memory." },
+  { do = "complete", text = " For three years he lived by the side of Hazel Creek. Though he later moved down to", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-064"
+steps = [
+  { do = "complete", text = "RHODAMINE-B DYE The AEC also", n_predict = 8, reply = " has improved oceanographic research in ways that do not involve the use of nuclear energy. Some years ago under the joint sponsorship of the" },
+  { do = "complete", text = " AEC Division of Reactor Development and Technology and the Division of Biology and Medicine, the Waterlift", expect = ["prompt_cache"], reply = " Division of Cleveland Pneumatic Tool Company developed instrumentation and techniques for detecting the presence of the red dye, rhodamine-B," },
+  { do = "complete", text = " in concentrations as low as one-tenth part per billion. This method is now widely", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-065"
+steps = [
+  { do = "complete", text = "Some of the most extensive studies of a marine environment ever conducted are those", n_predict = 8, reply = " by the AEC, the Bureau of Commercial Fisheries, and the University of Washington in the Columbia River system and the nearby Pacific Ocean." },
+  { do = "complete", text = " Operations at the AEC's giant Hanford facilities some 300 miles upstream from the ocean", expect = ["prompt_cache"], reply = " result in the release of small amounts of radioactivity to the river and also in raising the river-water temperature. This downstream research is to" },
+  { do = "complete", text = " determine any effects of these changes, including any that might be detrimental to", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-066"
+steps = [
+  { do = "complete", text = "In the Oconaluftee Valley just north of the Pioneer", n_predict = 8, reply = " Farmstead is Mingus Mill, built for Abraham Mingus in the 1870s by Sion Thomas Early." },
+  { do = "complete", text = " This gristmill, the finest and most advanced in the Smokies, has a water-powered turbine", expect = ["prompt_cache"], reply = " beneath it. Water flows down a millrace and flume to the mill, and, when the flume gate is raised, fills the" },
+  { do = "complete", text = " penstock to power the turbine. The mill has two sets of grinding stones, one", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-067"
+steps = [
+  { do = "complete", text = "A businesslike atmosphere filtered through the quiet of the Smokies.", n_predict = 8, reply = " Though wolves and panthers had largely disappeared by 1910, fur buyers and community traders enjoyed a brisk exchange in" },
+  { do = "complete", text = " mink, raccoon, fox, and 'possum hides. Oak bark and chestnut wood,", expect = ["prompt_cache"], reply = " called \"tanbark\" and \"acid wood\" because they were sources of valuable tannic acid, brought $7 per cord" },
+  { do = "complete", text = " when shipped to Asheville or Knoxville. As the sawmills", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-068"
+steps = [
+  { do = "complete", text = "On first looking into the cavernous interior of Shiphouse", n_predict = 8, reply = " I, a visitor during the winter of 1884 would have gotten the impression that Charlestown was a busy shipyard. Workers crawled" },
+  { do = "complete", text = " over the almost completed ship-of-the-line Virginia, swinging hammers, sawing, pumping", expect = ["prompt_cache"], reply = " hydraulic jacks - apparently applying the finishing touches. But behind the house, growing piles of four-foot lengths of wood told a" },
+  { do = "complete", text = " different story. The workers were breaking up the old 74. Virginia had occupied", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-069"
+steps = [
+  { do = "complete", text = "Morgan saw the same ground as favoring him and based his plan of", n_predict = 8, reply = " battle on a shrewd appraisal of both his foe and his own men. He was happy enough that there was no swamp nearby" },
+  { do = "complete", text = " for his militia to flee to and unconcerned that there were no natural obstacles covering his wings from", expect = ["prompt_cache"], reply = " cavalry. He knew his adversary, he claimed, \"and was perfectly sure I should have nothing but downright fighting. As to retreat," },
+  { do = "complete", text = " it was the very thing I wished to cut off all hope of.... When men are forced to", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-070"
+steps = [
+  { do = "complete", text = "Morgan watched the riflemen give the British infantry \"a heavy", n_predict = 8, reply = " and galling fire\" as they advanced. But the sharpshooters made no pretense of holding their ground. Morgan had ordered them to fall back to" },
+  { do = "complete", text = " Pickens' militia and join them for serious fighting. On the British came, their battle drums booming, their", expect = ["prompt_cache"], reply = " fifes shrilling, the two brass cannon barking. The artillerymen apparently did not consider the militiamen an important target. They" },
+  { do = "complete", text = " blasted at the Continentals on the crest. Most of their rounds whizzed", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-071"
+steps = [
+  { do = "complete", text = "During the last 65 million years of the Mesozoic,", n_predict = 8, reply = " the trough fluctuated up and down. During much of that time a broad, shallow sea covered central North America from the Gulf of Mexico to" },
+  { do = "complete", text = " the Arctic Ocean. The sea was filled with fish like the giant Portheus (3.5", expect = ["prompt_cache"], reply = " meters/11.5 feet long), with squid-like animals floating about in elaborate chambered shells, and with reptiles which" },
+  { do = "complete", text = " had gone back to the water. Where there was a broad coastal plain, it swarmed", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-072"
+steps = [
+  { do = "complete", text = "A grazing animal is fairly easy to recognize, but how can we", n_predict = 8, reply = " recognize a burrower? Some have radically adapted limbs and claws. Obvious cases are the common garden mole and the armadillo." },
+  { do = "complete", text = " The mole has powerful attachments for the muscles of the upper arm on the humerus, a bone so", expect = ["prompt_cache"], reply = " flattened that its width has come to match its length. Moles also have long, broad digging claws. The armadillo," },
+  { do = "complete", text = " which is also a digger but not a burrower in the same way a mole or", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-073"
+steps = [
+  { do = "complete", text = "As soon as MacDonough was moved out of the dock, the", n_predict = 8, reply = " destroyer Monaghan, just floated from Dry Dock 2, was moved into #1 for completion and outfitting. Two more" },
+  { do = "complete", text = " keels were immediately laid in #2. It is noteworthy that neither dry dock was being used to repair ships.", expect = ["prompt_cache"], reply = " In fact, the whole yard's traditional role as repair facility had given way in the past year to a new one as shipbuilder, a status it" },
+  { do = "complete", text = " maintained through World War II. Charlestown built 12 destroyers in the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-074"
+steps = [
+  { do = "complete", text = "Bird shooting became a popular sport on the Cape, and several gunning", n_predict = 8, reply = " clubs were established for vacationing sportsmen from Boston and New York. These clubs, combined with the commercial hunting of waterfowl and shorebirds" },
+  { do = "complete", text = " for the food market and millinery trade, took a tremendous toll on the Cape's bird populations from", expect = ["prompt_cache"], reply = " the Civil War until the passage of the Federal Migratory Bird Treaties of 1916. According to one report, 8,000" },
+  { do = "complete", text = " golden plovers and Eskimo curlews were shot on the Cape in", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-075"
+steps = [
+  { do = "complete", text = "Climatic changes have greatly affected the animal life. There have been", n_predict = 8, reply = " periods of extreme cold and periods of warmth. At least four times the ice-age glaciers advanced and melted back. When ice sheets moved" },
+  { do = "complete", text = " down from the north and extensive glaciers formed in the mountains, the animals left. When the ice retreated, the", expect = ["prompt_cache"], reply = " animals returned. Not all animal types were able to survive, so that some animals that once lived in Washington are now extinct. One" },
+  { do = "complete", text = " of these was the mastodon, resembling the present-day elephant.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-076"
+steps = [
+  { do = "complete", text = "The center soon offered a real alternative to conventional and overcrowded", n_predict = 8, reply = " schools caught in the midst of industrialization. Teacher-led or parent-supervised classes from a multitude of states and cities organized" },
+  { do = "complete", text = " themselves, paid a base fee for each member, and came to the valley for one week during the year.", expect = ["prompt_cache"], reply = " Within months, Tremont was teaching elementary students at the rate of thousands per year. The organizers retained their informal, camp-like approach to" },
+  { do = "complete", text = " interested groups and added to the original dining room and two dormitories an audiovisual", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-077"
+steps = [
+  { do = "complete", text = "The growing turbulence spurs me onward. Hugging", n_predict = 8, reply = " the steep upper slopes of the Tower's circular base, the trail allows a speedy orbit. The falcon continues to scream. Now" },
+  { do = "complete", text = " along the southeastern face, I can hear the climbers shout to one another. The belly of the cloud", expect = ["prompt_cache"], reply = " is overhead and angry-black. Lightning flashes are now immediately followed by loud reports, sharp as splitting wood. I should turn back and drop to" },
+  { do = "complete", text = " the nearby trail that returns to the campground, but the swell of wind in the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-078"
+steps = [
+  { do = "complete", text = "To coordinate all of these operations efficiently required skill and judgment. The", n_predict = 8, reply = " lumber companies devised numerous approaches to the problem of maximum production at lowest cost. They contracted with individuals; Andy Huff, for example, continued" },
+  { do = "complete", text = " to run a mill at the mouth of Roaring Fork and paid his men a full 75 cents for a", expect = ["prompt_cache"], reply = " 16-hour day. The corporations sometimes worked together; in one maneuver, Little River helped Champion flume its spruce" },
+  { do = "complete", text = " pulpwood to the Little River railroad for shipment to Champion's paper", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-079"
+steps = [
+  { do = "complete", text = "Four major natural communities provide a way of understanding the park's", n_predict = 8, reply = " wildlife patterns. The water communities include lakes, ponds, rivers, and streams. The sage and grassland community is the most extensive and" },
+  { do = "complete", text = " most often overlooked. The forest community appears randomly distributed, but soil moisture properties, the direction it faces,", expect = ["prompt_cache"], reply = " elevation, and weather patterns influence where trees grow. Blue spruce and cottonwood thrive along valley streams. Aspen, Douglas-fir," },
+  { do = "complete", text = " and lodgepole pine inhabit the valley and lower slopes. Sub-alpine", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-080"
+steps = [
+  { do = "complete", text = "In the morning you find the flat-footed tracks,", n_predict = 8, reply = " long-fingered as a human hand, of that nocturnal hunter. The raccoon is an omnivore, an opportunist" },
+  { do = "complete", text = " with a taste for whatever it can find: amphibians, shellfish, mesquite beans, acorns,", expect = ["prompt_cache"], reply = " cactus fruits, rodents, garbage. The little masked bandit can in fact make himself a campground pest. His dependence" },
+  { do = "complete", text = " on water keeps him a prisoner of the floodplain, but the river, the springs,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-081"
+steps = [
+  { do = "complete", text = "After Charleston surrendered, Pickens' military superior in the", n_predict = 8, reply = " Ninety Six district, Brig. Gen. Andrew Williamson, was the only high-ranking official left in South Carolina. The governor John Rutledge" },
+  { do = "complete", text = " had fled to North Carolina, the legislature had dispersed, the courts had collapsed. Early in June", expect = ["prompt_cache"], reply = " 1780, Williamson called together his officers and asked them to vote on whether they should continue to resist. Only eight officers opposed immediate surrender." },
+  { do = "complete", text = " In Pickens' own regiment only two officers and four enlisted men favored resistance.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-082"
+steps = [
+  { do = "complete", text = "Ross traveled on to Washington to resume negotiations.", n_predict = 8, reply = " While he was there, Schermerhorn and the Ridge party drew up and signed a treaty. Endorsed by a scant" },
+  { do = "complete", text = " one-tenth of the Nation's 16,000 Cherokees, this treaty ceded", expect = ["prompt_cache"], reply = " to the United States all eastern territory in exchange for $5 million and a comparable amount of western land. Cherokees throughout the Nation registered" },
+  { do = "complete", text = " shock and betrayal; Boudinot and Ridge, their lives already threatened", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-083"
+steps = [
+  { do = "complete", text = "From the highway that mounts the Cascade Range from the west,", n_predict = 8, reply = " one obtains a splendid view of Union Peak, 7 miles to the southwest of Crater Lake. It appears to have been placed on the top" },
+  { do = "complete", text = " of the range to mark the burial place of a guide of Indian lore. This strange towering peak is the remaining", expect = ["prompt_cache"], reply = " neck of what was once an active volcano which played its part in the building of the Cascade Range. It is a landmark of unusual form" },
+  { do = "complete", text = " among the peaks, rising 1,400 feet above the crest of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-084"
+steps = [
+  { do = "complete", text = "Almost all of the AEC's materials production and research and", n_predict = 8, reply = " development activities are carried out under contract by other organizations. American industry, universities, and research organizations also are engaged in widespread atomic energy" },
+  { do = "complete", text = " activities of their own, subject only to such government regulations as are needed to protect national security and public health and", expect = ["prompt_cache"], reply = " safety. For example, the largest atomic electric power plants now in operation in this country are privately owned, as are numerous small atomic reactors used" },
+  { do = "complete", text = " for research. At the end of 1962 some 7000", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-085"
+steps = [
+  { do = "complete", text = "In State after State special elections were held in which the issue was whether", n_predict = 8, reply = " the voters favored or did not favor the proposed Constitution. Pennsylvania's State Convention met in the State House on November 21," },
+  { do = "complete", text = " 1787. Under the influence of Wilson's vigorous arguments, that body ratified the Constitution on December", expect = ["prompt_cache"], reply = " 18. The honor of first ratification, however, went to Delaware. Her convention ratified the document unanimously 5 days earlier." },
+  { do = "complete", text = " Several of the smaller States adhered shortly thereafter. The sharpest contests", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-086"
+steps = [
+  { do = "complete", text = "Some of the old familiar shops survived in reduced or altered", n_predict = 8, reply = " roles. The sail loft now produced mostly canvas bags, pea jackets, and hammocks. The riggers loft had become a" },
+  { do = "complete", text = " versatile shop responsible for an array of shipyard tasks. They still worked aloft on stacks and steel masts;", expect = ["prompt_cache"], reply = " directed dry docking and crane operations; prepared shipways for launchings; dove beneath ships in hardhat diving suits; and continued to" },
+  { do = "complete", text = " do the traditional rigger's handiwork, such as the braided rope", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-087"
+steps = [
+  { do = "complete", text = "The battle had a profound effect on Andrew Pickens. Friends,", n_predict = 8, reply = " former comrades-in-arms, had been wounded, humiliated. He still hesitated to take the final step and break his" },
+  { do = "complete", text = " parole. His strict Presbyterian conscience, his soldier's sense of honor, would not permit", expect = ["prompt_cache"], reply = " it. But he went to Ninety Six and told Colonel Cruger that he could not accept a commission in the royal militia. Cruger" },
+  { do = "complete", text = " sighed and revealed what he had been planning to do since he started wooing Pickens.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-088"
+steps = [
+  { do = "complete", text = "If you stumbled onto the Rio Grande upstream of the", n_predict = 8, reply = " park, between El Paso and Presidio, during most of the year you'd say \"Oh well, forget floating!\" That stretch is" },
+  { do = "complete", text = " most often dry, sapped by irrigation projects. But the Rio Grande gets a new lease on life as the", expect = ["prompt_cache"], reply = " Rio Conchos, draining Mexican mountains, flows into it at Presidio. You can thank the Rio Conchos for the prospects of floating" },
+  { do = "complete", text = " the Big Bend. Along the park boundary and down to the Terrell-Val", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-089"
+steps = [
+  { do = "complete", text = "And the Big Bend world is not as changeless as it", n_predict = 8, reply = " seems. Over an unthinkably long span of geologic time, and sometimes overnight, Big Bend has experienced sweeping changes that carried" },
+  { do = "complete", text = " off whole communities of plants and animals. The great order of dinosaurs died out, and no one knows why, yet", expect = ["prompt_cache"], reply = " the scorpion and turtle have lived on here virtually unchanged through countless ages. Other plants and animals have staked survival on" },
+  { do = "complete", text = " the long, slow process of adaptation to a changing environment. While one ancient lily evolved", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-090"
+steps = [
+  { do = "complete", text = "The British government was having problems recruiting men for America. It", n_predict = 8, reply = " had never been easy to persuade Englishmen to join the army and endure its harsh discipline and low pay. Now, with the war in" },
+  { do = "complete", text = " America growing more and more unpopular, army recruiters were scouring the jails and city slums.", expect = ["prompt_cache"], reply = " Cornwallis had decided to use these new recruits as garrison troops at Ninety Six. Tarleton, as we have seen earlier," },
+  { do = "complete", text = " had borrowed them for his pursuit. Although the 7th's", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-091"
+steps = [
+  { do = "complete", text = "Only years later, with a full perspective of the war, did the", n_predict = 8, reply = " importance of Cowpens become clear. By destroying Tarleton's Legion, Daniel Morgan crippled the enemy's power to intimidate" },
+  { do = "complete", text = " and suppress the militia. Cornwallis was never able to replace the regulars he lost at Cowpens. He", expect = ["prompt_cache"], reply = " had to abandon all thought of dividing his field army - which meant that British power did not extend much beyond the perimeter of his camp. When he" },
+  { do = "complete", text = " pursued Greene's army deep into North Carolina, the partisans in South", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-092"
+steps = [
+  { do = "complete", text = "This land, now encompassing Agate Fossil", n_predict = 8, reply = " Beds National Monument, is punctuated with low bluffs ascending westward toward the Rockies. It is a land of sharp contrasts," },
+  { do = "complete", text = " of cool, inviting riverbanks and parched ridges, the most famous of which are the fossil-bearing", expect = ["prompt_cache"], reply = " Carnegie and University Hills. The surrounding grassy plains are a tapestry of wild grasses - prairie sandreed, blue" },
+  { do = "complete", text = " grama, little bluestem, and needle-and-thread. The wildflowers", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-093"
+steps = [
+  { do = "complete", text = "Unexpectedly, one finds this forest beautifully luminous.", n_predict = 8, reply = " It is filled with soft, green light that drops down where it can find room between the towering spruces and hemlocks. In the lower" },
+  { do = "complete", text = " levels of the forest it filters through the translucent leaves of the vine maple and bounces from one", expect = ["prompt_cache"], reply = " green surface to another. Nature, in an exuberant mood, has lavishly decorated this forest with mosses and clubmosses." },
+  { do = "complete", text = " Moss carpets, with patterns of Oregon oxalis and beadruby,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-094"
+steps = [
+  { do = "complete", text = "The people who lived here had logged before. A man might operate a", n_predict = 8, reply = " family enterprise along some hillside or in a low-lying cove, using a few strong-armed relatives or neighbors to help cut" },
+  { do = "complete", text = " and move the choicest timber of the forest. Andy Huff, for example, established a small sawmill in", expect = ["prompt_cache"], reply = " Greenbrier Cove in 1898. Leander Whaley had cut yellow-poplar, buckeye, and" },
+  { do = "complete", text = " linden from the upper cove - along Ramsey Prong - during the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-095"
+steps = [
+  { do = "complete", text = "Just about 70 years ago, the oceanographer", n_predict = 8, reply = " and explorer, Dr. Fridtjof Nansen completed his famous voyage aboard the research vessel Fram, which remained locked in the Arctic" },
+  { do = "complete", text = " ice pack for 3 years, drifting around the top of the world while the men aboard her studied the", expect = ["prompt_cache"], reply = " oceanography of the polar sea. Now the National Science Foundation has taken the first steps toward building a modern version of Fram for Arctic" },
+  { do = "complete", text = " studies. This time the vessel will be an Arctic Drift Barge containing the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-096"
+steps = [
+  { do = "complete", text = "In this sanguinary warfare, the rebels knew the", n_predict = 8, reply = " side roads and forest tracks. They were expert, like Marion's men, at retreating into swamps. But the British also had some advantages." },
+  { do = "complete", text = " The rebels could do little to prevent retaliation against their homes and property. If a man went into hiding when the", expect = ["prompt_cache"], reply = " British or loyalists summoned him to fight in their militia, all his corn and livestock were liable to seizure," },
+  { do = "complete", text = " and his house might even be burned, leaving his wife and children destitute. This bitter", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-097"
+steps = [
+  { do = "complete", text = "At first daylight four or five redheaded turkey vultures", n_predict = 8, reply = " stir in the cottonwoods where they have spent the night. They shrug their black shoulders and wait for the sun and the thermals" },
+  { do = "complete", text = " to rise. An early blacktailed gnatcatcher chases a late moth, but the moth proves the better", expect = ["prompt_cache"], reply = " acrobat and makes it to safety in the thicket. Doves leave the ground with a flutter of white-barred wings and level" },
+  { do = "complete", text = " off across the desert. By following the game trails to water, you can read the sign", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-098"
+steps = [
+  { do = "complete", text = "Since 70% of the earth's surface is water,", n_predict = 8, reply = " at least 70% of the radioactive debris lofted into the stratosphere during atmospheric nuclear weapons tests falls into the" },
+  { do = "complete", text = " ocean. An additional small proportion finds its way into the sea as the run-off from the land. In the case", expect = ["prompt_cache"], reply = " of tests at sea, the majority of radiation immediately falls into the water nearby. For this reason, the ocean around the sites in the Marshall Islands" },
+  { do = "complete", text = " where U. S. tests were conducted has provided a unique opportunity to study the effect of large", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-099"
+steps = [
+  { do = "complete", text = "After the Civil War the industrial revolution hit the fishing market.", n_predict = 8, reply = " Greater concentrations of capital, larger boats, more expensive gear and faster transportation for landed fish were required. Most Cape towns did not possess the" },
+  { do = "complete", text = " resources, the anchorage, or the facilities to compete. They turned instead to local handlining,", expect = ["prompt_cache"], reply = " trap, and weir fishing, or, as in Wellfleet's case, began to develop local shellfish industries. But" },
+  { do = "complete", text = " Provincetown, reinvigorated by the arrival of the railroad in", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-100"
+steps = [
+  { do = "complete", text = "The general behavior of such losses in atomic weight for atoms throughout the periodic", n_predict = 8, reply = " table had been determined as early as 1927, largely through the work of Aston, the English scientist who developed the first mass" },
+  { do = "complete", text = " spectrograph. His results show that, in general, if two light nuclei combine to form a heavier one,", expect = ["prompt_cache"], reply = " the new nucleus does not weigh as much as the sum of the original ones. This behavior continues up to the level of the so-called" },
+  { do = "complete", text = " \"transition metals\" - iron, nickel, and cobalt - in the periodic", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-101"
+steps = [
+  { do = "complete", text = "His plan complete, Morgan did not retire to his tent, in", n_predict = 8, reply = " the style of more autocratic generals, and await the moment of battle. He understood the importance of personal leadership. Above all," },
+  { do = "complete", text = " he knew how to talk to the militia. He was a man of the frontier, like them. Although", expect = ["prompt_cache"], reply = " he was crippled from his sciatica, he limped from group to group while they cooked their suppers and smoked their pipes," },
+  { do = "complete", text = " telling them how sure he was that they could whip \"Benny.\"", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-102"
+steps = [
+  { do = "complete", text = "At the beginning of the Cenozoic Era, about 65", n_predict = 8, reply = " million years ago, the Rockies and the Great Plains were slowly rising. Rains fell and rivers carried the water, wearing away the old" },
+  { do = "complete", text = " sediments. Some sediments were carried west into the Pacific Ocean, or deposited on the land and covered over by new", expect = ["prompt_cache"], reply = " sediments. Some sediments remained within the Rockies, settling into basins during the early Cenozoic. Other sediments were carried east" },
+  { do = "complete", text = " by the rivers, beyond the Great Plains and into the Mississippi Embayment. Mountain building", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-103"
+steps = [
+  { do = "complete", text = "Fishing is regulated in keeping with the park's overall management", n_predict = 8, reply = " objective of maintaining natural systems and scenic values. Most park waters are open in season, subject to Wyoming laws and National Park Service regulations." },
+  { do = "complete", text = " These regulations are intended to maintain quality waters, protect natural fish populations, and protect the food sources of bald", expect = ["prompt_cache"], reply = " eagles, ospreys, otters, great blue herons, and other native fish-eating wildlife. A Wyoming fishing" },
+  { do = "complete", text = " license is required and may be purchased in the park at the Colter Bay or", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-104"
+steps = [
+  { do = "complete", text = "Collins and his friends had joined Sumter, only to encounter", n_predict = 8, reply = " Tarleton at Fishing Creek. \"It was a perfect rout and an indiscriminate slaughter,\" he recalled. Retreating to" },
+  { do = "complete", text = " the west, Collins described how they lived before Morgan and his regulars arrived to confront the British and loyalists. \"We", expect = ["prompt_cache"], reply = " kept a flying camp, never staying long in one place, never camping near a public road ... never stripping off saddles.\" When" },
+  { do = "complete", text = " they ate, \"each one sat down with his sword by his side, his gun lying", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-107"
+steps = [
+  { do = "complete", text = "Some of these buoys will support and monitor up to", n_predict = 8, reply = " 100 sensors each. These devices record a variety of physical, chemical, and radiological phenomena above, at, or below the surface." },
+  { do = "complete", text = " Periodically the sensor data will be converted to digital form and stored on magnetic tape for later retrieval by distant shore-based", expect = ["prompt_cache"], reply = " or shipboard radio command, by satellite command (for retransmittal to ground stations), or by physical recovery of the tapes. Individually," },
+  { do = "complete", text = " each buoy will not require a great deal of energy to operate, but will have to operate", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-108"
+steps = [
+  { do = "complete", text = "Compared to the sharp shadows and glare of the meadows", n_predict = 8, reply = " and thickets I have left behind, the evenly shaded pine forest seems serene. Except for a diminutive red-breasted nuthatch" },
+  { do = "complete", text = " that patrols up and down a nearby tree trunk, gleaning grubs and other insects as it goes,", expect = ["prompt_cache"], reply = " there is no perceptible motion. Even the few shafts of sunlight that touch the forest floor here seem, like me, to be" },
+  { do = "complete", text = " intruders. Sound itself seems unwelcome. No birds sing or squabble or", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-110"
+steps = [
+  { do = "complete", text = "Unlike the hard times of the 1880s,", n_predict = 8, reply = " the employees at Charlestown had reason to feel secure. Civil Service reforms of the '90s had already gone a long way toward making merit," },
+  { do = "complete", text = " not political advantage, the criterion for hiring and firing. And now, in the hour of war, the Navy wanted", expect = ["prompt_cache"], reply = " to keep its shipyard workers. In the months before the United States entered the conflict, officials had worried that employees swept up in the popular sentiment" },
+  { do = "complete", text = " for preparedness would enlist. Secretary of the Navy Josephus Daniels declared it the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-114"
+steps = [
+  { do = "complete", text = "A shipyard was a dangerous place to work even in peacetime;", n_predict = 8, reply = " war multiplied the hazards. Charles Snell, an apprentice rigger at the yard, recalled 40 years later, \"We" },
+  { do = "complete", text = " had a lot of close escapes, because safety wasn't really stressed then as much as it is today ... we", expect = ["prompt_cache"], reply = " lost a lot of riggers, strangely enough, and I can never account for this, being run over by the cranes ... the operator of the" },
+  { do = "complete", text = " crane, when it was traveling, had very limited visibility close ahead. And we lost", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-117"
+steps = [
+  { do = "complete", text = "Mountain trails lead to the summits of high points about the rim", n_predict = 8, reply = " and down a thousand feet to the shores of a sea of silence. At the water's edge motorboats and rowboats are available for those" },
+  { do = "complete", text = " who wish to see more of the lake or try their hand at trout fishing. Daily boat trips are scheduled around", expect = ["prompt_cache"], reply = " the lake shore line and to Wizard Island, a perfect little crater jutting out of blue depths to a height of 763" },
+  { do = "complete", text = " feet. A motor drive extends around the crater edge for a distance of 35", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-118"
+steps = [
+  { do = "complete", text = "In winter the ocean storms claw into the base of", n_predict = 8, reply = " these cliffs, undermining them. Along some stretches erosion is gradual, with little rivulets of sand running" },
+  { do = "complete", text = " down the cliff face into the sea. At other places, especially where there are large deposits of clay, the", expect = ["prompt_cache"], reply = " process can be dramatic. Whole slabs of the marine scarp may shelve off at once, and a single stretch of" },
+  { do = "complete", text = " cliff may lose 30 or 40 feet in one storm. In still other", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-125"
+steps = [
+  { do = "complete", text = "With the late 1920s came an announcement that", n_predict = 8, reply = " the states of North Carolina and Tennessee had decided to give the Great Smoky Mountains to the nation as a park. The residents of Cataloochee" },
+  { do = "complete", text = " were incredulous. They were attached to this homeplace; they still referred to a short wagon ride as a", expect = ["prompt_cache"], reply = " trip and called a visit to the county seat a journey. But the park arrived, and the young families of the valley moved away, and then the" },
+  { do = "complete", text = " older ones did the same. Gradually they came to understand that another sort of", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-129"
+steps = [
+  { do = "complete", text = "Tarleton ordered the 50 dragoons on his right", n_predict = 8, reply = " flank to pursue Pickens and the bulk of the militia. If, as he later claimed, the British commander had seen William Washington and" },
+  { do = "complete", text = " his 120 cavalry at the beginning of the battle, this order was a blunder. With 200", expect = ["prompt_cache"], reply = " cavalrymen in reserve, waiting a summons to attack, Tarleton sent 50 horsemen to face twice their number of mounted Americans." },
+  { do = "complete", text = " He may have assumed that Morgan was using standard battle tactics and regarded Washington's", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-130"
+steps = [
+  { do = "complete", text = "As the Rockies were being created, the climate of the continent's", n_predict = 8, reply = " interior began to change. The long reign of the dinosaurs that had presided over a stable, tropical landscape was coming to an end. The climate" },
+  { do = "complete", text = " was gradually becoming cooler and drier. Doubtless the immense volumes of volcanic ash ejected into the atmosphere", expect = ["prompt_cache"], reply = " prevented a percentage of solar heat from reaching the Earth. Certainly the rise of the Rocky Mountains to the west influenced the old weather patterns." },
+  { do = "complete", text = " As the mountain blocks rose higher, they intercepted the warm, moist winds that", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-132"
+steps = [
+  { do = "complete", text = "Now for another weird and wonderful beast! Trotting daintily", n_predict = 8, reply = " out of a thicket on our left is a herd of something you might think were deer or pronghorn. But if you look closely you'll" },
+  { do = "complete", text = " see that they have two pairs of curving, unbranched horns on their heads, not the single pair of", expect = ["prompt_cache"], reply = " prongs you'd expect on a pronghorn. These are Syndyoceras (\"together horn\"), members of a family of" },
+  { do = "complete", text = " mammals found only in North America and now extinct. Even on the Early Miocene", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-133"
+steps = [
+  { do = "complete", text = "Driving over the glades toward Florida Bay, you come to a", n_predict = 8, reply = " sign reading \"Rock Reef Pass - Elevation 3 Feet.\" The road then traverses the so-called dwarf cypress forest." },
+  { do = "complete", text = " The forest is an open area of scattered, stunted baldcypress growing where marl (which, unlike peat,", expect = ["prompt_cache"], reply = " does not burn) has accumulated in small potholes dissolved in the limestone. These marl potholes provide a foothold for the" },
+  { do = "complete", text = " dwarf cypresses in an area that is spotted with cypress heads containing much larger", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-135"
+steps = [
+  { do = "complete", text = "To Pickens' men Morgan made a full-fledged", n_predict = 8, reply = " speech, reminding them of what the British had already done to their friends and many of their families. He pounded his fist in his hand" },
+  { do = "complete", text = " and told them that this was their moment of revenge. He also praised the courage with which they had fought", expect = ["prompt_cache"], reply = " the British in earlier skirmishes, without the help of regulars or cavalry. Here they had the support of veterans in both departments." },
+  { do = "complete", text = " He had not the slightest doubt of victory if they obeyed their orders and fought", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-136"
+steps = [
+  { do = "complete", text = "Biological and medical researchers are now cooperating to build", n_predict = 8, reply = " \"whole-body\" radiation counters. A human being or an animal is actually enclosed by these huge devices, some of which are so sensitive" },
+  { do = "complete", text = " they measure nearly every ray that emerges from the body. These counters will help answer many questions, but here only their", expect = ["prompt_cache"], reply = " use to measure radiopotassium in meat animals is explained. The animal is fed a test ration containing no added radioactivity. At intervals of a" },
+  { do = "complete", text = " week or more, the animal is weighed and is also tested for natural radioactivity.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-137"
+steps = [
+  { do = "complete", text = "To the west of the great fresh-water marsh called the", n_predict = 8, reply = " everglades, lying almost entirely outside the park, is an ecosystem vitally linked to the park. Big Cypress Swamp is a vast," },
+  { do = "complete", text = " shallow basin that includes practically all of Collier County. It is commonly called \"The Big Cypress\" -", expect = ["prompt_cache"], reply = " not because of the size of its trees, but because of its extent. Most of the baldcypresses (which are not true cypresses)" },
+  { do = "complete", text = " are small trees, growing in open to dense stands throughout the area. The swamp is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-138"
+steps = [
+  { do = "complete", text = "In spite of early disappointments with potash feldspar for", n_predict = 8, reply = " argon dating, some of it is useful for rubidium-strontium procedures. It all depends on how much original strontium the" },
+  { do = "complete", text = " potash feldspar contains. Most feldspars, unfortunately, contain far too much, but", expect = ["prompt_cache"], reply = " rapid screening by X-ray fluorescence or flame photometry methods can weed these out and identify specimens low enough" },
+  { do = "complete", text = " in original strontium to be useful. Otherwise, feldspar is an excellent closed system", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "sc4-p1s-140"
+steps = [
+  { do = "complete", text = "Morgan had eagerly accepted this independent command because he thought at", n_predict = 8, reply = " least 2,500 militiamen would join his 500 Continentals and Virginia six-months men. With an army" },
+  { do = "complete", text = " that size, he could have besieged or even stormed the British stronghold at Ninety Six. His present force", expect = ["prompt_cache"], reply = " seemed too small to do the enemy any damage. But it was large enough to give its commander numerous headaches. In addition to the major worry of" },
+  { do = "complete", text = " annihilation by the enemy, food was scarce. The country along the Pacolet", expect = ["prompt_cache"] },
+]
