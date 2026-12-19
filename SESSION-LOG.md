@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T4 Round 4 preregistration — *Codex*
+
+- Documented the fresh prompt split, minimum eligible counts, early EOS eligibility rule,
+  maximum fitting bands and per-run and pooled D24 pass criterion before collecting Round 4
+  results. Round 3 results stand as recorded.
+
 ## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
 
 **Done** (branch `feat/controls`, draft PR #12)
