@@ -2,6 +2,13 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — Replace `#1` Gemma calibration prompts for T8 Round 2 — *Antigravity*
+
+**Done**
+- Replaced `regressions/1/calib_prompts.jsonl` (`sha256=e1b1e41d21664c23c41fae7a65f70a255a70d5ad696d146b9c5edb6414f09003`) with 48 brand-new `(prompt_p, prompt_u)` pairs (`c1-01r2a`..`c1-48r2...`, no overlap with T6 `#1` defaults) balanced exactly `24` `fitting` / `24` `held_out` under `sbv.verdict.is_fitting_prompt` and `regressions.common.prompt_half_for_id`.
+- Verified solely via `/tokenize` on `engines/f174553e1621/cpu/bin/llama-server` with `models/gemma-3-1b-it-Q4_K_M.gguf` (no generation/completion run, server stopped cleanly): `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=True` (`p[:1] == u[:1] == (2,)` on `48/48`, `len(p)` 19–25, `len(u)` 18–26) and also `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=False` (the actual CLI default of `regressions/1/repro.py`, `len(p)` 18–24, `len(u)` 17–25).
+- Pre-registered before any T8 Round 2 run; left all other `calib_prompts.jsonl` files, `src/`, `tests/`, `configs/`, `docs/tasks/`, and `.github/` untouched.
+
 ## 2026-12-19 — T8 verdicts & held-out calibration report (`docs/regression-verdicts.md`) — *Antigravity*
 
 **Done**
