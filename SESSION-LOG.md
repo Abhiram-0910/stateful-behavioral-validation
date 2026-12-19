@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T8 verdicts & held-out calibration report (`docs/regression-verdicts.md`) — *Antigravity*
+
+**Done**
+- Documented local `sbv verdict` and `--heldout` evaluation on `feat/regression-eval` (merged with PR #19 at `1726c3f`) from `runs/t8-rerun-v2` (`18/18 ok`, `0` early-EOS stops) and `runs/t8-pairs/{t6,calib}` (`34` T6 + `15` calibration RunStores).
+- Added [`docs/regression-verdicts.md`](docs/regression-verdicts.md): `ANOMALOUS=0` across all 13 runnable buggy arms (`EXPECTED=3` on every divergent buggy arm because `delta_mu` is uncalibrated, `t_star=0` has `d=None` / `t_star>0` has `d <= delta`, and 3-repeat single-prompt Fisher `p >= 0.04 > 0.01`); `#1` `gemma3` exited `2` on `6 < 20` distinct fitting 2-token `p2` prefixes; pooled 13-run held-out scored `5/312 (1.60%)`, 95% upper bound `3.3399%` (`PASS`); D8 candidate count explicitly deferred to project lead.
+
 ## 2026-12-19 — Always save T6 `prompts`/`requests` + implement `regressions/to_pairs.py` (T8 Step 3) — *Antigravity*
 
 **Done**
