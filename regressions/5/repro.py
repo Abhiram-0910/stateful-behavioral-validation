@@ -349,15 +349,11 @@ def _execute_one(
             "a_vs_c": a_vs_c,
             "b_vs_c": b_vs_c,
         },
-    }
-    if spec.prompt_meta is not None:
-        record.update(spec.prompt_meta)
-        record["prompt_texts"] = dict(spec.prompt_texts or {})
-        record["prompts"] = {
+        "prompts": {
             "prefix_tokens": list(spec.prefix_tokens),
             "full_tokens": list(spec.full_tokens),
-        }
-        record["requests"] = {
+        },
+        "requests": {
             "cached": {
                 **greedy_params(cache_prompt=True, n_predict=N_PREDICT, id_slot=0),
                 "prompt": list(spec.full_tokens),
@@ -366,7 +362,11 @@ def _execute_one(
                 **greedy_params(cache_prompt=False, n_predict=N_PREDICT, id_slot=0),
                 "prompt": list(spec.full_tokens),
             },
-        }
+        },
+    }
+    if spec.prompt_meta is not None:
+        record.update(spec.prompt_meta)
+        record["prompt_texts"] = dict(spec.prompt_texts or {})
     return record
 
 

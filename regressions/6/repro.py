@@ -454,16 +454,12 @@ def _execute_one(
             "b_vs_c": b_vs_c,
             "control_no_shift_2stream_vs_1stream": ctrl_2_vs_1,
         },
-    }
-    if spec.prompt_meta is not None:
-        record.update(spec.prompt_meta)
-        record["prompt_texts"] = dict(spec.prompt_texts or {})
-        record["prompts"] = {
+        "prompts": {
             "prefill_tokens": list(spec.prompt_tokens),
             "suffix_tokens": list(spec.suffix_tokens),
             "ctrl_tokens": list(ctrl_prompt),
-        }
-        record["requests"] = {
+        },
+        "requests": {
             "turn2_slot1": {
                 **greedy_params(cache_prompt=True, n_predict=N_PREDICT, id_slot=1, ignore_eos=True),
                 "prompt": [*c_out.kept_tokens, *spec.suffix_tokens],
@@ -478,7 +474,11 @@ def _execute_one(
                 ),
                 "prompt": list(ctrl_prompt),
             },
-        }
+        },
+    }
+    if spec.prompt_meta is not None:
+        record.update(spec.prompt_meta)
+        record["prompt_texts"] = dict(spec.prompt_texts or {})
     return record
 
 

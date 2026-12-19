@@ -406,15 +406,11 @@ def _execute_one(
             "b_vs_c": b_vs_c,
             "lora_effect_scale0_vs_active": scale0_vs_active,
         },
-    }
-    if spec.prompt_meta is not None:
-        record.update(spec.prompt_meta)
-        record["prompt_texts"] = dict(spec.prompt_texts or {})
-        record["prompts"] = {
+        "prompts": {
             "prompt_p_tokens": list(spec.prompt_p_tokens),
             "prompt_q_tokens": list(spec.prompt_q_tokens),
-        }
-        record["requests"] = {
+        },
+        "requests": {
             "target_cached": {
                 **greedy_params(cache_prompt=True, n_predict=N_PREDICT, id_slot=0, ignore_eos=eos),
                 "lora": [{"id": 0, "scale": scale}],
@@ -425,7 +421,11 @@ def _execute_one(
                 "lora": [{"id": 0, "scale": scale}],
                 "prompt": list(spec.prompt_p_tokens),
             },
-        }
+        },
+    }
+    if spec.prompt_meta is not None:
+        record.update(spec.prompt_meta)
+        record["prompt_texts"] = dict(spec.prompt_texts or {})
     return record
 
 
