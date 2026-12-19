@@ -18,7 +18,7 @@ from sbv import __version__
 from sbv.cases import Complete, parse_cases
 from sbv.config import _expand_server
 from sbv.errors import ConfigError
-from sbv.heldout import BandCounts, evaluate_heldout
+from sbv.heldout import BandCounts, clopper_pearson_upper, evaluate_heldout
 from sbv.provenance import ProvenanceError
 from sbv.report import ComparisonRefused, _require_comparable, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
@@ -40,6 +40,12 @@ from sbv.verdict import (
     Verdict,
     fit_calibration,
     judge_pairs,
+)
+
+D24 = (
+    "From round 3 on, the negative-control criterion is the measured held-out false-positive "
+    "rate with its exact 95% (Clopper\u2013Pearson) upper bound, which must be at most 5%. "
+    "The point estimate is always reported."
 )
 
 
@@ -80,8 +86,14 @@ class _VerdictRun:
     configs: dict[str, Server]
     work: tuple[tuple[str, int], ...]
     turn_lengths: dict[str, tuple[int | None, ...]]
+    step_patterns: dict[str, tuple[str, ...]]
     replays: dict[tuple[str, int], str]
     sides: dict[tuple[str, int], Side]
+
+    @property
+    def engine_commit(self) -> str:
+        commit: str = self.manifest["build"]["build_info"]["commit"]
+        return commit
 
     def side(self, key: str, turn: int) -> Side:
         side = self.sides.get((key, turn))
@@ -199,6 +211,10 @@ def _read_verdict_run(path: Path) -> _VerdictRun:
             configs,
             work,
             lengths,
+            {
+                case.id: tuple(step.do for step in case.steps if step.do != "corrupt")
+                for case in cases
+            },
             _replay_links(plan, records),
             _sides(records),
         )
@@ -270,7 +286,12 @@ def _replay_pairs(run: _VerdictRun) -> Iterator[Pair]:
             not_exercised=_not_exercised(run, source, index),
             turn_index=index,
             planned_n_predict=run.turn_lengths[case][index],
+            step_pattern=run.step_patterns[case],
         )
+
+
+def _calibration_pairs(run: _VerdictRun) -> Iterator[Pair]:
+    return _replay_pairs(run) if run.replays else _cross_pairs(run, calibration=True)
 
 
 def _model_pairs(original: _VerdictRun, changed: _VerdictRun) -> Iterator[Pair]:
@@ -312,12 +333,13 @@ def _excluded_line(group: Group | None, exclusion: ExcludedSample) -> str:
 
 
 def _verdict_row(
-    run: _VerdictRun,
-    other: _VerdictRun,
+    runs: tuple[_VerdictRun, _VerdictRun],
     pair: Pair,
     result: Verdict,
     calibration: Calibration | None,
+    calibration_engine_commit: str,
 ) -> Record:
+    run, other = runs
     a, b = result.keys
     return {
         "probe": result.group.probe,
@@ -326,6 +348,7 @@ def _verdict_row(
         "key_a": a,
         "key_b": b,
         "turn_index": pair.turn_index,
+        "step_pattern": pair.step_pattern if pair.group.kind == "replay" else None,
         "n_predict": result.group.n_predict,
         **asdict(result.evidence),
         "outcome": result.outcome,
@@ -342,6 +365,8 @@ def _verdict_row(
         if calibration is not None
         else 0,
         "p_value": result.p_value,
+        "judged_engine_commit": run.engine_commit,
+        "calibration_engine_commit": calibration_engine_commit,
         "provenance_a": run.provenance(a),
         "provenance_b": other.provenance(b),
     }
@@ -367,7 +392,7 @@ def _print_verdicts(
         print(
             f"{probe} {kind}: " + " ".join(f"{outcome}={outcomes[outcome]}" for outcome in Outcome)
         )
-    if any(group.kind in {"replay", "model"} for group in calibrations):
+    if any(group.kind == "model" for group in calibrations):
         print(
             "Pooled ubatch_size contrasts count a calibration prompt as divergent "
             "if any contrast diverges."
@@ -389,13 +414,16 @@ def _write_verdicts(path: Path, rows: Iterable[Record]) -> None:
         staged.replace(path / staged.name)
 
 
-def _fit_bands(pairs: Sequence[Pair], samples: Sequence[Pair]) -> dict[Group, Calibration | None]:
+def _fit_bands(
+    pairs: Sequence[Pair], samples: Sequence[Pair], reference: Sequence[Pair] | None
+) -> dict[Group, Calibration | None]:
     bands: dict[Group, Calibration | None] = {}
     for pair in pairs:
         if pair.group in bands:
             continue
+        candidates = reference if reference is not None and pair.group.kind == "replay" else samples
         try:
-            band = fit_calibration(pair, samples)
+            band = fit_calibration(pair, candidates)
         except NoMatchingCalibration:
             if pair.group.n_predict != 1:
                 raise
@@ -412,40 +440,46 @@ def _heldout_label(key: CalibrationKey) -> str:
         ", ".join(f"{name}={value}" for name, value in sorted(endpoint))
         for endpoint in key.settings
     )
-    return f"{key.backend} {key.kind} n_predict={key.n_predict} " + " vs ".join(endpoints)
+    label = f"{key.backend} {key.kind} n_predict={key.n_predict} " + " vs ".join(endpoints)
+    if key.step_pattern:
+        label += f" steps={','.join(key.step_pattern)} turn={key.turn_index}"
+    return label
 
 
-def _false_positive_line(name: str, counts: BandCounts, limit: int) -> str:
+def _false_positive_line(name: str, counts: BandCounts, *, apply_d24: bool = False) -> str:
     if not counts.total:
-        return f"{name} 0/0 (no eligible applications)"
+        line = f"{name} 0/0 (no eligible applications)"
+        return f"{line} target <= 5% MISS" if apply_d24 else line
     rate = 100 * counts.false_positives / counts.total
-    status = "PASS" if 100 * counts.false_positives <= limit * counts.total else "MISS"
-    return (
-        f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%) target <= {limit}% {status}"
-    )
+    upper = clopper_pearson_upper(counts.false_positives, counts.total)
+    line = f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%, 95% upper {upper:.4%})"
+    if apply_d24:
+        status = "PASS" if upper <= 0.05 else "MISS"
+        line += f" target <= 5% {status}"
+    return line
 
 
-def _heldout(path: Path) -> int:
+def _heldout_run(path: Path) -> BandCounts:
     run = _read_verdict_run(path)
-    sets, tests = evaluate_heldout(_cross_pairs(run, calibration=True))
+    sets, tests = evaluate_heldout(_calibration_pairs(run))
     print(f"held-out {path}")
     for item in sets:
         print(_heldout_label(item.key))
-        print("  " + _false_positive_line("delta", item.prefix, 10))
+        print("  " + _false_positive_line("delta", item.prefix))
         if item.calibration.delta_mu is None:
             print(f"  delta_mu uncalibrated ({item.calibration.delta_mu_samples} fitting samples)")
         else:
-            print("  " + _false_positive_line("delta_mu", item.margin, 10))
-        print("  " + _false_positive_line("either band", item.combined, 10))
+            print("  " + _false_positive_line("delta_mu", item.margin))
+        print("  " + _false_positive_line("either band", item.combined))
         for exclusion in item.calibration.excluded:
             print("  " + _excluded_line(None, exclusion))
         if item.excluded:
             print(f"  {item.excluded} ineligible held-out records")
-    pooled = BandCounts(
+    counts = BandCounts(
         sum(item.combined.false_positives for item in sets),
         sum(item.combined.total for item in sets),
     )
-    print(_false_positive_line("pooled", pooled, 2))
+    print(_false_positive_line(f"run {path}", counts, apply_d24=True))
     if tests:
         threshold = RATE_ALPHA / len(tests)
         print(f"rate test {len(tests)} groups (Bonferroni alpha={float(threshold):.6g})")
@@ -453,54 +487,118 @@ def _heldout(path: Path) -> int:
             p_value = tests.get(item.group)
             if p_value is not None and p_value <= threshold:
                 print(f"  rate significant {_heldout_label(item.key)} p={float(p_value):.6g}")
+    return counts
+
+
+def _heldout(paths: Sequence[Path]) -> int:
+    if len({path.resolve() for path in paths}) != len(paths):
+        raise StoreError("--heldout requires distinct calibration run directories")
+    print(f'D24 (docs/decisions.md): "{D24}"')
+    print(
+        "Apply D24 per run and across all runs pooled. "
+        "Count each pair once if either band flags it."
+    )
+    counts = [_heldout_run(path) for path in paths]
+    pooled = BandCounts(
+        sum(run.false_positives for run in counts), sum(run.total for run in counts)
+    )
+    print(_false_positive_line("pooled", pooled, apply_d24=True))
     return 0
+
+
+def _read_reference(run: _VerdictRun, path: Path) -> _VerdictRun:
+    if not run.replays:
+        raise StoreError("--reference-engine requires a judged run with stateful/replay pairs")
+    reference = _read_verdict_run(path)
+    _require_comparable(run.manifest, reference.manifest, same_engine=False)
+    if not reference.replays:
+        raise StoreError(f"{path}: --reference-engine requires stateful/replay calibration pairs")
+    if reference.manifest["model"]["sha256"] != run.manifest["model"]["sha256"]:
+        raise StoreError(f"{path}: --reference-engine requires the judged run's model SHA-256")
+    return reference
+
+
+def _verdict_pairs(
+    run: _VerdictRun, path: Path, compare: Path | None, calibration_runs: dict[Path, _VerdictRun]
+) -> tuple[_VerdictRun, list[Pair]]:
+    if compare is None:
+        pairs = [*_replay_pairs(run), *_cross_pairs(run)]
+        if not pairs:
+            raise StoreError(f"{path}: no verdict pairs")
+        return run, pairs
+    other = _read_verdict_run(compare)
+    _require_comparable(run.manifest, other.manifest)
+    original_sha = run.manifest["model"]["sha256"]
+    if other.manifest["model"]["sha256"] == original_sha:
+        raise StoreError(f"model SHA-256 must differ between {path} and {compare}")
+    for calibration_path, calibration in calibration_runs.items():
+        if calibration.manifest["model"]["sha256"] != original_sha:
+            raise StoreError(
+                f"{calibration_path}: calibration must use the original model SHA-256 "
+                f"{original_sha}"
+            )
+    return other, list(_model_pairs(run, other))
 
 
 def _verdict(args: argparse.Namespace) -> int:
     if args.heldout is not None:
-        if args.run is not None or args.compare is not None:
-            raise StoreError("--heldout takes a calibration run without RUN or --compare")
+        if args.run is not None or args.compare is not None or args.reference_engine is not None:
+            raise StoreError(
+                "--heldout cannot be combined with RUN, --compare or --reference-engine"
+            )
         return _heldout(args.heldout)
-    if args.run is None:
-        raise StoreError("--calibration requires a probe RUN")
+    if args.run is None or not (args.calibration or args.reference_engine):
+        raise StoreError("specify RUN and --calibration or --reference-engine")
+    if args.compare is not None and args.reference_engine is not None:
+        raise StoreError("--reference-engine only calibrates stateful/replay verdicts")
     path: Path = args.run
     run = _read_verdict_run(path)
-    calibration_runs = {path: _read_verdict_run(path) for path in args.calibration}
+    calibration_runs = {path: _read_verdict_run(path) for path in args.calibration or ()}
     for calibration in calibration_runs.values():
         _require_comparable(run.manifest, calibration.manifest)
-    other = run
-    if args.compare is None:
-        pairs = [*_replay_pairs(run), *_cross_pairs(run)]
-        if not pairs:
-            raise StoreError(f"{path}: no verdict pairs")
-    else:
-        other = _read_verdict_run(args.compare)
-        _require_comparable(run.manifest, other.manifest)
-        original_sha = run.manifest["model"]["sha256"]
-        if other.manifest["model"]["sha256"] == original_sha:
-            raise StoreError(f"model SHA-256 must differ between {path} and {args.compare}")
-        for calibration_path, calibration in calibration_runs.items():
-            if calibration.manifest["model"]["sha256"] != original_sha:
-                raise StoreError(
-                    f"{calibration_path}: calibration must use the original model SHA-256 "
-                    f"{original_sha}"
-                )
-        pairs = list(_model_pairs(run, other))
+    reference = _read_reference(run, args.reference_engine) if args.reference_engine else None
+    other, pairs = _verdict_pairs(run, path, args.compare, calibration_runs)
     samples = [
         sample
         for calibration in calibration_runs.values()
-        for sample in _cross_pairs(calibration, calibration=True)
+        for sample in _calibration_pairs(calibration)
     ]
-    pairs = [replace(pair, group=replace(pair.group, n_predict=pair.n_predict)) for pair in pairs]
-    calibrations = _fit_bands(pairs, samples)
+    pairs = [
+        replace(
+            pair,
+            group=replace(
+                pair.group,
+                n_predict=pair.n_predict,
+                step_pattern=pair.step_pattern,
+                turn_index=pair.turn_index if pair.group.kind == "replay" else None,
+            ),
+        )
+        for pair in pairs
+    ]
+    reference_samples = list(_replay_pairs(reference)) if reference is not None else None
+    calibrations = _fit_bands(pairs, samples, reference_samples)
+    commits = {
+        group: reference.engine_commit
+        if reference and group.kind == "replay"
+        else run.engine_commit
+        for group in calibrations
+    }
     results = judge_pairs(pairs, calibrations)
     _write_verdicts(
         path,
         (
-            _verdict_row(run, other, pair, result, calibrations[pair.group])
+            _verdict_row((run, other), pair, result, calibrations[pair.group], commits[pair.group])
             for pair, result in zip(pairs, results, strict=True)
         ),
     )
+    if reference is not None:
+        for pair, result in zip(pairs, results, strict=True):
+            a, b = result.keys
+            print(
+                f"{result.group.kind} {a} vs {b} turn {pair.turn_index} {result.outcome} "
+                f"judged_engine_commit={run.engine_commit} "
+                f"calibration_engine_commit={commits[result.group]}"
+            )
     _print_verdicts(pairs, results, calibrations)
     return 0
 
@@ -524,7 +622,7 @@ def build_parser() -> argparse.ArgumentParser:
     report.set_defaults(handler=_report)
     verdict = commands.add_parser("verdict", help="judge stored pairs against a calibration run")
     verdict.add_argument("run", nargs="?", type=Path, help="probe run directory")
-    modes = verdict.add_mutually_exclusive_group(required=True)
+    modes = verdict.add_mutually_exclusive_group()
     modes.add_argument(
         "--calibration",
         type=Path,
@@ -535,8 +633,15 @@ def build_parser() -> argparse.ArgumentParser:
     modes.add_argument(
         "--heldout",
         type=Path,
+        action="append",
         metavar="CALRUN",
-        help="check the held-out half of a calibration run",
+        help="check a calibration run's held-out half (repeat to also pool runs)",
+    )
+    verdict.add_argument(
+        "--reference-engine",
+        type=Path,
+        metavar="CALRUN",
+        help="use this fixed-commit calibration run for regression replays",
     )
     verdict.add_argument(
         "--compare", type=Path, metavar="CHANGED", help="run with the changed model"

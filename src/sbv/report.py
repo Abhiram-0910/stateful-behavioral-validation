@@ -275,12 +275,16 @@ def _differences(a: Mapping[str, Any], b: Mapping[str, Any], fields: Sequence[st
     return [f"  {f}: {a.get(f)} vs {b.get(f)}" for f in fields if a.get(f) != b.get(f)]
 
 
-def _require_comparable(a: Mapping[str, Any], b: Mapping[str, Any]) -> None:
+def _require_comparable(
+    a: Mapping[str, Any], b: Mapping[str, Any], *, same_engine: bool = True
+) -> None:
     # The machine block is compared as well as its fingerprint, so an edited block is caught.
     machine = _differences(a["machine"], b["machine"], sorted(a["machine"] | b["machine"]))
     machine += _differences(a, b, ["machine_fingerprint"])
     if machine:
         raise ComparisonRefused("\n".join(["refusing to compare: different machine", *machine]))
+    if not same_engine:
+        return
     commit = _differences(a["build"]["build_info"], b["build"]["build_info"], ["commit"])
     if commit:
         raise ComparisonRefused(

@@ -38,6 +38,8 @@ class Group:
     kind: PairKind
     configs: tuple[str, str]
     n_predict: int | None = None
+    step_pattern: tuple[str, ...] = ()
+    turn_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,7 @@ class Pair:
     not_exercised: bool = False
     turn_index: int = 0
     planned_n_predict: int | None = None
+    step_pattern: tuple[str, ...] = ()
 
     @property
     def keys(self) -> tuple[str, str]:
@@ -139,6 +142,8 @@ class CalibrationKey:
     backend: str
     n_predict: int
     settings: Contrast
+    step_pattern: tuple[str, ...] = ()
+    turn_index: int | None = None
 
 
 class CalibrationError(ValueError):
@@ -295,17 +300,25 @@ def _calibration_key(pair: Pair, kind: PairKind) -> CalibrationKey | None:
     if kind == "cross_config":
         contrast = _contrast(pair.server_a, pair.server_b)
         return CalibrationKey(kind, backend, length, contrast) if contrast else None
-    fields = pair.server_a.settings
-    if kind == "model":
-        profile = frozenset((key, value) for key, value in fields.items() if key != "ubatch_size")
-    else:
-        if not set(REPLAY_FIELDS) <= fields.keys():
+    fields = pair.server_a.settings.items()
+    if kind == "replay":
+        if not pair.step_pattern:
             return None
-        profile = frozenset((key, fields[key]) for key in REPLAY_FIELDS)
+        return CalibrationKey(
+            kind,
+            backend,
+            length,
+            frozenset({frozenset(fields)}),
+            pair.step_pattern,
+            pair.turn_index,
+        )
+    profile = frozenset((key, value) for key, value in fields if key != "ubatch_size")
     return CalibrationKey(kind, backend, length, frozenset({profile}))
 
 
 def _candidate_key(sample: Pair, kind: PairKind) -> CalibrationKey | None:
+    if kind == "replay":
+        return _calibration_key(sample, kind) if sample.group.kind == "replay" else None
     if sample.group.kind != "cross_config":
         return None
     if kind != "cross_config" and not _is_partition_contrast(
@@ -316,9 +329,20 @@ def _candidate_key(sample: Pair, kind: PairKind) -> CalibrationKey | None:
 
 
 def heldout_matching_key(sample: Pair) -> CalibrationKey | None:
+    if sample.group.kind == "replay":
+        return _calibration_key(sample, "replay")
+    cross = _candidate_key(sample, "cross_config")
+    if cross is None:
+        return None
     contrast = _contrast(sample.server_a, sample.server_b)
-    kind: PairKind = "replay" if _is_partition_contrast(contrast) else "cross_config"
-    return _candidate_key(sample, kind)
+    if not _is_partition_contrast(contrast):
+        return cross
+    # Preserve the Round 2 matching sets when reporting a state-free partition run.
+    settings = sample.server_a.settings
+    if not set(REPLAY_FIELDS) <= settings.keys():
+        return None
+    profile = frozenset((key, settings[key]) for key in REPLAY_FIELDS)
+    return replace(cross, kind="replay", settings=frozenset({profile}))
 
 
 def _nearest_rank_99(values: Sequence[float]) -> float:
@@ -339,13 +363,21 @@ def calibration_sample_key(sample: Pair) -> tuple[tuple[int, ...], frozenset[str
 
 def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
     """Fit one band against matching prompts and retain each excluded sample and reason."""
+    wanted = _calibration_key(probe, probe.group.kind)
+    matching = (
+        sample
+        for sample in candidates
+        if wanted is not None and _candidate_key(sample, wanted.kind) == wanted
+    )
+    return fit_matching_set(probe.group, matching)
+
+
+def fit_matching_set(group: Group, matching: Iterable[Pair]) -> Calibration:
+    """Fit the calibration bands on the fitting half of a selected matching set."""
     samples: dict[tuple[tuple[int, ...], frozenset[str]], Evidence] = {}
     exclusions: list[ExcludedSample] = []
     matched = False
-    wanted = _calibration_key(probe, probe.group.kind)
-    for sample in candidates:
-        if wanted is None or _candidate_key(sample, wanted.kind) != wanted:
-            continue
+    for sample in matching:
         matched = True
         if not is_fitting_prompt(sample.case_id):
             continue
@@ -357,16 +389,16 @@ def fit_calibration(probe: Pair, candidates: Iterable[Pair]) -> Calibration:
 
     excluded_samples = tuple(exclusions)
     if not matched:
-        raise NoMatchingCalibration(f"{probe.group}: no matching calibration pairs")
+        raise NoMatchingCalibration(f"{group}: no matching calibration pairs")
     prompt_count = len({prompt for prompt, _ in samples})
     if prompt_count < 20:
         raise CalibrationError(
-            f"{probe.group}: fitting half kept {prompt_count} distinct prompts (requires 20)",
+            f"{group}: fitting half kept {prompt_count} distinct prompts (requires 20)",
             excluded_samples,
         )
     maxima = [value for evidence in samples.values() if (value := evidence.d) is not None]
     if not maxima:
-        raise CalibrationError(f"{probe.group}: no shared-prefix differences", excluded_samples)
+        raise CalibrationError(f"{group}: no shared-prefix differences", excluded_samples)
     margins = [value for evidence in samples.values() if (value := evidence.mu) is not None]
     delta_prompts = {prompt for (prompt, _), evidence in samples.items() if evidence.d is not None}
     divergent = {prompt for (prompt, _), evidence in samples.items() if evidence.t_star is not None}

@@ -5,19 +5,22 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 ## 2026-12-19 — T4 round 4 preparation — *Claude Code (Opus 5.5)*
 
 **Done**
-- Recorded the lead's decision in PR #18: round 3 fails D24 per run and pooled, and is not
-  re-scored. The 5.03% pooled bound leaves out 112 copied p5 pairs (56 per backend).
-- Branch `feat/statecal4`, new files only: `configs/t4-statecal4-{p1,p5,p4,p2}-<b>.toml`, 1440
-  cases per backend, each with its own text, 120 fitting and 120 held-out per matching set.
-  `scripts/check_statecal4.py` fails if a text crosses halves, a half falls below 100, or a text
-  was used before.
+- Recorded the lead's decision in PR #18: round 3 fails D24 per run (6 of 8 miss). Pooled, the
+  bound is 4.57% with duplicates and 4.96-5.03% depending on which duplicates are removed, so
+  round 3 does not demonstrate D24. It is not re-scored.
+- PR #21 (`feat/statecal4`), new files only: `configs/t4-statecal4-{p1,p5,p4,p2}-<b>.toml`, 2460
+  cases per backend, each with its own text. Planned pairs per half: 240 for p1 and p5, 270 for
+  p2, 120 for p4. `scripts/check_statecal4.py` enforces 200 per half in runs with 4 matching
+  sets and 100 in p4, and fails if a text crosses halves or was used before.
+- `scripts/sim_d24_power.py` simulates how often a healthy engine passes D24.
 
 **Found**
-- Simulated before any data: with healthy pairs and 120 per half, a run with 4 matching sets
-  passes D24 about 80% of the time, the 12-set p4 runs over 99%, and 24 sets pooled per backend
-  about 100%. The round-4 spec has to say which reading decides.
+- With the maximum as the band (the Round 4 spec), a run of 4 sets passes D24 in about 96% of
+  trials at 120 per half and about 100% at 200. With the nearest-rank 99% band it is 79% and 98%.
+- On main at `6f4a356`, `verdict.py` still uses the nearest-rank 99% band and has no early-EOS
+  exclusion. Both are needed before round 4 is scored, not before it is run.
 
-**Next** — nothing runs until the "Round 4" spec is on main. The controls have not started.
+**Next** — CPU then CUDA runs once PR #21 is merged. The controls have not started.
 
 ## 2026-12-19 — T4 round 3, state calibration — *Claude Code (Opus 5.5)*
 
@@ -33,6 +36,32 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Defect in my p5 config: `sc-p5e` and `sc-p5p` share texts and fall into one matching set. Their turn-1 pairs are identical, so 28 of the 38 held-out pairs in each erase set copy fitting pairs. Numbers without them are in the PR, as description only.
 
 **Next** — Abhiram and Codex decide on the D24 misses and the p5 overlap. Controls (step 4) wait to be asked for.
+## 2026-12-19 — T8 reference engine and D24 reporting — *Codex*
+
+- Added `sbv verdict RUN --reference-engine FIXED_CALRUN` to PR #19 for D25 replay verdicts.
+  Both engine commits appear in the regression output and in `verdicts.jsonl`.
+- Updated `--heldout` to quote D24 and report exact one-sided 95% upper bounds with PASS/MISS
+  per run and pooled. Added tests for the reference declaration, commit attribution, machine
+  and model checks, and separate per-run and pooled outcomes.
+- Full check passed. Pytest reported `713 passed, 12 deselected`.
+
+## 2026-12-19 — T4 Round 4 preregistration — *Codex*
+
+- Documented the fresh prompt split, minimum eligible counts, early EOS eligibility rule,
+  maximum fitting bands and per-run and pooled D24 pass criterion before collecting Round 4
+  results. Round 3 results stand as recorded.
+
+## 2026-12-18 — T4 round-3 state calibration — *Codex*
+
+**Done**
+- Match probe replays to reference replays by backend, server settings, ordered step kinds, turn
+  index and requested generation length. Ignore `corrupt` in the step pattern and test both P5
+  fault variants against healthy erase cases. T8 can use a fixed-commit reference on the same machine.
+- Report one-sided exact 95% Clopper–Pearson bounds for held-out false-positive rates and apply
+  the 5% pooled bound target from D24. Added synthetic tests for the bounds and replay matching.
+
+**Incomplete**
+- Real round-3 counts await the state calibration runs.
 
 ## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
 

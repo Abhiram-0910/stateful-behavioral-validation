@@ -15,18 +15,20 @@ Full specifications are in `docs/tasks/`.
 - [ ] T4: baseline statistics, discriminator, report generator, negative controls, model bit
       flips
   - [x] Calibration configs, round 2 run (Claude Code, PR #12)
-  - [ ] Decide on the misses (Abhiram, Codex): H2 is no on CPU (4/32 healthy replay pairs
-        outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%)
+  - [x] Record the round-2 misses (D23): H2 is no on CPU (4/32 healthy replay pairs
+        outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%).
+  - [x] Implement round-3 state calibration matching and exact held-out bounds (Codex).
+  - [x] Declare the fixed reference engine for T8 replay verdicts and report D24 per run and pooled.
   - [x] Round 3 state-calibration configs and runs, held-out report and T3r verdicts
-        (Claude Code, PR #18, with Codex's PR #19)
-  - [x] Decide on round 3: it fails D24 and is not re-scored (PR #18 body)
-  - [ ] Round 4 spec in `docs/tasks/T4-verdicts.md` (Codex), saying whether D24 is judged per
-        run or pooled
-  - [ ] Round 4 runs, CPU then CUDA (Claude Code, `feat/statecal4`), after the spec merges
+        (Claude Code, PR #18). Round 3 does not demonstrate D24 and is not re-scored.
+  - [ ] Before scoring round 4 (Codex): fit bands to the maximum and exclude early-EOS pairs in
+        `verdict.py`, as the Round 4 spec says
+  - [ ] Round 4 runs, CPU then CUDA (Claude Code), after PR #21 merges
   - [ ] Controls (Claude Code, when asked): fault sweep, bit flips, T3 repeats
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
   - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.
+  - [ ] Run the pre-registered Round 4 protocol and report per-run and pooled D24 results.
 
 ## Later
 
