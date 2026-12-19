@@ -2,6 +2,15 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T8 reference engine and D24 reporting — *Codex*
+
+- Added `sbv verdict RUN --reference-engine FIXED_CALRUN` to PR #19 for D25 replay verdicts.
+  Both engine commits appear in the regression output and in `verdicts.jsonl`.
+- Updated `--heldout` to quote D24 and report exact one-sided 95% upper bounds with PASS/MISS
+  per run and pooled. Added tests for the reference declaration, commit attribution, machine
+  and model checks, and separate per-run and pooled outcomes.
+- Full check passed. Pytest reported `713 passed, 12 deselected`.
+
 ## 2026-12-18 — T4 round-3 state calibration — *Codex*
 
 **Done**

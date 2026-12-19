@@ -355,14 +355,20 @@ def test_cli_can_calibrate_both_pair_kinds_from_separate_runs(tmp_path: Path) ->
     a, b = [record(name, "p1-case", [turn(0, 1)]) for name in ("a", "b")]
     linked = replay(a, 0, turn(0, 1))
     run = write_run(tmp_path / "probe", [a, linked, b], {"flash_attn": ["off", "on"]})
-    reference = state_calibration(tmp_path / "reference", (0,), {})
+    reference_commit = "c" * 40
+    reference = state_calibration(
+        tmp_path / "reference",
+        (0,),
+        {},
+        build={"build_info": {**ENGINE, "commit": reference_commit}},
+    )
     cross = calibration(tmp_path / "cross", "flash_attn", ["off", "on"])
     assert (
         main(
             [
                 "verdict",
                 str(run),
-                "--calibration",
+                "--reference-engine",
                 str(reference),
                 "--calibration",
                 str(cross),
@@ -373,6 +379,10 @@ def test_cli_can_calibrate_both_pair_kinds_from_separate_runs(tmp_path: Path) ->
     assert {(item["kind"], item["outcome"]) for item in verdicts(run)} == {
         ("replay", "CONSISTENT"),
         ("cross_config", "CONSISTENT"),
+    }
+    assert {item["kind"]: item["calibration_engine_commit"] for item in verdicts(run)} == {
+        "replay": reference_commit,
+        "cross_config": ENGINE["commit"],
     }
 
 
@@ -402,7 +412,6 @@ def test_fault_replay_matches_healthy_erase_steps_from_the_case(
         settings,
         lengths=lengths,
         steps=healthy,
-        build={"build_info": {**ENGINE, "commit": "c" * 40}},
     )
     assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
     (row,) = verdicts(run)
@@ -418,6 +427,88 @@ def test_heldout_reads_replay_records_from_a_single_configuration(
     output = capsys.readouterr().out
     assert "steps=complete,complete turn=1" in output
     assert "95% upper" in output and "target <= 5% MISS" in output
+
+
+def test_heldout_reports_d24_per_run_even_when_the_pooled_bound_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    first = state_calibration(tmp_path / "first", (1,), {"cache_prompt": True})
+    second = calibration(tmp_path / "second", "ubatch_size", [512, 64, 16])
+    assert main(["verdict", "--heldout", str(first), "--heldout", str(second)]) == 0
+    output = capsys.readouterr().out
+    decisions = (FIXTURES.parents[1] / "docs" / "decisions.md").read_text()
+    d24 = next(
+        line.split(" | ")[1] for line in decisions.splitlines() if line.startswith("| D24 |")
+    )
+    assert f'D24 (docs/decisions.md): "{d24}"' in output
+    assert "Apply D24 per run and across all runs pooled" in output
+    assert "target <= 10%" not in output and "target <= 2%" not in output
+    first_count = sum(not fitting(f"fresh-{i}") for i in range(80))
+    second_count = 3 * sum(not fitting(f"cal-{i}") for i in range(80))
+    for label, count, status in (
+        (f"run {first}", first_count, "MISS"),
+        (f"run {second}", second_count, "PASS"),
+        ("pooled", first_count + second_count, "PASS"),
+    ):
+        upper = 1 - 0.05 ** (1 / count)
+        assert f"{label} 0/{count} (0.00%, 95% upper {upper:.4%}) target <= 5% {status}" in output
+    assert main(["verdict", "--heldout", str(first), "--heldout", str(first)]) == 2
+    assert "distinct calibration run directories" in capsys.readouterr().err
+
+
+def test_t8_uses_fixed_commit_replay_pairs_when_explicitly_declared(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = {"cache_prompt": True}
+    rows: list[dict[str, Any]] = []
+    for prompt, shift in enumerate((0.25, 0.5)):
+        source = record("buggy", f"regression-{prompt}", [turn(0, prompt)])
+        rows.extend((source, replay(source, 0, turn(0, prompt, shift=shift))))
+    buggy = write_run(tmp_path / "buggy", rows, settings)
+    fixed_commit = "c" * 40
+    fixed = state_calibration(
+        tmp_path / "fixed", (0,), settings, build={"build_info": {**ENGINE, "commit": fixed_commit}}
+    )
+    command = ["verdict", str(buggy)]
+    assert main([*command, "--calibration", str(fixed)]) == 2
+    assert "different engine commit" in capsys.readouterr().err
+    assert main([*command, "--reference-engine", str(fixed)]) == 0
+    output = capsys.readouterr().out
+    results = verdicts(buggy)
+    assert [row["outcome"] for row in results] == ["CONSISTENT", "ANOMALOUS"]
+    for row in results:
+        assert row["delta"] == 0.25
+        assert row["judged_engine_commit"] == ENGINE["commit"]
+        assert row["calibration_engine_commit"] == fixed_commit
+        assert (
+            f"replay {row['key_a']} vs {row['key_b']} turn 0 {row['outcome']} "
+            f"judged_engine_commit={ENGINE['commit']} calibration_engine_commit={fixed_commit}"
+        ) in output
+
+
+@pytest.mark.parametrize(
+    ("changed", "error"),
+    [
+        ({"machine": {"cpu_model": "other"}}, "different machine"),
+        ({"machine_fingerprint": "other"}, "different machine"),
+        ({"model": {**MODEL, "sha256": "d" * 64}}, "requires the judged run's model SHA-256"),
+    ],
+)
+def test_t8_reference_still_requires_comparable_runs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], changed: dict[str, Any], error: str
+) -> None:
+    settings = {"cache_prompt": True}
+    source = record("buggy", "regression", [turn(0, 1)])
+    buggy = write_run(tmp_path / "buggy", [source, replay(source, 0, turn(0, 1))], settings)
+    fixed = state_calibration(
+        tmp_path / "fixed",
+        (0,),
+        settings,
+        build={"build_info": {**ENGINE, "commit": "c" * 40}},
+        **changed,
+    )
+    assert main(["verdict", str(buggy), "--reference-engine", str(fixed)]) == 2
+    assert error in capsys.readouterr().err
 
 
 def test_mixed_n_predict_uses_separate_rate_groups_and_reports_unmatched_setup(

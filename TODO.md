@@ -18,6 +18,7 @@ Full specifications are in `docs/tasks/`.
   - [x] Record the round-2 misses (D23): H2 is no on CPU (4/32 healthy replay pairs
         outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%).
   - [x] Implement round-3 state calibration matching and exact held-out bounds (Codex).
+  - [x] Declare the fixed reference engine for T8 replay verdicts and report D24 per run and pooled.
   - [ ] Controls after PR #13 merges (Claude Code): fault sweep, bit flips, T3 repeats
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.

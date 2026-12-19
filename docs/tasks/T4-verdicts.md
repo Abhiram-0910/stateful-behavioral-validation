@@ -171,12 +171,15 @@ Written on 2026-12-18, before any round-3 data exists.
   calibration run for cross-configuration pairs.
 - **Regressions (T8).** The reference engine is each regression's fixed commit: the same repro
   script on 48 fresh prompts gives the healthy pairs. The buggy commit's pairs are judged against
-  them.
+  them with `sbv verdict BUGGY_RUN --reference-engine FIXED_CALRUN`. This explicitly permits a
+  different engine commit for replay calibration on the same machine and model. Each verdict row
+  records `judged_engine_commit` and `calibration_engine_commit`. Regression verdicts also print
+  both commits for each pair. Supply `--calibration CALRUN` for any cross-configuration pairs.
 - **Negative-control criterion (D24).** The held-out false-positive rate with its exact 95%
   one-sided Clopper–Pearson upper bound. `sbv verdict --heldout CALRUN` prints the count, point
-  estimate and bound for each band, each matching set and the pooled rate. The pooled bound must
-  be at most 5% to pass. Count each eligible held-out pair once in the pooled rate and report
-  significant Fisher groups separately.
+  estimate and bound for each band and matching set. Repeat `--heldout CALRUN` to include multiple
+  runs. Apply the 5% upper-bound criterion to each run and to all runs pooled. Count each eligible
+  held-out pair once if either band flags it. Report significant Fisher groups separately.
 - **Fresh data only.** Round-3 bands are judged on their own held-out halves, on the controls and
   on the T8 regressions. No round-3 rule changes after any of those results is seen.
 
