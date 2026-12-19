@@ -406,10 +406,10 @@ def test_token_zero_calibration_contributes_to_rate_only() -> None:
     assert (calibration.delta, calibration.delta_prompts, calibration.r0) == (1.0, 99, 0.01)
 
 
-def test_replay_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> None:
+def test_model_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> None:
     servers = [Server("cpu", {**CPU_A.settings, "ubatch_size": size}) for size in (512, 64, 16)]
     probe = replace(
-        pair(), group=replace(GROUP, kind="replay"), server_a=servers[0], server_b=servers[0]
+        pair(), group=replace(GROUP, kind="model"), server_a=servers[0], server_b=servers[0]
     )
     rows = [replace(item, server_a=servers[0], server_b=servers[1]) for item in fitting_pairs(99)]
     # The two largest maxima are ranks 99 and 100 across the distinct contrasts.

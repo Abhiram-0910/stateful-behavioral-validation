@@ -162,14 +162,24 @@ Written on 2026-12-18, before any round-3 data exists.
   `configs/t4-statecal-<probe>-<b>.toml` runs the same steps on 48 fresh multi-turn cases on the
   reference engine, with replays. Case ids are balanced into halves before any run. Its replay
   pairs are the calibration samples for that probe's replay pairs. They match on backend,
-  configuration, step pattern, turn index and `n_predict`. Bands, `delta_mu`, `r0` and the rate test
-  are computed exactly as before.
+  server settings, step pattern, turn index and `n_predict`. The step pattern is the ordered list
+  of step kinds in the case, omitting `corrupt` because it alters a file. Case IDs decide the
+  fitting split. For example, `p5-fault-payload` and healthy `p5-erase` both have the pattern
+  `complete, save, erase, restore, complete`. Use the matching pattern and requested turn length
+  for `p5-fault-partial` as well. Test replay rates separately for each step pattern and turn index.
+  Bands, `delta_mu`, `r0` and the rate test are computed as before. Supply a separate state-free
+  calibration run for cross-configuration pairs.
 - **Regressions (T8).** The reference engine is each regression's fixed commit: the same repro
   script on 48 fresh prompts gives the healthy pairs. The buggy commit's pairs are judged against
-  them.
+  them with `sbv verdict BUGGY_RUN --reference-engine FIXED_CALRUN`. This explicitly permits a
+  different engine commit for replay calibration on the same machine and model. Each verdict row
+  records `judged_engine_commit` and `calibration_engine_commit`. Regression verdicts also print
+  both commits for each pair. Supply `--calibration CALRUN` for any cross-configuration pairs.
 - **Negative-control criterion (D24).** The held-out false-positive rate with its exact 95%
-  Clopper–Pearson upper bound; the bound must be at most 5%. `sbv verdict --heldout` prints the
-  point estimate, the bound, and the number of pairs.
+  one-sided Clopper–Pearson upper bound. `sbv verdict --heldout CALRUN` prints the count, point
+  estimate and bound for each band and matching set. Repeat `--heldout CALRUN` to include multiple
+  runs. Apply the 5% upper-bound criterion to each run and to all runs pooled. Count each eligible
+  held-out pair once if either band flags it. Report significant Fisher groups separately.
 - **Fresh data only.** Round-3 bands are judged on their own held-out halves, on the controls and
   on the T8 regressions. No round-3 rule changes after any of those results is seen.
 
@@ -203,10 +213,10 @@ Negative controls:
   probe verdicts.
 - For each matching set, report the false-positive count and rate for `delta` among eligible
   pairs with a `d`, and for `delta_mu` among eligible pairs with a finite divergence margin and a
-  fitted margin band. The 10% target applies to each matching set. In the pooled rate, count each
-  eligible held-out pair once, flagged if either band flags it. Apply the 2% target to this pooled
-  pair rate. The targets were fixed before any margin-band result existed. Report misses without
-  changing the bands, rules or thresholds.
+  fitted margin band. In the pooled rate, count each eligible held-out pair once, flagged if
+  either band flags it. Round 2 used a 10% target per matching set and a 2% pooled target. Those
+  targets were fixed before any margin-band result existed. Round 3 uses the D24 bound above.
+  Report misses without changing the bands, rules or thresholds.
 - Test each held-out matching set's divergence rate against its fitting half with the same Fisher
   test and Bonferroni correction. Report significant groups separately from band false positives.
 
