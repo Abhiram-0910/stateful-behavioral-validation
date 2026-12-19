@@ -21,6 +21,7 @@ Full specifications are in `docs/tasks/`.
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
   - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.
+  - [ ] Run the pre-registered Round 4 protocol and report per-run and pooled D24 results.
 
 ## Later
 
