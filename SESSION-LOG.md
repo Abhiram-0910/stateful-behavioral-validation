@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — Always save T6 `prompts`/`requests` + implement `regressions/to_pairs.py` (T8 Step 3) — *Antigravity*
+
+**Done**
+- Recorded `#5-v2` calibration (`runs/calib-d25/5-v2/fixed.json`): `eligible=47, ineligible=1 [c5-19k]` (`b_control` stopped naturally on `stop_type="eos"` at `86/128`, `a_mismatch` and `c_state_free` reached `128/128`).
+- Part A: Moved `record["prompts"]` and `record["requests"]` outside `if spec.prompt_meta is not None:` in `regressions/{1,3,5,6,9}/repro.py` so default `--runs` T6 records always save full prompt token IDs and request dicts without altering any prompts, flags, scales, or generation behavior.
+- Part B: Implemented [`regressions/to_pairs.py`](regressions/to_pairs.py) converting both `scripts/run_regressions.sh` `manifest.json` outputs and `--prompts` calibration index JSONs into `sbv` schema-2 `RunStore` directories (`manifest.json` + `records.jsonl`) plus `<out_dir>/index.json`, matching PR #13 and PR #19 (`feat/state-calibration` `step_pattern`, `turn_index`, `ServerSettings`), refusing missing fields without fabrication, stripping `"prompt"` (plus `#10` `"stream"` and `#6` `"id_slot"` on `a_vs_c` / `control_no_shift_2stream_vs_1stream`), skipping `#9`'s non-replay `lora_effect_scale0_vs_active`, and flagging per-arm `early_eos` sides cleanly as `"error"`.
+- Verified offline across all 8 calibration runs (`runs/calib-d25/{10-default,10-bos,5-v2,3,6,1-gemma3,9-scale1,9-scale64}/fixed.json`, 15 RunStores × 48 pairs = 720 pairs, `0` `INPUT_MISMATCH`, `5-v2 a_vs_c` 24/24 + `b_vs_c` 23/24 with `c5-19k` excluded), rejection of legacy T6 JSON lacking `prompts`/`requests`, `#10` real 3-repeat T6 RunStore, and synthetic 3-repeat T6 RunStores for `#1/#3/#5/#6/#9`.
+
 ## 2026-12-19 — `#1` T8 rerun + early-EOS ineligible-prompt handling across `regressions/` — *Antigravity*
 
 **Done**
