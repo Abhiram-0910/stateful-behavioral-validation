@@ -2,6 +2,23 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T4 round 4 preparation — *Claude Code (Opus 5.5)*
+
+**Done**
+- Recorded the lead's decision in PR #18: round 3 fails D24 per run and pooled, and is not
+  re-scored. The 5.03% pooled bound leaves out 112 copied p5 pairs (56 per backend).
+- Branch `feat/statecal4`, new files only: `configs/t4-statecal4-{p1,p5,p4,p2}-<b>.toml`, 1440
+  cases per backend, each with its own text, 120 fitting and 120 held-out per matching set.
+  `scripts/check_statecal4.py` fails if a text crosses halves, a half falls below 100, or a text
+  was used before.
+
+**Found**
+- Simulated before any data: with healthy pairs and 120 per half, a run with 4 matching sets
+  passes D24 about 80% of the time, the 12-set p4 runs over 99%, and 24 sets pooled per backend
+  about 100%. The round-4 spec has to say which reading decides.
+
+**Next** — nothing runs until the "Round 4" spec is on main. The controls have not started.
+
 ## 2026-12-19 — T4 round 3, state calibration — *Claude Code (Opus 5.5)*
 
 **Done** (branch `feat/statecal`, draft PR #18)

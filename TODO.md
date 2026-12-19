@@ -19,8 +19,10 @@ Full specifications are in `docs/tasks/`.
         outside), and the held-out target is missed (overall pooled 2.33%, 34/508 sets >10%)
   - [x] Round 3 state-calibration configs and runs, held-out report and T3r verdicts
         (Claude Code, PR #18, with Codex's PR #19)
-  - [ ] Decide on round 3 (Abhiram, Codex): D24 passes in 2 of 8 statecal runs; the p5
-        erase/partial cases share texts across halves (PR #18 body)
+  - [x] Decide on round 3: it fails D24 and is not re-scored (PR #18 body)
+  - [ ] Round 4 spec in `docs/tasks/T4-verdicts.md` (Codex), saying whether D24 is judged per
+        run or pooled
+  - [ ] Round 4 runs, CPU then CUDA (Claude Code, `feat/statecal4`), after the spec merges
   - [ ] Controls (Claude Code, when asked): fault sweep, bit flips, T3 repeats
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
