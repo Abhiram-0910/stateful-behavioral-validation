@@ -19,6 +19,8 @@ readonly root
 row="$(awk -F '\t' -v n="$name" -v q="$quant" '!/^#/ && $1 == n && $2 == q' "$root/scripts/models.tsv")"
 [[ -n "$row" ]] || die "no row for '$name' '$quant' in scripts/models.tsv"
 IFS=$'\t' read -r _ _ repo revision filename expected <<<"$row"
+[[ "$repo" != derived ]] ||
+  die "$filename is made by scripts/flip_model_bits.py and never downloaded; see scripts/models.tsv"
 [[ "$expected" != unverified ]] ||
   die "$filename has no verified upstream file; see docs/models.md for how to produce it"
 

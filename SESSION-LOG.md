@@ -17,6 +17,84 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
 - Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
 
+## 2026-12-18 — T4 calibration and controls, rounds 1 and 2 — *Claude Code (Opus 5.5)*
+
+**Done** (branch `feat/controls`, draft PR #12)
+- T4 calibration configs: `t4-calib-{p1,p4,short-p1,short-p4}-<b>` (16 configs each, ubatch
+  512/64/16/1) and `t4-calib-p2-<b>` (ubatch 32/64/16/1, because the engine clamps ubatch to
+  batch 128). Halves are balanced by case id before any data. A coverage test checks that
+  every T3 pair finds a calibration.
+- `scripts/flip_model_bits.py`, its derived model rows, slot-payload fault-sweep configs, the
+  Gemma 3 1B row, and a format-based manifest test.
+- Reviewed Codex's PR #13 on real data. Wrote H2 and its decision rule in the PR before the
+  round-2 runs.
+- Ran round 2 on CPU then CUDA, commit `558c8ae`, clean tree: 10 runs, 768 records each,
+  0 errors. Wall times: CPU 9672 s, CUDA 4087 s (in the PR body).
+
+**Found** (verdicts at `f04edc1`; T3r runs are development data)
+- H2 is no on CPU: 4 of 32 healthy replay pairs fall outside the ubatch bands, at FA on
+  f16/f16 and FA on f16/q8_0. Round 1 had 15 of 26 outside. CUDA: 0 of 32 outside.
+- Held-out negative control misses its targets. Pooled ≤2% passes in 4 of 10 runs (overall
+  2.33%), and 34 of 508 matching sets have a band above 10%, most of them cross-config sets of
+  about 24 held-out pairs. Short runs have almost no calibrated margin band. Nothing was
+  changed after the results.
+- The round-1 CUDA long runs recorded `sbv_git_dirty True` (files edited during the run).
+  Round 2 replaces them.
+
+**Next** — the controls (fault sweep, bit flips, repeats) after PR #13 merges. The H2 and
+held-out misses go to Abhiram and Codex; no rule change from me.
+
+## 2026-12-18 — T4 margin band and held-out reporting — *Codex*
+
+**Done**
+- Fit `delta_mu` from the finite first-divergence margins of matching fitting samples. Record the
+  sample count and skip the margin comparison when fewer than 20 margins are available.
+- Added `sbv verdict --heldout CALRUN`. Report the two band rates per matching set, count a pair
+  flagged by either band once in the pooled rate, and report significant rate groups separately.
+- Added synthetic regressions for the minimum sample count, independent bands, held-out splitting,
+  pooled microbatch contrasts, and pair-level false-positive counts.
+
+**Incomplete**
+- The held-out report awaits the new recorded calibration runs.
+
+## 2026-12-18 — T4 calibration matching and non-finite evidence — *Codex*
+
+**Done**
+- Match joint configuration endpoints and requested generation length, and keep one sample per
+  prompt and exact configuration pair. The recorded P4 profile now matches three K/V diagonal
+  contrasts, one per microbatch size.
+- Test divergence rates separately at each requested length. Write unmatched one-token setup
+  turns as error rows and continue with calibrated turns.
+- Distinguish absent evidence from recorded non-finite log-probs under D18. Added tests for the
+  P4 matrix, length mismatches, mixed-length verdicts, and missing and non-finite evidence.
+
+## 2026-12-18 — T4 verdicts, step 2 — *Codex*
+
+**Done**
+- Merged T3 and the margin and calibration clarifications from PR #11. Reports and verdicts now
+  share first-divergence and margin calculations. All eight local `t3r-*` reports were byte-for-byte
+  identical to their pre-change output.
+- Wired `sbv verdict` to T3 replay and cross-configuration records, and `--compare` to the model
+  control's original and changed runs. Repeat `--calibration` for separate replay and cross-config
+  calibration runs. Each run supplies all of its configuration contrasts.
+- Added a fixture excerpt from `t3r-p1-cuda-a`, `p5-erase` turn 1, through the first divergence.
+  A real T3 run without matching calibration exited 2 with `no matching calibration pairs`.
+
+**Incomplete**
+- Real T4 verdict counts and control detection rates require matching recorded calibration runs.
+
+## 2026-12-18 — T4 verdicts, step 1 — *Codex*
+
+**Done**
+- Added pure verdict, calibration and group rate functions after merging the clarified T4 rules.
+- Wrote 33 synthetic test cases covering all outcomes, calibration filtering and pooling, and the
+  one-sided Fisher test with Bonferroni correction. The focused suite passed with `33 passed`.
+- The full check passed with `424 passed, 2 deselected` once loopback sockets were enabled for the
+  existing fake-server tests. The first run was blocked by the sandbox's socket restriction.
+
+**Incomplete**
+- CLI and T3 record integration are pending the T3 merge and the project lead's go-ahead.
+
 ## 2026-12-18 — T6 wrap-up (`#6` clean control, `#1` Gemma 3 1B, `#9` LoRA scale 64, `docs/regression-results.md`) — *Antigravity*
 
 **Done**

@@ -1,0 +1,255 @@
+# T4 first-turn calibration on CUDA, n_predict 8: the same server matrix as
+# t4-calib-p1-cuda.toml (16 configurations). The T4 spec names one short file per backend,
+# but a quantized V cache needs flash attention in the pinned engine, so no single matrix holds
+# both the FA contrast of t3-p1 and the V contrasts of t3-p4; tests/unit/test_t4_configs.py
+# checks that every T3 pair finds a calibration with its n_predict.
+# ubatch 1 was added in the second round (T4 H2): it forces the one-token path that the
+# generated tokens of a stateful turn take. The case ids are those of the first round.
+# Every case is one request to a fresh server with the prompt cache off, so pairs of
+# configurations differ only in the server fields below. Every other field is as in
+# t3-p1-<b>.toml except cache_prompt. The cpu and cuda files differ only in engine.backend,
+# gpu_layers and device.
+#
+# 48 distinct prompts for the T3 first turns, which have n_predict 8 and 6, 15 or 37 tokens:
+# 16 short prose openings, 16 prose sentences and 16 chat-template questions, 6 to 39 tokens
+# (BOS included, real /tokenize of the pinned CPU build), each within 2 tokens of its target;
+# the target is in the case id. The n_predict 1 setup turn of p5-fault-partial has no
+# calibration and is reported as unmatched (T4 spec).
+#
+# Halves (T4 spec): the fitting half is the case ids whose SHA-256 starts with an even hex
+# digit. Two ids were renamed to balance the halves per length, which was allowed only because
+# no calibration data existed yet. Never rename an id after a run. Final split,
+# fitting/held-out: 24/24 overall; by length 6: 8/8, 15: 8/8, 37: 8/8.
+
+[run]
+seed = 42
+n_predict = 8
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cuda"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = false
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = "all"
+device = "CUDA0"
+threads = 8
+batch_size = 2048
+ubatch_size = [512, 64, 16, 1]
+cache_type_k = ["f16", "q8_0"]
+cache_type_v = "f16"
+
+[[cases]]
+id = "short-06-bridge"
+steps = [{ do = "complete", text = "The old stone bridge crossed" }]
+
+[[cases]]
+id = "short-06-clock"
+steps = [{ do = "complete", text = "The clock on the tower" }]
+
+[[cases]]
+id = "short-06-forest"
+steps = [{ do = "complete", text = "Deep in the pine" }]
+
+[[cases]]
+id = "short-06-garden"
+steps = [{ do = "complete", text = "In the walled garden" }]
+
+[[cases]]
+id = "short-06-harbour"
+steps = [{ do = "complete", text = "Small boats rocked in" }]
+
+[[cases]]
+id = "short-06-kitchen"
+steps = [{ do = "complete", text = "The kitchen smelled" }]
+
+[[cases]]
+id = "short-06-letter"
+steps = [{ do = "complete", text = "Dear Grandmother," }]
+
+[[cases]]
+id = "short-06-market"
+steps = [{ do = "complete", text = "Every Saturday the" }]
+
+[[cases]]
+id = "short-06-ocean"
+steps = [{ do = "complete", text = "The largest ocean" }]
+
+[[cases]]
+id = "short-06-planets"
+steps = [{ do = "complete", text = "The four inner planets" }]
+
+[[cases]]
+id = "short-06-recipe"
+steps = [{ do = "complete", text = "To make pancakes" }]
+
+[[cases]]
+id = "short-06-river"
+steps = [{ do = "complete", text = "The river flowed past" }]
+
+[[cases]]
+id = "short-06-snow"
+steps = [{ do = "complete", text = "Snow fell all night" }]
+
+[[cases]]
+id = "short-06-station"
+steps = [{ do = "complete", text = "The train left the station" }]
+
+[[cases]]
+id = "short-06-violin"
+steps = [{ do = "complete", text = "She tuned the old" }]
+
+[[cases]]
+id = "short-06-winter"
+steps = [{ do = "complete", text = "The longest night" }]
+
+[[cases]]
+id = "short-15-astronaut"
+steps = [{ do = "complete", text = "The astronaut looked down at the Earth and thought about her small village." }]
+
+[[cases]]
+id = "short-15-baker"
+steps = [{ do = "complete", text = "The baker had opened his shop before dawn every day for forty years." }]
+
+[[cases]]
+id = "short-15-cartographer"
+steps = [{ do = "complete", text = "The young cartographer unrolled the map and frowned at" }]
+
+[[cases]]
+id = "short-15-detective"
+steps = [{ do = "complete", text = "The detective studied the muddy footprints that led away from" }]
+
+[[cases]]
+id = "short-15-farmer"
+steps = [{ do = "complete", text = "After three dry summers, the farmer finally saw dark clouds gathering" }]
+
+[[cases]]
+id = "short-15-ferry"
+steps = [{ do = "complete", text = "The last ferry of the evening left the harbour twenty" }]
+
+[[cases]]
+id = "short-15-gardener"
+steps = [{ do = "complete", text = "The gardener knelt by the roses and pulled the weeds" }]
+
+[[cases]]
+id = "short-15-library"
+steps = [{ do = "complete", text = "The library closed at six, but the old man was still" }]
+
+[[cases]]
+id = "short-15-lighthouse"
+steps = [{ do = "complete", text = "A storm was coming, and the lighthouse keeper climbed the" }]
+
+[[cases]]
+id = "short-15-miner"
+steps = [{ do = "complete", text = "Deep underground, the miners heard a low rumble that made" }]
+
+[[cases]]
+id = "short-15-orchard"
+steps = [{ do = "complete", text = "Every autumn the children gathered apples from the orchard behind the" }]
+
+[[cases]]
+id = "short-15-painter"
+steps = [{ do = "complete", text = "The painter mixed blue and white on his palette until the sky looked" }]
+
+[[cases]]
+id = "short-15-pianist"
+steps = [{ do = "complete", text = "The pianist sat down, rested her hands on the keys and" }]
+
+[[cases]]
+id = "short-15-sailor"
+steps = [{ do = "complete", text = "The sailor had crossed the ocean twice before he turned" }]
+
+[[cases]]
+id = "short-15-teacher"
+steps = [{ do = "complete", text = "On the first day of term the new teacher wrote her name on the" }]
+
+[[cases]]
+id = "short-15-village"
+steps = [{ do = "complete", text = "Nobody in the village could remember when the old bell had last been" }]
+
+[[cases]]
+id = "short-37-fabrics"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three fabrics.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-flowers"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three flowers.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-fruits"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three fruits.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-insects"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three insects.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-instruments"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three instruments.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-languages"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three languages.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-metals"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three metals.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-mountains"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three mountains.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-oceans"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three oceans.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-planets"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three planets.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-rivers"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three rivers.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-songbirds"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three birds.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-team-sports"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three sports.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-tools"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three tools.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-trees"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three trees.</s>\n<|assistant|>\n" }]
+
+[[cases]]
+id = "short-37-vegetables"
+steps = [{ do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three vegetables.</s>\n<|assistant|>\n" }]
