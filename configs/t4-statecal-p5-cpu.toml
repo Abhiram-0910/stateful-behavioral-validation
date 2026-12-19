@@ -1,0 +1,1500 @@
+# T4 state calibration (round 3, D25) for P5 on CPU: fresh multi-turn cases run with
+# the T3 step pattern on the pinned engine (v1.1.1), with replays. Each replay pair is a healthy
+# sample for the P5 replay pairs of t3-p1-<b>.toml (FA off and on).
+# [run], [engine], [model] and [server] are copied from t3-p1-cpu.toml, so the configuration
+# ids are T3's. The cpu and cuda files differ only in engine.backend, gpu_layers and device.
+#
+# Step patterns, 48 cases each, all with the same 48 texts: sc-p5e-* as T3's p5-erase
+# (turn 0 with n_predict 8 and a scripted reply, save, erase, restore, turn 1); sc-p5r-* as
+# p5-restart (restart in place of erase); sc-p5p-* as p5-erase with n_predict 1 on turn 0,
+# which is p5-fault-partial and the t4-fault-sweep cases without their corrupt step.
+# Turn 1 runs on the restored slot and is replayed.
+# Segment lengths (real /tokenize of the pinned CPU build; T3 in brackets): turn 0
+# 5-8 tokens with BOS [6], reply 29-35 [32], turn 1 7-10 [8].
+# None of the text appears in the T3 configs.
+#
+# Halves (T4 spec): the fitting half is the case ids whose SHA-256 starts with an even hex digit.
+# Ids are sc-<pattern>-<topic>. Where a pattern's halves were unequal, the fewest topics got a
+# qualifier word (old, new, small, ...) until they were equal, before any data existed. Never
+# rename an id after a run. Split, fitting/held-out: p5e 24/24, p5r 24/24, p5p 24/24.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cpu"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = 0
+device = "none"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "sc-p5e-ocean"
+steps = [
+  { do = "complete", text = "The largest ocean is", n_predict = 8, reply = " the Pacific. It covers about a third of the planet's surface and is deeper on average than any other ocean in the world." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest of the oceans is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-old-rainbow"
+steps = [
+  { do = "complete", text = "A rainbow has seven colours", n_predict = 8, reply = ": red, orange, yellow, green, blue, indigo and violet, from the outside of the arc to the inside." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The colour on the inside is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-water"
+steps = [
+  { do = "complete", text = "Water boils at", n_predict = 8, reply = " one hundred degrees Celsius at sea level. On a high mountain the air pressure is lower, so water boils at a lower temperature." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " At the top of a mountain,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-bones"
+steps = [
+  { do = "complete", text = "An adult human has", n_predict = 8, reply = " two hundred and six bones. A newborn baby has more than that, because some of the bones fuse together later." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest bone in the body", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-moon"
+steps = [
+  { do = "complete", text = "The moon circles the Earth", n_predict = 8, reply = " about once a month. As it moves, we see different amounts of its sunlit side, which is why it seems to change shape." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the whole sunlit side faces", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-bees"
+steps = [
+  { do = "complete", text = "Honey bees make honey", n_predict = 8, reply = " from the nectar they collect from flowers. They carry it back to the hive, where they dry it by fanning it with their wings." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " A single bee in its life makes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-piano"
+steps = [
+  { do = "complete", text = "A modern piano has", n_predict = 8, reply = " eighty-eight keys, fifty-two white and thirty-six black. Each key moves a small hammer that strikes the strings." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The lowest note on a piano is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-leaves"
+steps = [
+  { do = "complete", text = "Leaves change colour", n_predict = 8, reply = " in autumn because the trees stop making green chlorophyll. The yellow and orange colours that were hidden then become visible." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The red colours in some leaves", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-everest"
+steps = [
+  { do = "complete", text = "The highest mountain is", n_predict = 8, reply = " Mount Everest, on the border between Nepal and China. Its summit is almost nine kilometres above the level of the sea, higher than any other peak." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The first people to reach the top", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-heart"
+steps = [
+  { do = "complete", text = "The human heart beats", n_predict = 8, reply = " about seventy times a minute when a person is resting. During hard exercise it can beat more than twice as fast to move more blood around." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Over a whole lifetime, the heart", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-spider"
+steps = [
+  { do = "complete", text = "Most spiders have eight", n_predict = 8, reply = " legs and eight eyes. Many spiders spin webs of silk to catch insects, but some hunt by chasing their prey." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The silk of a spider is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-sahara"
+steps = [
+  { do = "complete", text = "The largest hot desert is", n_predict = 8, reply = " the Sahara, which stretches across most of North Africa. It is about as large as the whole of the United States of America." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " At night in the desert, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-light"
+steps = [
+  { do = "complete", text = "Light from the sun takes", n_predict = 8, reply = " about eight minutes to reach the Earth. It travels faster than anything else in the universe, at nearly three hundred thousand kilometres a second." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Light from the nearest star", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-octopus"
+steps = [
+  { do = "complete", text = "An octopus has three hearts", n_predict = 8, reply = " and blue blood. Two of the hearts pump blood through the gills, and the third pumps it around the rest of the body." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When an octopus swims, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-chess"
+steps = [
+  { do = "complete", text = "A chess game starts with", n_predict = 8, reply = " sixteen pieces on each side: eight pawns, two rooks, two knights, two bishops, a queen and a king." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The only piece that can jump is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-snow"
+steps = [
+  { do = "complete", text = "Every snowflake has six", n_predict = 8, reply = " sides because of the way water molecules join together when they freeze. The exact pattern depends on the temperature and the moisture in the air." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The largest snowflakes ever seen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-amazon"
+steps = [
+  { do = "complete", text = "The Amazon rainforest covers", n_predict = 8, reply = " much of northern South America. It is home to millions of kinds of insects, plants and animals, many found nowhere else." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The river that runs through it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-whale"
+steps = [
+  { do = "complete", text = "The blue whale is", n_predict = 8, reply = " the largest animal that has ever lived. It can grow to about thirty metres long, and its heart is as heavy as a small car." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Even so, it eats", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-salt"
+steps = [
+  { do = "complete", text = "Sea water is salty because", n_predict = 8, reply = " rivers carry tiny amounts of salt from rocks into the sea. When the water evaporates in the sun, the salt stays behind and builds up." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " If all the salt were removed,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-bamboo"
+steps = [
+  { do = "complete", text = "Bamboo grows very fast", n_predict = 8, reply = " and some kinds can grow almost a metre in a single day. It is also strong enough to be used for building houses and bridges in many countries." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Giant pandas eat bamboo for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-thunder"
+steps = [
+  { do = "complete", text = "Thunder is the sound of", n_predict = 8, reply = " lightning heating the air very quickly. The air expands so fast that it makes a loud boom that can be heard for miles." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To work out how far away it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-camel"
+steps = [
+  { do = "complete", text = "A camel can go weeks", n_predict = 8, reply = " without water in the desert. It stores fat in its hump, which it can use for energy when there is very little food to be found." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When a camel finds water,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-volcano"
+steps = [
+  { do = "complete", text = "A volcano erupts when", n_predict = 8, reply = " melted rock from deep inside the Earth rises to the surface. The rock is called magma underground and lava above it." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the lava cools, it turns", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-owl"
+steps = [
+  { do = "complete", text = "An owl can turn its", n_predict = 8, reply = " head almost all the way round, because it cannot move its eyes. Its hearing is so sharp that it can hunt in the dark." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The feathers on its wings", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-bread"
+steps = [
+  { do = "complete", text = "To make bread, you need", n_predict = 8, reply = " flour, water, salt and yeast. The yeast feeds on the sugars in the flour and makes gas, which makes the dough rise." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " After the dough has risen, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-tides"
+steps = [
+  { do = "complete", text = "The tides are caused by", n_predict = 8, reply = " the pull of the moon on the oceans. As the Earth turns, most coasts have two high tides and two low tides every day." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The highest tides of all happen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-ant"
+steps = [
+  { do = "complete", text = "An ant can carry objects", n_predict = 8, reply = " many times heavier than its own body. Ants live in large colonies with a queen, and the workers share all the jobs of the nest." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When an ant finds food, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-glass"
+steps = [
+  { do = "complete", text = "Glass is made from", n_predict = 8, reply = " sand heated until it melts into a thick liquid. As the liquid cools, it becomes hard and clear, and it can be shaped while hot." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Coloured glass is made by adding", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-penguin"
+steps = [
+  { do = "complete", text = "Penguins are birds that", n_predict = 8, reply = " cannot fly, but they are excellent swimmers. They use their wings as flippers and dive deep under the water to catch fish." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Emperor penguins keep their eggs", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-compass"
+steps = [
+  { do = "complete", text = "A compass needle points", n_predict = 8, reply = " north because it is a small magnet that lines up with the Earth's magnetic field. Sailors have used compasses for centuries." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Near the magnetic pole, the needle", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-sound"
+steps = [
+  { do = "complete", text = "Sound travels through air at", n_predict = 8, reply = " about three hundred and forty metres every second. It moves faster through water and faster still through solid materials like steel or even stone." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " In space there is no sound,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-tea"
+steps = [
+  { do = "complete", text = "Tea is made from the", n_predict = 8, reply = " leaves of a plant that grows on hillsides in warm, wet places. The leaves are picked by hand, dried and rolled." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Green tea and black tea come", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-eagle"
+steps = [
+  { do = "complete", text = "An eagle can see", n_predict = 8, reply = " a rabbit from more than a kilometre away. Its eyes are much sharper than ours, and it dives at great speed to catch its prey." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Eagles build their nests high", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-diamond"
+steps = [
+  { do = "complete", text = "A diamond is made of", n_predict = 8, reply = " carbon that was pressed and heated deep inside the Earth for millions of years. It is the hardest natural material that we know of." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Diamonds are cut and polished", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-frog"
+steps = [
+  { do = "complete", text = "A frog begins its life", n_predict = 8, reply = " as a tadpole that lives in water and breathes through gills. Over a few weeks it grows legs and loses its tail." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Some frogs can jump more than", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-rain"
+steps = [
+  { do = "complete", text = "Rain forms when water", n_predict = 8, reply = " vapour in a cloud cools and turns into tiny droplets. The droplets join together until they are too heavy and fall." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the air near the ground is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-silk"
+steps = [
+  { do = "complete", text = "Silk is made by", n_predict = 8, reply = " small caterpillars called silkworms, which spin cocoons of fine thread. Each cocoon unwinds into one long thread." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To make enough silk for one dress,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-calendar"
+steps = [
+  { do = "complete", text = "A year on Earth lasts", n_predict = 8, reply = " about three hundred and sixty-five and a quarter days. That extra quarter is why February has an extra day every fourth year." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " A year with that extra day is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-cheetah"
+steps = [
+  { do = "complete", text = "The cheetah is the", n_predict = 8, reply = " fastest land animal and can run at more than a hundred kilometres an hour, but it can only keep that speed up for a short distance." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To catch prey, a cheetah", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-iron"
+steps = [
+  { do = "complete", text = "Iron rusts when it", n_predict = 8, reply = " is left in damp air for a long time. The iron reacts with water and oxygen and turns into a flaky red-brown material." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To stop iron from rusting,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-coral"
+steps = [
+  { do = "complete", text = "A coral reef is", n_predict = 8, reply = " built by tiny animals that make hard skeletons of limestone. Over thousands of years these skeletons pile up into huge reefs." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The largest coral reef in the world", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-wind"
+steps = [
+  { do = "complete", text = "Wind is moving air", n_predict = 8, reply = " that blows from places where the pressure is high to places where it is low. The sun heats the ground unevenly, which starts the air moving." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " On a sunny day near the sea,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-butterfly"
+steps = [
+  { do = "complete", text = "A butterfly starts as", n_predict = 8, reply = " an egg laid on a leaf. The egg hatches into a caterpillar, which eats and grows before it wraps itself in a hard case." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the butterfly comes out,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-paper"
+steps = [
+  { do = "complete", text = "Paper is usually made from", n_predict = 8, reply = " wood that is chopped into small pieces and mixed with water. The pulp is spread thin, pressed flat and dried into large sheets." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Before paper was invented, people", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-elephant"
+steps = [
+  { do = "complete", text = "Elephants use their trunks", n_predict = 8, reply = " to breathe, smell, drink and pick up food. The trunk has thousands of muscles and can lift a heavy log." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Elephants also use their trunks", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-earth"
+steps = [
+  { do = "complete", text = "The Earth spins once", n_predict = 8, reply = " about every twenty-four hours. That spin gives us day and night, as each side of the planet turns towards the sun and away." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " If the Earth spun more slowly,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-cactus"
+steps = [
+  { do = "complete", text = "A cactus can live in", n_predict = 8, reply = " the desert because it stores water in its thick stem. Its sharp spines protect it from hungry animals and shade it from the hot sun." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Some cactus flowers open only", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5e-kite"
+steps = [
+  { do = "complete", text = "A kite stays in the air", n_predict = 8, reply = " because the wind pushes against its tilted surface. The string holds the kite at the right angle, so the push lifts it." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " On a day with no wind at all,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-big-ocean"
+steps = [
+  { do = "complete", text = "The largest ocean is", n_predict = 8, reply = " the Pacific. It covers about a third of the planet's surface and is deeper on average than any other ocean in the world." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest of the oceans is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-new-rainbow"
+steps = [
+  { do = "complete", text = "A rainbow has seven colours", n_predict = 8, reply = ": red, orange, yellow, green, blue, indigo and violet, from the outside of the arc to the inside." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The colour on the inside is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-small-water"
+steps = [
+  { do = "complete", text = "Water boils at", n_predict = 8, reply = " one hundred degrees Celsius at sea level. On a high mountain the air pressure is lower, so water boils at a lower temperature." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " At the top of a mountain,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-old-bones"
+steps = [
+  { do = "complete", text = "An adult human has", n_predict = 8, reply = " two hundred and six bones. A newborn baby has more than that, because some of the bones fuse together later." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest bone in the body", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-moon"
+steps = [
+  { do = "complete", text = "The moon circles the Earth", n_predict = 8, reply = " about once a month. As it moves, we see different amounts of its sunlit side, which is why it seems to change shape." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the whole sunlit side faces", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-bees"
+steps = [
+  { do = "complete", text = "Honey bees make honey", n_predict = 8, reply = " from the nectar they collect from flowers. They carry it back to the hive, where they dry it by fanning it with their wings." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " A single bee in its life makes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-old-piano"
+steps = [
+  { do = "complete", text = "A modern piano has", n_predict = 8, reply = " eighty-eight keys, fifty-two white and thirty-six black. Each key moves a small hammer that strikes the strings." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The lowest note on a piano is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-leaves"
+steps = [
+  { do = "complete", text = "Leaves change colour", n_predict = 8, reply = " in autumn because the trees stop making green chlorophyll. The yellow and orange colours that were hidden then become visible." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The red colours in some leaves", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-everest"
+steps = [
+  { do = "complete", text = "The highest mountain is", n_predict = 8, reply = " Mount Everest, on the border between Nepal and China. Its summit is almost nine kilometres above the level of the sea, higher than any other peak." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The first people to reach the top", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-old-heart"
+steps = [
+  { do = "complete", text = "The human heart beats", n_predict = 8, reply = " about seventy times a minute when a person is resting. During hard exercise it can beat more than twice as fast to move more blood around." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Over a whole lifetime, the heart", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-spider"
+steps = [
+  { do = "complete", text = "Most spiders have eight", n_predict = 8, reply = " legs and eight eyes. Many spiders spin webs of silk to catch insects, but some hunt by chasing their prey." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The silk of a spider is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-sahara"
+steps = [
+  { do = "complete", text = "The largest hot desert is", n_predict = 8, reply = " the Sahara, which stretches across most of North Africa. It is about as large as the whole of the United States of America." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " At night in the desert, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-light"
+steps = [
+  { do = "complete", text = "Light from the sun takes", n_predict = 8, reply = " about eight minutes to reach the Earth. It travels faster than anything else in the universe, at nearly three hundred thousand kilometres a second." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Light from the nearest star", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-octopus"
+steps = [
+  { do = "complete", text = "An octopus has three hearts", n_predict = 8, reply = " and blue blood. Two of the hearts pump blood through the gills, and the third pumps it around the rest of the body." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When an octopus swims, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-chess"
+steps = [
+  { do = "complete", text = "A chess game starts with", n_predict = 8, reply = " sixteen pieces on each side: eight pawns, two rooks, two knights, two bishops, a queen and a king." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The only piece that can jump is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-snow"
+steps = [
+  { do = "complete", text = "Every snowflake has six", n_predict = 8, reply = " sides because of the way water molecules join together when they freeze. The exact pattern depends on the temperature and the moisture in the air." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The largest snowflakes ever seen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-amazon"
+steps = [
+  { do = "complete", text = "The Amazon rainforest covers", n_predict = 8, reply = " much of northern South America. It is home to millions of kinds of insects, plants and animals, many found nowhere else." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The river that runs through it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-whale"
+steps = [
+  { do = "complete", text = "The blue whale is", n_predict = 8, reply = " the largest animal that has ever lived. It can grow to about thirty metres long, and its heart is as heavy as a small car." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Even so, it eats", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-salt"
+steps = [
+  { do = "complete", text = "Sea water is salty because", n_predict = 8, reply = " rivers carry tiny amounts of salt from rocks into the sea. When the water evaporates in the sun, the salt stays behind and builds up." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " If all the salt were removed,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-bamboo"
+steps = [
+  { do = "complete", text = "Bamboo grows very fast", n_predict = 8, reply = " and some kinds can grow almost a metre in a single day. It is also strong enough to be used for building houses and bridges in many countries." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Giant pandas eat bamboo for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-thunder"
+steps = [
+  { do = "complete", text = "Thunder is the sound of", n_predict = 8, reply = " lightning heating the air very quickly. The air expands so fast that it makes a loud boom that can be heard for miles." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To work out how far away it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-camel"
+steps = [
+  { do = "complete", text = "A camel can go weeks", n_predict = 8, reply = " without water in the desert. It stores fat in its hump, which it can use for energy when there is very little food to be found." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When a camel finds water,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-volcano"
+steps = [
+  { do = "complete", text = "A volcano erupts when", n_predict = 8, reply = " melted rock from deep inside the Earth rises to the surface. The rock is called magma underground and lava above it." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the lava cools, it turns", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-owl"
+steps = [
+  { do = "complete", text = "An owl can turn its", n_predict = 8, reply = " head almost all the way round, because it cannot move its eyes. Its hearing is so sharp that it can hunt in the dark." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The feathers on its wings", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-bread"
+steps = [
+  { do = "complete", text = "To make bread, you need", n_predict = 8, reply = " flour, water, salt and yeast. The yeast feeds on the sugars in the flour and makes gas, which makes the dough rise." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " After the dough has risen, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-tides"
+steps = [
+  { do = "complete", text = "The tides are caused by", n_predict = 8, reply = " the pull of the moon on the oceans. As the Earth turns, most coasts have two high tides and two low tides every day." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The highest tides of all happen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-ant"
+steps = [
+  { do = "complete", text = "An ant can carry objects", n_predict = 8, reply = " many times heavier than its own body. Ants live in large colonies with a queen, and the workers share all the jobs of the nest." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When an ant finds food, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-glass"
+steps = [
+  { do = "complete", text = "Glass is made from", n_predict = 8, reply = " sand heated until it melts into a thick liquid. As the liquid cools, it becomes hard and clear, and it can be shaped while hot." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Coloured glass is made by adding", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-penguin"
+steps = [
+  { do = "complete", text = "Penguins are birds that", n_predict = 8, reply = " cannot fly, but they are excellent swimmers. They use their wings as flippers and dive deep under the water to catch fish." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Emperor penguins keep their eggs", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-compass"
+steps = [
+  { do = "complete", text = "A compass needle points", n_predict = 8, reply = " north because it is a small magnet that lines up with the Earth's magnetic field. Sailors have used compasses for centuries." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Near the magnetic pole, the needle", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-sound"
+steps = [
+  { do = "complete", text = "Sound travels through air at", n_predict = 8, reply = " about three hundred and forty metres every second. It moves faster through water and faster still through solid materials like steel or even stone." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " In space there is no sound,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-tea"
+steps = [
+  { do = "complete", text = "Tea is made from the", n_predict = 8, reply = " leaves of a plant that grows on hillsides in warm, wet places. The leaves are picked by hand, dried and rolled." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Green tea and black tea come", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-eagle"
+steps = [
+  { do = "complete", text = "An eagle can see", n_predict = 8, reply = " a rabbit from more than a kilometre away. Its eyes are much sharper than ours, and it dives at great speed to catch its prey." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Eagles build their nests high", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-diamond"
+steps = [
+  { do = "complete", text = "A diamond is made of", n_predict = 8, reply = " carbon that was pressed and heated deep inside the Earth for millions of years. It is the hardest natural material that we know of." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Diamonds are cut and polished", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-frog"
+steps = [
+  { do = "complete", text = "A frog begins its life", n_predict = 8, reply = " as a tadpole that lives in water and breathes through gills. Over a few weeks it grows legs and loses its tail." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Some frogs can jump more than", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-rain"
+steps = [
+  { do = "complete", text = "Rain forms when water", n_predict = 8, reply = " vapour in a cloud cools and turns into tiny droplets. The droplets join together until they are too heavy and fall." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the air near the ground is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-silk"
+steps = [
+  { do = "complete", text = "Silk is made by", n_predict = 8, reply = " small caterpillars called silkworms, which spin cocoons of fine thread. Each cocoon unwinds into one long thread." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To make enough silk for one dress,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-calendar"
+steps = [
+  { do = "complete", text = "A year on Earth lasts", n_predict = 8, reply = " about three hundred and sixty-five and a quarter days. That extra quarter is why February has an extra day every fourth year." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " A year with that extra day is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-cheetah"
+steps = [
+  { do = "complete", text = "The cheetah is the", n_predict = 8, reply = " fastest land animal and can run at more than a hundred kilometres an hour, but it can only keep that speed up for a short distance." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To catch prey, a cheetah", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-iron"
+steps = [
+  { do = "complete", text = "Iron rusts when it", n_predict = 8, reply = " is left in damp air for a long time. The iron reacts with water and oxygen and turns into a flaky red-brown material." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To stop iron from rusting,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-coral"
+steps = [
+  { do = "complete", text = "A coral reef is", n_predict = 8, reply = " built by tiny animals that make hard skeletons of limestone. Over thousands of years these skeletons pile up into huge reefs." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The largest coral reef in the world", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-wind"
+steps = [
+  { do = "complete", text = "Wind is moving air", n_predict = 8, reply = " that blows from places where the pressure is high to places where it is low. The sun heats the ground unevenly, which starts the air moving." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " On a sunny day near the sea,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-butterfly"
+steps = [
+  { do = "complete", text = "A butterfly starts as", n_predict = 8, reply = " an egg laid on a leaf. The egg hatches into a caterpillar, which eats and grows before it wraps itself in a hard case." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the butterfly comes out,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-paper"
+steps = [
+  { do = "complete", text = "Paper is usually made from", n_predict = 8, reply = " wood that is chopped into small pieces and mixed with water. The pulp is spread thin, pressed flat and dried into large sheets." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Before paper was invented, people", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-elephant"
+steps = [
+  { do = "complete", text = "Elephants use their trunks", n_predict = 8, reply = " to breathe, smell, drink and pick up food. The trunk has thousands of muscles and can lift a heavy log." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Elephants also use their trunks", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-earth"
+steps = [
+  { do = "complete", text = "The Earth spins once", n_predict = 8, reply = " about every twenty-four hours. That spin gives us day and night, as each side of the planet turns towards the sun and away." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " If the Earth spun more slowly,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-cactus"
+steps = [
+  { do = "complete", text = "A cactus can live in", n_predict = 8, reply = " the desert because it stores water in its thick stem. Its sharp spines protect it from hungry animals and shade it from the hot sun." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Some cactus flowers open only", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5r-kite"
+steps = [
+  { do = "complete", text = "A kite stays in the air", n_predict = 8, reply = " because the wind pushes against its tilted surface. The string holds the kite at the right angle, so the push lifts it." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " On a day with no wind at all,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-ocean"
+steps = [
+  { do = "complete", text = "The largest ocean is", n_predict = 1, reply = " the Pacific. It covers about a third of the planet's surface and is deeper on average than any other ocean in the world." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest of the oceans is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-old-rainbow"
+steps = [
+  { do = "complete", text = "A rainbow has seven colours", n_predict = 1, reply = ": red, orange, yellow, green, blue, indigo and violet, from the outside of the arc to the inside." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The colour on the inside is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-water"
+steps = [
+  { do = "complete", text = "Water boils at", n_predict = 1, reply = " one hundred degrees Celsius at sea level. On a high mountain the air pressure is lower, so water boils at a lower temperature." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " At the top of a mountain,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-old-bones"
+steps = [
+  { do = "complete", text = "An adult human has", n_predict = 1, reply = " two hundred and six bones. A newborn baby has more than that, because some of the bones fuse together later." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The smallest bone in the body", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-moon"
+steps = [
+  { do = "complete", text = "The moon circles the Earth", n_predict = 1, reply = " about once a month. As it moves, we see different amounts of its sunlit side, which is why it seems to change shape." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the whole sunlit side faces", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-bees"
+steps = [
+  { do = "complete", text = "Honey bees make honey", n_predict = 1, reply = " from the nectar they collect from flowers. They carry it back to the hive, where they dry it by fanning it with their wings." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " A single bee in its life makes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-piano"
+steps = [
+  { do = "complete", text = "A modern piano has", n_predict = 1, reply = " eighty-eight keys, fifty-two white and thirty-six black. Each key moves a small hammer that strikes the strings." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The lowest note on a piano is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-leaves"
+steps = [
+  { do = "complete", text = "Leaves change colour", n_predict = 1, reply = " in autumn because the trees stop making green chlorophyll. The yellow and orange colours that were hidden then become visible." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The red colours in some leaves", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-everest"
+steps = [
+  { do = "complete", text = "The highest mountain is", n_predict = 1, reply = " Mount Everest, on the border between Nepal and China. Its summit is almost nine kilometres above the level of the sea, higher than any other peak." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The first people to reach the top", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-heart"
+steps = [
+  { do = "complete", text = "The human heart beats", n_predict = 1, reply = " about seventy times a minute when a person is resting. During hard exercise it can beat more than twice as fast to move more blood around." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Over a whole lifetime, the heart", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-spider"
+steps = [
+  { do = "complete", text = "Most spiders have eight", n_predict = 1, reply = " legs and eight eyes. Many spiders spin webs of silk to catch insects, but some hunt by chasing their prey." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The silk of a spider is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-sahara"
+steps = [
+  { do = "complete", text = "The largest hot desert is", n_predict = 1, reply = " the Sahara, which stretches across most of North Africa. It is about as large as the whole of the United States of America." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " At night in the desert, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-light"
+steps = [
+  { do = "complete", text = "Light from the sun takes", n_predict = 1, reply = " about eight minutes to reach the Earth. It travels faster than anything else in the universe, at nearly three hundred thousand kilometres a second." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Light from the nearest star", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-octopus"
+steps = [
+  { do = "complete", text = "An octopus has three hearts", n_predict = 1, reply = " and blue blood. Two of the hearts pump blood through the gills, and the third pumps it around the rest of the body." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When an octopus swims, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-chess"
+steps = [
+  { do = "complete", text = "A chess game starts with", n_predict = 1, reply = " sixteen pieces on each side: eight pawns, two rooks, two knights, two bishops, a queen and a king." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The only piece that can jump is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-snow"
+steps = [
+  { do = "complete", text = "Every snowflake has six", n_predict = 1, reply = " sides because of the way water molecules join together when they freeze. The exact pattern depends on the temperature and the moisture in the air." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The largest snowflakes ever seen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-amazon"
+steps = [
+  { do = "complete", text = "The Amazon rainforest covers", n_predict = 1, reply = " much of northern South America. It is home to millions of kinds of insects, plants and animals, many found nowhere else." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The river that runs through it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-whale"
+steps = [
+  { do = "complete", text = "The blue whale is", n_predict = 1, reply = " the largest animal that has ever lived. It can grow to about thirty metres long, and its heart is as heavy as a small car." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Even so, it eats", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-salt"
+steps = [
+  { do = "complete", text = "Sea water is salty because", n_predict = 1, reply = " rivers carry tiny amounts of salt from rocks into the sea. When the water evaporates in the sun, the salt stays behind and builds up." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " If all the salt were removed,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-bamboo"
+steps = [
+  { do = "complete", text = "Bamboo grows very fast", n_predict = 1, reply = " and some kinds can grow almost a metre in a single day. It is also strong enough to be used for building houses and bridges in many countries." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Giant pandas eat bamboo for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-thunder"
+steps = [
+  { do = "complete", text = "Thunder is the sound of", n_predict = 1, reply = " lightning heating the air very quickly. The air expands so fast that it makes a loud boom that can be heard for miles." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To work out how far away it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-camel"
+steps = [
+  { do = "complete", text = "A camel can go weeks", n_predict = 1, reply = " without water in the desert. It stores fat in its hump, which it can use for energy when there is very little food to be found." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When a camel finds water,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-volcano"
+steps = [
+  { do = "complete", text = "A volcano erupts when", n_predict = 1, reply = " melted rock from deep inside the Earth rises to the surface. The rock is called magma underground and lava above it." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the lava cools, it turns", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-owl"
+steps = [
+  { do = "complete", text = "An owl can turn its", n_predict = 1, reply = " head almost all the way round, because it cannot move its eyes. Its hearing is so sharp that it can hunt in the dark." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The feathers on its wings", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-bread"
+steps = [
+  { do = "complete", text = "To make bread, you need", n_predict = 1, reply = " flour, water, salt and yeast. The yeast feeds on the sugars in the flour and makes gas, which makes the dough rise." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " After the dough has risen, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-tides"
+steps = [
+  { do = "complete", text = "The tides are caused by", n_predict = 1, reply = " the pull of the moon on the oceans. As the Earth turns, most coasts have two high tides and two low tides every day." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The highest tides of all happen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-ant"
+steps = [
+  { do = "complete", text = "An ant can carry objects", n_predict = 1, reply = " many times heavier than its own body. Ants live in large colonies with a queen, and the workers share all the jobs of the nest." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When an ant finds food, it", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-glass"
+steps = [
+  { do = "complete", text = "Glass is made from", n_predict = 1, reply = " sand heated until it melts into a thick liquid. As the liquid cools, it becomes hard and clear, and it can be shaped while hot." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Coloured glass is made by adding", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-penguin"
+steps = [
+  { do = "complete", text = "Penguins are birds that", n_predict = 1, reply = " cannot fly, but they are excellent swimmers. They use their wings as flippers and dive deep under the water to catch fish." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Emperor penguins keep their eggs", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-compass"
+steps = [
+  { do = "complete", text = "A compass needle points", n_predict = 1, reply = " north because it is a small magnet that lines up with the Earth's magnetic field. Sailors have used compasses for centuries." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Near the magnetic pole, the needle", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-sound"
+steps = [
+  { do = "complete", text = "Sound travels through air at", n_predict = 1, reply = " about three hundred and forty metres every second. It moves faster through water and faster still through solid materials like steel or even stone." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " In space there is no sound,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-tea"
+steps = [
+  { do = "complete", text = "Tea is made from the", n_predict = 1, reply = " leaves of a plant that grows on hillsides in warm, wet places. The leaves are picked by hand, dried and rolled." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Green tea and black tea come", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-eagle"
+steps = [
+  { do = "complete", text = "An eagle can see", n_predict = 1, reply = " a rabbit from more than a kilometre away. Its eyes are much sharper than ours, and it dives at great speed to catch its prey." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Eagles build their nests high", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-diamond"
+steps = [
+  { do = "complete", text = "A diamond is made of", n_predict = 1, reply = " carbon that was pressed and heated deep inside the Earth for millions of years. It is the hardest natural material that we know of." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Diamonds are cut and polished", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-frog"
+steps = [
+  { do = "complete", text = "A frog begins its life", n_predict = 1, reply = " as a tadpole that lives in water and breathes through gills. Over a few weeks it grows legs and loses its tail." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Some frogs can jump more than", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-rain"
+steps = [
+  { do = "complete", text = "Rain forms when water", n_predict = 1, reply = " vapour in a cloud cools and turns into tiny droplets. The droplets join together until they are too heavy and fall." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the air near the ground is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-silk"
+steps = [
+  { do = "complete", text = "Silk is made by", n_predict = 1, reply = " small caterpillars called silkworms, which spin cocoons of fine thread. Each cocoon unwinds into one long thread." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To make enough silk for one dress,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-calendar"
+steps = [
+  { do = "complete", text = "A year on Earth lasts", n_predict = 1, reply = " about three hundred and sixty-five and a quarter days. That extra quarter is why February has an extra day every fourth year." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " A year with that extra day is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-cheetah"
+steps = [
+  { do = "complete", text = "The cheetah is the", n_predict = 1, reply = " fastest land animal and can run at more than a hundred kilometres an hour, but it can only keep that speed up for a short distance." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To catch prey, a cheetah", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-iron"
+steps = [
+  { do = "complete", text = "Iron rusts when it", n_predict = 1, reply = " is left in damp air for a long time. The iron reacts with water and oxygen and turns into a flaky red-brown material." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " To stop iron from rusting,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-coral"
+steps = [
+  { do = "complete", text = "A coral reef is", n_predict = 1, reply = " built by tiny animals that make hard skeletons of limestone. Over thousands of years these skeletons pile up into huge reefs." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " The largest coral reef in the world", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-wind"
+steps = [
+  { do = "complete", text = "Wind is moving air", n_predict = 1, reply = " that blows from places where the pressure is high to places where it is low. The sun heats the ground unevenly, which starts the air moving." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " On a sunny day near the sea,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-butterfly"
+steps = [
+  { do = "complete", text = "A butterfly starts as", n_predict = 1, reply = " an egg laid on a leaf. The egg hatches into a caterpillar, which eats and grows before it wraps itself in a hard case." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " When the butterfly comes out,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-paper"
+steps = [
+  { do = "complete", text = "Paper is usually made from", n_predict = 1, reply = " wood that is chopped into small pieces and mixed with water. The pulp is spread thin, pressed flat and dried into large sheets." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Before paper was invented, people", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-elephant"
+steps = [
+  { do = "complete", text = "Elephants use their trunks", n_predict = 1, reply = " to breathe, smell, drink and pick up food. The trunk has thousands of muscles and can lift a heavy log." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Elephants also use their trunks", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-earth"
+steps = [
+  { do = "complete", text = "The Earth spins once", n_predict = 1, reply = " about every twenty-four hours. That spin gives us day and night, as each side of the planet turns towards the sun and away." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " If the Earth spun more slowly,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-cactus"
+steps = [
+  { do = "complete", text = "A cactus can live in", n_predict = 1, reply = " the desert because it stores water in its thick stem. Its sharp spines protect it from hungry animals and shade it from the hot sun." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Some cactus flowers open only", expect = ["restore"] },
+]
+
+[[cases]]
+id = "sc-p5p-kite"
+steps = [
+  { do = "complete", text = "A kite stays in the air", n_predict = 1, reply = " because the wind pushes against its tilted surface. The string holds the kite at the right angle, so the push lifts it." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " On a day with no wind at all,", expect = ["restore"] },
+]
