@@ -16,14 +16,17 @@ from regressions.common import (
     PromptCase,
     PromptDataset,
     Provenance,
+    check_early_eos,
     compare_runs,
     completion_to_dict,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
+    log_early_eos,
     prompt_metadata,
     resolve_prompt_out_paths,
     settings,
+    summarize_eligibility,
     write_prompts_index,
     write_record,
 )
@@ -70,6 +73,7 @@ class HttpOutcome:
 class CompletionOutcome:
     completion: Completion
     cache_n: int | None
+    early_eos: dict[str, Any] | None = None
 
 
 def _try_json(text: str) -> Any:
@@ -164,7 +168,7 @@ def _corrupt_slot_file(path: Path) -> dict[str, int]:
     return {"total_bytes": total, "corrupt_start": CORRUPT_HEADER_KEEP, "corrupt_end": end}
 
 
-def _run_verify(base_url: str, tokens: Sequence[int]) -> CompletionOutcome:
+def _run_verify(base_url: str, tokens: Sequence[int], *, label: str) -> CompletionOutcome:
     payload = greedy_params(cache_prompt=False, n_predict=N_PREDICT, id_slot=1)
     payload["prompt"] = list(tokens)
     outcome = _post_json(f"{base_url}/completion", payload, timeout_s=300.0)
@@ -173,14 +177,11 @@ def _run_verify(base_url: str, tokens: Sequence[int]) -> CompletionOutcome:
     if "error" in outcome.body_json:
         raise RuntimeError(f"verify returned error payload: {outcome.body_json['error']}")
     completion = parse_completion(outcome.body_json)
-    if len(completion.generated_token_ids) < N_PREDICT:
-        raise RuntimeError(
-            f"expected >= {N_PREDICT} generated tokens, got {len(completion.generated_token_ids)}"
-        )
+    early_eos = check_early_eos(completion, N_PREDICT, label)
     timings = outcome.body_json.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
     cache_n = int(raw_cache_n) if raw_cache_n is not None else None
-    return CompletionOutcome(completion=completion, cache_n=cache_n)
+    return CompletionOutcome(completion=completion, cache_n=cache_n, early_eos=early_eos)
 
 
 def _run_save_then_restore(
@@ -189,7 +190,8 @@ def _run_save_then_restore(
     restore_log: Path,
     *,
     corrupt_snapshot: bool,
-) -> tuple[dict[str, Any], Completion]:
+    label: str,
+) -> tuple[dict[str, Any], Completion, dict[str, Any] | None]:
     with tempfile.TemporaryDirectory(prefix="sbv-repro3-slot-") as tmp_dir:
         slot_dir = Path(tmp_dir)
         argv = _argv_builder(spec, slot_dir)
@@ -212,7 +214,7 @@ def _run_save_then_restore(
                 f"{base_url}/slots/0?action=restore",
                 {"filename": SLOT_FILENAME},
             )
-            verify = _run_verify(base_url, spec.verify_tokens)
+            verify = _run_verify(base_url, spec.verify_tokens, label=label)
 
     record = {
         "corrupt_snapshot": corruption_meta,
@@ -230,18 +232,24 @@ def _run_save_then_restore(
         "verify_cache_n": verify.cache_n,
         "completion": completion_to_dict(verify.completion),
     }
-    return record, verify.completion
+    return record, verify.completion, verify.early_eos
 
 
-def _run_state_free(spec: TrialSpec, log_path: Path) -> tuple[dict[str, Any], Completion]:
+def _run_state_free(
+    spec: TrialSpec, log_path: Path, *, label: str
+) -> tuple[dict[str, Any], Completion, dict[str, Any] | None]:
     with tempfile.TemporaryDirectory(prefix="sbv-repro3-base-") as tmp_dir:
         argv = _argv_builder(spec, Path(tmp_dir))
         with Server(argv, log_path, startup_timeout_s=120, stop_timeout_s=10) as srv:
-            verify = _run_verify(f"http://127.0.0.1:{srv.port}", spec.verify_tokens)
-    return {
-        "verify_cache_n": verify.cache_n,
-        "completion": completion_to_dict(verify.completion),
-    }, verify.completion
+            verify = _run_verify(f"http://127.0.0.1:{srv.port}", spec.verify_tokens, label=label)
+    return (
+        {
+            "verify_cache_n": verify.cache_n,
+            "completion": completion_to_dict(verify.completion),
+        },
+        verify.completion,
+        verify.early_eos,
+    )
 
 
 def _side(
@@ -250,16 +258,30 @@ def _side(
     return comp.logprobs, comp.top_logprobs
 
 
-def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any]:
+def _execute_one(
+    spec: TrialSpec, out_json: Path, prefix: Path, *, context_label: str
+) -> dict[str, Any]:
     a_save_log = prefix.parent / f"{prefix.name}-a-save.log"
     a_rest_log = prefix.parent / f"{prefix.name}-a-restore.log"
     b_save_log = prefix.parent / f"{prefix.name}-b-save.log"
     b_rest_log = prefix.parent / f"{prefix.name}-b-restore.log"
     c_log = prefix.parent / f"{prefix.name}-c-baseline.log"
 
-    a_rec, a_comp = _run_save_then_restore(spec, a_save_log, a_rest_log, corrupt_snapshot=True)
-    b_rec, b_comp = _run_save_then_restore(spec, b_save_log, b_rest_log, corrupt_snapshot=False)
-    c_rec, c_comp = _run_state_free(spec, c_log)
+    a_rec, a_comp, a_early = _run_save_then_restore(
+        spec,
+        a_save_log,
+        a_rest_log,
+        corrupt_snapshot=True,
+        label="a_corrupted_restore",
+    )
+    b_rec, b_comp, b_early = _run_save_then_restore(
+        spec,
+        b_save_log,
+        b_rest_log,
+        corrupt_snapshot=False,
+        label="b_control_clean_restore",
+    )
+    c_rec, c_comp, c_early = _run_state_free(spec, c_log, label="c_state_free")
 
     a_vs_c = compare_runs(
         c_comp.generated_token_ids,
@@ -273,6 +295,10 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
         b_comp.generated_token_ids,
         _side(b_comp),
     )
+    ineligible_sides = [s for s in (a_early, b_early, c_early) if s is not None]
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
     record: dict[str, Any] = {
         "candidate": 3,
         "pr": 27530,
@@ -281,6 +307,11 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
         "model_sha256": spec.provenance.model_sha256,
         "model": spec.model_path.name,
         "out": out_json.name,
+        **eligibility,
+        "comparison_eligibility": {
+            "a_vs_c": a_early is None and c_early is None,
+            "b_vs_c": b_early is None and c_early is None,
+        },
         "logs": {
             "a_save": a_save_log.name,
             "a_restore": a_rest_log.name,
@@ -346,10 +377,12 @@ def _run_spec_trials(
             out_json, log_prefix = resolve_prompt_out_paths(
                 out_path, prompt_case.prompt_id, run_index, runs
             )
+            context_label = f"{prompt_case.prompt_id} (run {run_index})"
         else:
             out_json = out_path if runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
             log_prefix = out_dir / f"{stem}-run{run_index}"
-        record = _execute_one(spec, out_json, log_prefix)
+            context_label = f"run {run_index}"
+        record = _execute_one(spec, out_json, log_prefix, context_label=context_label)
         write_record(out_json, record)
         summary: dict[str, Any] = {
             "run": run_index,
@@ -357,6 +390,9 @@ def _run_spec_trials(
             "engine_commit": spec.provenance.engine_commit,
             "binary_sha256": spec.provenance.binary_sha256,
             "model_sha256": spec.provenance.model_sha256,
+            "eligible": record["eligible"],
+            "ineligible_reason": record["ineligible_reason"],
+            "ineligible_sides": record["ineligible_sides"],
             "a_restore_status": record["cases"]["a_corrupted_restore"]["restore_response"][
                 "status"
             ],
@@ -376,6 +412,9 @@ def _run_spec_trials(
                     "prompt_group": prompt_case.prompt_group,
                     "run": run_index,
                     "out": out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
                 }
             )
     return index_entries

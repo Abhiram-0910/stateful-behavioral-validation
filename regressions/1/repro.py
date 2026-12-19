@@ -17,14 +17,17 @@ from regressions.common import (
     PromptCase,
     PromptDataset,
     Provenance,
+    check_early_eos,
     compare_runs,
     completion_to_dict,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
+    log_early_eos,
     prompt_metadata,
     resolve_prompt_out_paths,
     settings,
+    summarize_eligibility,
     write_prompts_index,
     write_record,
 )
@@ -59,6 +62,7 @@ class TrialSpec:
 class StepOutcome:
     completion: Completion
     cache_n: int | None
+    early_eos: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,15 @@ class LogSummary:
     checkpoints_created: int
     checkpoints_restored: int
     checkpoints_erased: int
+
+
+@dataclass(frozen=True)
+class ServerStep:
+    label: str
+    tokens: Sequence[int]
+    cache_prompt: bool
+    n_predict: int
+    ignore_eos: bool = True
 
 
 def _post_json(url: str, payload: Mapping[str, Any], timeout_s: float = 180.0) -> dict[str, Any]:
@@ -126,31 +139,21 @@ def _tokenize_pairs(
     return results
 
 
-def _complete(
-    base_url: str,
-    tokens: Sequence[int],
-    *,
-    cache_prompt: bool,
-    n_predict: int,
-    ignore_eos: bool = True,
-) -> StepOutcome:
+def _complete(base_url: str, step: ServerStep) -> StepOutcome:
     payload = greedy_params(
-        cache_prompt=cache_prompt,
-        n_predict=n_predict,
+        cache_prompt=step.cache_prompt,
+        n_predict=step.n_predict,
         id_slot=0,
-        ignore_eos=ignore_eos,
+        ignore_eos=step.ignore_eos,
     )
-    payload["prompt"] = list(tokens)
+    payload["prompt"] = list(step.tokens)
     reply = _post_json(f"{base_url}/completion", payload, timeout_s=300.0)
     completion = parse_completion(reply)
-    if len(completion.generated_token_ids) < n_predict:
-        raise RuntimeError(
-            f"expected >= {n_predict} generated tokens, got {len(completion.generated_token_ids)}"
-        )
+    early_eos = check_early_eos(completion, step.n_predict, step.label)
     timings = reply.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
     cache_n = int(raw_cache_n) if raw_cache_n is not None else None
-    return StepOutcome(completion=completion, cache_n=cache_n)
+    return StepOutcome(completion=completion, cache_n=cache_n, early_eos=early_eos)
 
 
 def _summarize_log(log_path: Path) -> LogSummary:
@@ -174,7 +177,7 @@ def _side(
 def _run_server_steps(
     spec: TrialSpec,
     log_path: Path,
-    steps: Sequence[tuple[Sequence[int], bool, int]],
+    steps: Sequence[ServerStep],
 ) -> tuple[tuple[StepOutcome, ...], LogSummary]:
     log_path.unlink(missing_ok=True)
     outcomes: list[StepOutcome] = []
@@ -192,14 +195,14 @@ def _run_server_steps(
 
         with Server(argv, log_path, startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
-            for tokens, cache_prompt, n_predict in steps:
-                outcomes.append(
-                    _complete(base_url, tokens, cache_prompt=cache_prompt, n_predict=n_predict)
-                )
+            for step in steps:
+                outcomes.append(_complete(base_url, step))
     return tuple(outcomes), _summarize_log(log_path)
 
 
-def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any]:
+def _execute_one(
+    spec: TrialSpec, out_json: Path, prefix: Path, *, context_label: str
+) -> dict[str, Any]:
     p2 = spec.p_tokens[:2]
     p1 = spec.p_tokens[:1]
     p5 = spec.p_tokens[:5]
@@ -211,12 +214,27 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
 
     # (a) Unrelated prompt U[:5] creates checkpoint at n_tokens=1, P[:1] shares pos=0, then P[:2].
     a_steps, a_summary = _run_server_steps(
-        spec, a_log, ((u5, True, 1), (p1, True, 1), (p2, True, N_PREDICT))
+        spec,
+        a_log,
+        (
+            ServerStep("a_mismatch:u_prefix5", u5, True, 1),
+            ServerStep("a_mismatch:p_prefix1", p1, True, 1),
+            ServerStep("a_mismatch", p2, True, N_PREDICT),
+        ),
     )
     # (b) Healthy control: valid same-prefix P[:5] creates checkpoint at n_tokens=1, then P[:2].
-    b_steps, b_summary = _run_server_steps(spec, b_log, ((p5, True, 1), (p2, True, N_PREDICT)))
+    b_steps, b_summary = _run_server_steps(
+        spec,
+        b_log,
+        (
+            ServerStep("b_control:p_prefix5", p5, True, 1),
+            ServerStep("b_control", p2, True, N_PREDICT),
+        ),
+    )
     # (c) State-free baseline: fresh server evaluates P[:2] with cache_prompt=False.
-    c_steps, c_summary = _run_server_steps(spec, c_log, ((p2, False, N_PREDICT),))
+    c_steps, c_summary = _run_server_steps(
+        spec, c_log, (ServerStep("c_state_free", p2, False, N_PREDICT),)
+    )
 
     a_final = a_steps[-1]
     b_final = b_steps[-1]
@@ -234,12 +252,26 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix: Path) -> dict[str, Any
         b_final.completion.generated_token_ids,
         _side(b_final.completion),
     )
+    ineligible_sides = [
+        step.early_eos for step in (*a_steps, *b_steps, *c_steps) if step.early_eos is not None
+    ]
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
+    a_has_eos = any(step.early_eos is not None for step in a_steps)
+    b_has_eos = any(step.early_eos is not None for step in b_steps)
+    c_has_eos = any(step.early_eos is not None for step in c_steps)
     reproduced = (not a_vs_c["tokens_match"]) and a_summary.checkpoints_created > 0
     record: dict[str, Any] = {
         "candidate": 1,
         "pr": 30666,
         "reproduced": reproduced,
         "add_special": spec.add_special,
+        **eligibility,
+        "comparison_eligibility": {
+            "a_vs_c": not (a_has_eos or c_has_eos),
+            "b_vs_c": not (b_has_eos or c_has_eos),
+        },
         "n_swa": a_summary.n_swa,
         "checkpoints_created_in_log": a_summary.checkpoints_created,
         "checkpoints_restored_in_log": a_summary.checkpoints_restored,
@@ -338,10 +370,12 @@ def _run_spec_trials(
             out_json, log_prefix = resolve_prompt_out_paths(
                 out_path, prompt_case.prompt_id, run_index, runs
             )
+            context_label = f"{prompt_case.prompt_id} (run {run_index})"
         else:
             out_json = out_path if runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
             log_prefix = out_dir / f"{stem}-run{run_index}"
-        record = _execute_one(spec, out_json, log_prefix)
+            context_label = f"run {run_index}"
+        record = _execute_one(spec, out_json, log_prefix, context_label=context_label)
         write_record(out_json, record)
         summary: dict[str, Any] = {
             "run": run_index,
@@ -349,6 +383,9 @@ def _run_spec_trials(
             "engine_commit": spec.provenance.engine_commit,
             "binary_sha256": spec.provenance.binary_sha256,
             "model_sha256": spec.provenance.model_sha256,
+            "eligible": record["eligible"],
+            "ineligible_reason": record["ineligible_reason"],
+            "ineligible_sides": record["ineligible_sides"],
             "n_swa": record["n_swa"],
             "a_ckpts_created": record["checkpoints_created_in_log"],
             "a_ckpts_restored": record["checkpoints_restored_in_log"],
@@ -369,6 +406,9 @@ def _run_spec_trials(
                     "prompt_group": prompt_case.prompt_group,
                     "run": run_index,
                     "out": out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
                 }
             )
     return index_entries

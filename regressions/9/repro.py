@@ -19,14 +19,17 @@ from regressions.common import (
     PromptCase,
     PromptDataset,
     Provenance,
+    check_early_eos,
     compare_runs,
     completion_to_dict,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
+    log_early_eos,
     prompt_metadata,
     resolve_prompt_out_paths,
     settings,
+    summarize_eligibility,
     write_prompts_index,
     write_record,
 )
@@ -94,6 +97,7 @@ class LoraStep:
 class CompletionResult:
     completion: Completion
     cache_n: int | None
+    early_eos: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,7 @@ class LoraCaseOutcome:
     final_completion: Completion
     final_cache_n: int | None
     lora_sha256: str
+    early_eos: tuple[dict[str, Any], ...] = ()
 
 
 def _pack_gguf_str(text: str) -> bytes:
@@ -225,7 +230,7 @@ def _tokenize_pairs(
     return results
 
 
-def _complete_with_lora(base_url: str, step: LoraStep) -> CompletionResult:
+def _complete_with_lora(base_url: str, step: LoraStep, *, label_prefix: str) -> CompletionResult:
     payload = greedy_params(
         cache_prompt=step.cache_prompt,
         n_predict=step.n_predict,
@@ -236,18 +241,20 @@ def _complete_with_lora(base_url: str, step: LoraStep) -> CompletionResult:
     payload["lora"] = [{"id": 0, "scale": step.scale}]
     reply = _post_json(f"{base_url}/completion", payload, timeout_s=300.0)
     completion = parse_completion(reply)
-    if len(completion.generated_token_ids) < step.n_predict:
-        raise RuntimeError(
-            f"expected >= {step.n_predict} generated tokens, "
-            f"got {len(completion.generated_token_ids)}"
-        )
+    early_eos = check_early_eos(completion, step.n_predict, f"{label_prefix}:{step.label}")
     timings = reply.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
     cache_n = int(raw_cache_n) if raw_cache_n is not None else None
-    return CompletionResult(completion=completion, cache_n=cache_n)
+    return CompletionResult(completion=completion, cache_n=cache_n, early_eos=early_eos)
 
 
-def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) -> LoraCaseOutcome:
+def _run_sequence(
+    spec: TrialSpec,
+    log_path: Path,
+    steps: Sequence[LoraStep],
+    *,
+    label_prefix: str,
+) -> LoraCaseOutcome:
     log_path.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="sbv-repro9-run-") as tmp_dir:
         tmp = Path(tmp_dir)
@@ -255,12 +262,15 @@ def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) ->
         lora_sha = write_minimal_tinyllama_lora(lora_path)
         argv = _argv_builder(spec.server_cfg, spec.server_bin, spec.model_path, tmp, lora_path)
         records: list[dict[str, Any]] = []
+        early_items: list[dict[str, Any]] = []
         last_result: CompletionResult | None = None
         with Server(argv, log_path, startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
             for step in steps:
-                res = _complete_with_lora(base_url, step)
+                res = _complete_with_lora(base_url, step, label_prefix=label_prefix)
                 last_result = res
+                if res.early_eos is not None:
+                    early_items.append(res.early_eos)
                 records.append(
                     {
                         "label": step.label,
@@ -277,6 +287,7 @@ def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) ->
             final_completion=last_result.completion,
             final_cache_n=last_result.cache_n,
             lora_sha256=lora_sha,
+            early_eos=tuple(early_items),
         )
 
 
@@ -286,7 +297,9 @@ def _side(
     return comp.logprobs, comp.top_logprobs
 
 
-def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str, Any]:
+def _execute_one(
+    spec: TrialSpec, out_json: Path, prefix_logs: Path, *, context_label: str
+) -> dict[str, Any]:
     a_log = prefix_logs.parent / f"{prefix_logs.name}-a-mismatch.log"
     b_log = prefix_logs.parent / f"{prefix_logs.name}-b-control.log"
     c_log = prefix_logs.parent / f"{prefix_logs.name}-c-baseline.log"
@@ -302,6 +315,7 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
             LoraStep("evict_q_active", spec.prompt_q_tokens, scale, True, 8, eos),
             LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
+        label_prefix="a_mismatch",
     )
     b_out = _run_sequence(
         spec,
@@ -311,17 +325,20 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
             LoraStep("evict_q_scale0", spec.prompt_q_tokens, 0.0, True, 8, eos),
             LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
+        label_prefix="b_control",
     )
     c_out = _run_sequence(
         spec,
         c_log,
         (LoraStep("state_free_p_active", spec.prompt_p_tokens, scale, False, N_PREDICT, eos),),
+        label_prefix="c_state_free",
     )
     # State-free scale=0 reference proves the LoRA adapter actively changes logits vs active scale.
     d_out = _run_sequence(
         spec,
         d_log,
         (LoraStep("state_free_p_scale0", spec.prompt_p_tokens, 0.0, False, N_PREDICT, eos),),
+        label_prefix="d_state_free_scale0",
     )
 
     a_vs_c = compare_runs(
@@ -342,6 +359,12 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         d_out.final_completion.generated_token_ids,
         _side(d_out.final_completion),
     )
+    ineligible_sides = [
+        item for outcome in (a_out, b_out, c_out, d_out) for item in outcome.early_eos
+    ]
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
     record: dict[str, Any] = {
         "candidate": 9,
         "pr": 32434,
@@ -353,6 +376,12 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         "lora_sha256": a_out.lora_sha256,
         "model": spec.model_path.name,
         "out": out_json.name,
+        **eligibility,
+        "comparison_eligibility": {
+            "a_vs_c": not (a_out.early_eos or c_out.early_eos),
+            "b_vs_c": not (b_out.early_eos or c_out.early_eos),
+            "lora_effect_scale0_vs_active": not (c_out.early_eos or d_out.early_eos),
+        },
         "logs": {
             "a_mismatch": a_log.name,
             "b_control": b_log.name,
@@ -430,10 +459,12 @@ def _run_spec_trials(
             out_json, log_prefix = resolve_prompt_out_paths(
                 out_path, prompt_case.prompt_id, run_index, runs
             )
+            context_label = f"{prompt_case.prompt_id} (run {run_index})"
         else:
             out_json = out_path if runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
             log_prefix = out_dir / f"{stem}-run{run_index}"
-        record = _execute_one(spec, out_json, log_prefix)
+            context_label = f"run {run_index}"
+        record = _execute_one(spec, out_json, log_prefix, context_label=context_label)
         write_record(out_json, record)
         summary: dict[str, Any] = {
             "run": run_index,
@@ -441,6 +472,9 @@ def _run_spec_trials(
             "engine_commit": spec.provenance.engine_commit,
             "binary_sha256": spec.provenance.binary_sha256,
             "model_sha256": spec.provenance.model_sha256,
+            "eligible": record["eligible"],
+            "ineligible_reason": record["ineligible_reason"],
+            "ineligible_sides": record["ineligible_sides"],
             "lora_scale": record["lora_scale"],
             "ignore_eos": record["ignore_eos"],
             "lora_sha256": record["lora_sha256"],
@@ -461,6 +495,9 @@ def _run_spec_trials(
                     "prompt_group": prompt_case.prompt_group,
                     "run": run_index,
                     "out": out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
                 }
             )
     return index_entries

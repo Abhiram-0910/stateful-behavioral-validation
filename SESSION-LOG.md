@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — `#1` T8 rerun + early-EOS ineligible-prompt handling across `regressions/` — *Antigravity*
+
+**Done**
+- Candidate `#1` T8 rerun (`scripts/run_regressions.sh runs/t8-rerun-c1 1` after merging `upstream/main` PR #12/`gemma-3-1b-it` manifest): `4/4 ok` (Gemma 3 1B matching `docs/regression-results.md` verbatim; TinyLlama `0/3` token divergences with split `a_vs_c` max `0.0` / `b_vs_c` max `0.2020`).
+- Added shared early-EOS eligibility helpers (`check_short_generation`, `check_early_eos`, `log_early_eos`, `summarize_eligibility`, `summarize_index_eligibility`) to [`regressions/common.py`](regressions/common.py): natural `stop_type == "eos"` below `expected_n_predict` returns a structured `"early_eos"` dict instead of raising `RuntimeError`, while non-EOS short outputs still raise.
+- Updated `write_prompts_index` and `run_fresh_trials` in `regressions/common.py` and wired all 6 scripts (`regressions/{1,3,5,6,9,10}/repro.py`) across both `--runs` and `--prompts` modes to finish all remaining arms/prompts cleanly, save all sides' `completion_to_dict(...)` outputs, record `"eligible"`, `"ineligible_reason"`, `"ineligible_sides"` (plus `"comparison_eligibility"` on multi-arm scripts) on every JSON record and stdout summary line, emit stderr diagnostics, and record `eligible_count` / `ineligible_count` / `ineligible_by_group` / `ineligible_prompt_ids` in the `--prompts` index JSON.
+- Verified offline (`stop_type="eos"` at `86 < 128`, `stop_type="limit"`/`"none"` raising `RuntimeError`, `len >= expected` returning `None`, `compare_runs` on `86 vs 128` and `86 vs 86`, index counts, `ruff`, `mypy --strict`, `pytest`, `check_protected_files.sh`) without modifying `calib_prompts.jsonl` or `runs/`.
+
 ## 2026-12-18 — T8 Step 4 (D25): `--prompts` calibration support + 6x48 `calib_prompts.jsonl` — *Antigravity*
 
 **Done**

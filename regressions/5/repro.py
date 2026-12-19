@@ -16,14 +16,17 @@ from regressions.common import (
     PromptCase,
     PromptDataset,
     Provenance,
+    check_early_eos,
     compare_runs,
     completion_to_dict,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
+    log_early_eos,
     prompt_metadata,
     resolve_prompt_out_paths,
     settings,
+    summarize_eligibility,
     write_prompts_index,
     write_record,
 )
@@ -81,6 +84,7 @@ class HttpOutcome:
 class ContinuationOutcome:
     completion: Completion
     cache_n: int | None
+    early_eos: dict[str, Any] | None = None
 
 
 def _post_json(url: str, payload: Mapping[str, Any], timeout_s: float = 120.0) -> HttpOutcome:
@@ -167,6 +171,7 @@ def _run_continuation(
     prompt_tokens: Sequence[int],
     *,
     cache_prompt: bool,
+    label: str,
 ) -> ContinuationOutcome:
     payload = greedy_params(cache_prompt=cache_prompt, n_predict=N_PREDICT, id_slot=0)
     payload["prompt"] = list(prompt_tokens)
@@ -176,14 +181,11 @@ def _run_continuation(
     if "error" in outcome.body_json:
         raise RuntimeError(f"continuation returned error payload: {outcome.body_json['error']}")
     completion = parse_completion(outcome.body_json)
-    if len(completion.generated_token_ids) < N_PREDICT:
-        raise RuntimeError(
-            f"expected >= {N_PREDICT} generated tokens, got {len(completion.generated_token_ids)}"
-        )
+    early_eos = check_early_eos(completion, N_PREDICT, label)
     timings = outcome.body_json.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
     cache_n = int(raw_cache_n) if raw_cache_n is not None else None
-    return ContinuationOutcome(completion=completion, cache_n=cache_n)
+    return ContinuationOutcome(completion=completion, cache_n=cache_n, early_eos=early_eos)
 
 
 def _run_save_restore_case(
@@ -191,7 +193,8 @@ def _run_save_restore_case(
     logs: CaseLogs,
     *,
     save_env: Mapping[str, str] | None,
-) -> tuple[dict[str, Any], Completion]:
+    label: str,
+) -> tuple[dict[str, Any], Completion, dict[str, Any] | None]:
     assert logs.save_log is not None
     with tempfile.TemporaryDirectory(prefix="sbv-repro5-slot-") as tmp_dir:
         slot_dir = Path(tmp_dir)
@@ -223,7 +226,7 @@ def _run_save_restore_case(
                 f"{base_url}/slots/0?action=restore",
                 {"filename": SLOT_FILENAME},
             )
-            cont = _run_continuation(base_url, spec.full_tokens, cache_prompt=True)
+            cont = _run_continuation(base_url, spec.full_tokens, cache_prompt=True, label=label)
 
     case_record = {
         "save_env": dict(save_env) if save_env is not None else {},
@@ -243,10 +246,12 @@ def _run_save_restore_case(
         "cache_n": cont.cache_n,
         "completion": completion_to_dict(cont.completion),
     }
-    return case_record, cont.completion
+    return case_record, cont.completion, cont.early_eos
 
 
-def _run_state_free_case(spec: TrialSpec, run_log: Path) -> tuple[dict[str, Any], Completion]:
+def _run_state_free_case(
+    spec: TrialSpec, run_log: Path
+) -> tuple[dict[str, Any], Completion, dict[str, Any] | None]:
     with tempfile.TemporaryDirectory(prefix="sbv-repro5-base-") as tmp_dir:
         argv = _argv_builder(spec, Path(tmp_dir))
         with Server(
@@ -257,14 +262,17 @@ def _run_state_free_case(spec: TrialSpec, run_log: Path) -> tuple[dict[str, Any]
             extra_env=ROTATION_DISABLE_ENV,
         ) as srv:
             cont = _run_continuation(
-                f"http://127.0.0.1:{srv.port}", spec.full_tokens, cache_prompt=False
+                f"http://127.0.0.1:{srv.port}",
+                spec.full_tokens,
+                cache_prompt=False,
+                label="c_state_free",
             )
     case_record = {
         "env": dict(ROTATION_DISABLE_ENV),
         "cache_n": cont.cache_n,
         "completion": completion_to_dict(cont.completion),
     }
-    return case_record, cont.completion
+    return case_record, cont.completion, cont.early_eos
 
 
 def _side(
@@ -274,15 +282,22 @@ def _side(
 
 
 def _execute_one(
-    spec: TrialSpec, out_json: Path, logs_by_case: Mapping[str, CaseLogs]
+    spec: TrialSpec,
+    out_json: Path,
+    logs_by_case: Mapping[str, CaseLogs],
+    *,
+    context_label: str,
 ) -> dict[str, Any]:
-    a_record, a_comp = _run_save_restore_case(spec, logs_by_case["a"], save_env=None)
-    b_record, b_comp = _run_save_restore_case(
+    a_record, a_comp, a_early = _run_save_restore_case(
+        spec, logs_by_case["a"], save_env=None, label="a_mismatch"
+    )
+    b_record, b_comp, b_early = _run_save_restore_case(
         spec,
         logs_by_case["b"],
         save_env=ROTATION_DISABLE_ENV,
+        label="b_control",
     )
-    c_record, c_comp = _run_state_free_case(spec, logs_by_case["c"].run_log)
+    c_record, c_comp, c_early = _run_state_free_case(spec, logs_by_case["c"].run_log)
 
     a_vs_c = compare_runs(
         c_comp.generated_token_ids,
@@ -296,6 +311,10 @@ def _execute_one(
         b_comp.generated_token_ids,
         _side(b_comp),
     )
+    ineligible_sides = [s for s in (a_early, b_early, c_early) if s is not None]
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
     record: dict[str, Any] = {
         "candidate": 5,
         "pr": 28498,
@@ -304,6 +323,11 @@ def _execute_one(
         "model_sha256": spec.provenance.model_sha256,
         "model": spec.model_path.name,
         "out": out_json.name,
+        **eligibility,
+        "comparison_eligibility": {
+            "a_vs_c": a_early is None and c_early is None,
+            "b_vs_c": b_early is None and c_early is None,
+        },
         "logs": {
             "a_save": logs_by_case["a"].save_log.name if logs_by_case["a"].save_log else None,
             "a_restore": logs_by_case["a"].run_log.name,
@@ -396,7 +420,12 @@ def _run_spec_trials(
     prompt_id = prompt_case.prompt_id if prompt_case is not None else None
     for run_index in range(1, runs + 1):
         out_json, logs_by_case = _build_logs(out_path, run_index, runs, prompt_id=prompt_id)
-        record = _execute_one(spec, out_json, logs_by_case)
+        context_label = (
+            f"{prompt_case.prompt_id} (run {run_index})"
+            if prompt_case is not None
+            else f"run {run_index}"
+        )
+        record = _execute_one(spec, out_json, logs_by_case, context_label=context_label)
         write_record(out_json, record)
         summary: dict[str, Any] = {
             "run": run_index,
@@ -404,6 +433,9 @@ def _run_spec_trials(
             "engine_commit": spec.provenance.engine_commit,
             "binary_sha256": spec.provenance.binary_sha256,
             "model_sha256": spec.provenance.model_sha256,
+            "eligible": record["eligible"],
+            "ineligible_reason": record["ineligible_reason"],
+            "ineligible_sides": record["ineligible_sides"],
             "a_restore_status": record["cases"]["a_mismatch"]["restore_response"]["status"],
             "a_cache_n": record["cases"]["a_mismatch"]["cache_n"],
             "b_restore_status": record["cases"]["b_control"]["restore_response"]["status"],
@@ -422,6 +454,9 @@ def _run_spec_trials(
                     "prompt_group": prompt_case.prompt_group,
                     "run": run_index,
                     "out": out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
                 }
             )
     return index_entries

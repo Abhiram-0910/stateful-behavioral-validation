@@ -18,16 +18,20 @@ from regressions.common import (
     PromptDataset,
     Provenance,
     RunArtifacts,
+    check_early_eos,
+    check_short_generation,
     compare_runs,
     completion_to_dict,
     extract_chunk_top_logprobs,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
+    log_early_eos,
     prompt_metadata,
     resolve_prompt_out_paths,
     run_fresh_trials,
     settings,
+    summarize_eligibility,
     write_prompts_index,
     write_record,
 )
@@ -230,11 +234,12 @@ def _stream_with_busy_pin(
 
 def _collect_stream_outputs(
     chunks: Sequence[Mapping[str, Any]],
-) -> tuple[list[int], list[float | None], list[list[dict[str, Any]] | None], str]:
+) -> tuple[list[int], list[float | None], list[list[dict[str, Any]] | None], str, str]:
     tokens: list[int] = []
     logprobs: list[float | None] = []
     top_logprobs: list[list[dict[str, Any]] | None] = []
     text_parts: list[str] = []
+    stop_type = "none"
     for chunk in chunks:
         chunk_tokens = chunk.get("tokens")
         if isinstance(chunk_tokens, list):
@@ -245,14 +250,17 @@ def _collect_stream_outputs(
         content = chunk.get("content")
         if isinstance(content, str):
             text_parts.append(content)
-    if not tokens:
+        raw_stop = chunk.get("stop_type")
+        if isinstance(raw_stop, str) and raw_stop:
+            stop_type = raw_stop
+    if not tokens and stop_type != "eos":
         raise RuntimeError("SSE stream closed with zero tokens")
     if len(logprobs) != len(tokens) or len(top_logprobs) != len(tokens):
         raise RuntimeError(
             f"SSE token/probability count mismatch: {len(tokens)} tokens vs "
             f"{len(logprobs)} logprob entries"
         )
-    return tokens, logprobs, top_logprobs, "".join(text_parts)
+    return tokens, logprobs, top_logprobs, "".join(text_parts), stop_type
 
 
 def _run_one_trial(
@@ -293,10 +301,7 @@ def _run_one_trial(
             base_reply = base_client.completion(bread_tokens, base_req)
             base_argv = list(base_srv.argv)
 
-        if len(base_reply.generated_token_ids) < N_PREDICT:
-            raise RuntimeError(
-                f"baseline generated {len(base_reply.generated_token_ids)} tokens (< {N_PREDICT})"
-            )
+        base_early = check_early_eos(base_reply, N_PREDICT, "baseline")
 
         state_cfg = settings(parallel=2, cache_ram=1024, cache_prompt=True)
         state_slots = tmp_dir / "state_slots"
@@ -323,9 +328,10 @@ def _run_one_trial(
             )
             state_argv = list(state_srv.argv)
 
-    state_tokens, state_lps, state_tops, state_text = _collect_stream_outputs(chunks)
-    if len(state_tokens) < N_PREDICT:
-        raise RuntimeError(f"stateful generated {len(state_tokens)} tokens (< {N_PREDICT})")
+    state_tokens, state_lps, state_tops, state_text, state_stop_type = _collect_stream_outputs(
+        chunks
+    )
+    state_early = check_short_generation(len(state_tokens), state_stop_type, N_PREDICT, "stateful")
 
     comparison = compare_runs(
         base_reply.generated_token_ids,
@@ -333,10 +339,20 @@ def _run_one_trial(
         state_tokens,
         (state_lps, state_tops),
     )
+    ineligible_sides = [s for s in (base_early, state_early) if s is not None]
+    context_label = (
+        f"{prompts.prompt_meta['prompt_id']} ({artifacts.out_json.stem})"
+        if prompts.prompt_meta is not None
+        else artifacts.out_json.stem
+    )
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
 
     record: dict[str, Any] = {
         "candidate": 10,
         "bos_prompts": prompts.bos_prompts,
+        **eligibility,
         "engine_commit": provenance.engine_commit,
         "binary_sha256": provenance.binary_sha256,
         "model_sha256": provenance.model_sha256,
@@ -422,6 +438,9 @@ def _run_prompt_dataset(
                     "prompt_group": case.prompt_group,
                     "run": run_index,
                     "out": artifacts.out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
                 }
             )
             print(
@@ -430,6 +449,9 @@ def _run_prompt_dataset(
                         **meta,
                         "run": run_index,
                         "out": artifacts.out_json.name,
+                        "eligible": record["eligible"],
+                        "ineligible_reason": record["ineligible_reason"],
+                        "ineligible_sides": record["ineligible_sides"],
                         "comparison": record["comparison"],
                     }
                 ),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,7 @@ DEFAULT_N_PROBS = 5
 DEFAULT_SEED = 0
 _CHUNK_BYTES = 1024 * 1024
 VALID_PROMPT_GROUPS = frozenset({"fitting", "held_out"})
+NATURAL_EOS_STOP_TYPES = frozenset({"eos"})
 _PROMPT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -166,6 +168,92 @@ def resolve_prompt_out_paths(
     return out_json, log_prefix
 
 
+def check_short_generation(
+    generated_count: int,
+    stop_type: str,
+    expected_n_predict: int,
+    label: str,
+) -> dict[str, Any] | None:
+    """Return structured early_eos metadata on natural EOS short stop, else raise."""
+    if generated_count >= expected_n_predict:
+        return None
+    if stop_type in NATURAL_EOS_STOP_TYPES:
+        return {
+            "label": label,
+            "stop_type": stop_type,
+            "generated_count": generated_count,
+            "expected_n_predict": expected_n_predict,
+            "reason": "early_eos",
+        }
+    raise RuntimeError(
+        f"{label}: expected >= {expected_n_predict} generated tokens, "
+        f"got {generated_count} (stop_type={stop_type!r})"
+    )
+
+
+def check_early_eos(
+    completion: Completion,
+    expected_n_predict: int,
+    label: str,
+) -> dict[str, Any] | None:
+    """Return early_eos dict if generation stopped naturally before expected_n_predict."""
+    return check_short_generation(
+        len(completion.generated_token_ids),
+        completion.stop_type,
+        expected_n_predict,
+        label,
+    )
+
+
+def log_early_eos(context_label: str, side_info: Mapping[str, Any]) -> None:
+    """Emit a concise stderr diagnostic when a side stops early on natural EOS."""
+    print(
+        f"early_eos: {context_label} side={side_info['label']} "
+        f"got={side_info['generated_count']}/{side_info['expected_n_predict']} "
+        f"stop_type={side_info['stop_type']!r}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
+def summarize_eligibility(ineligible_sides: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Build per-record eligibility metadata from collected short-EOS side reports."""
+    sides = [dict(side) for side in ineligible_sides]
+    eligible = len(sides) == 0
+    return {
+        "eligible": eligible,
+        "ineligible_reason": None if eligible else "early_eos",
+        "ineligible_sides": sides,
+    }
+
+
+def summarize_index_eligibility(entries: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize eligible/ineligible prompt counts across a --prompts index."""
+    eligible_count = 0
+    ineligible_count = 0
+    by_group = {"fitting": 0, "held_out": 0}
+    seen_ineligible_ids: set[str] = set()
+    ineligible_prompt_ids: list[str] = []
+    for entry in entries:
+        if entry.get("eligible", True):
+            eligible_count += 1
+            continue
+        ineligible_count += 1
+        group = str(entry.get("prompt_group", ""))
+        if group in by_group:
+            by_group[group] += 1
+        pid = str(entry.get("prompt_id", ""))
+        if pid and pid not in seen_ineligible_ids:
+            seen_ineligible_ids.add(pid)
+            ineligible_prompt_ids.append(pid)
+    return {
+        "eligible_count": eligible_count,
+        "ineligible_count": ineligible_count,
+        "ineligible_by_group": by_group,
+        "ineligible_prompt_ids": ineligible_prompt_ids,
+    }
+
+
 def write_prompts_index(
     out_path: Path,
     *,
@@ -174,6 +262,7 @@ def write_prompts_index(
     runs_per_prompt: int,
     entries: Sequence[Mapping[str, Any]],
 ) -> None:
+    elig = summarize_index_eligibility(entries)
     write_record(
         out_path,
         {
@@ -182,8 +271,16 @@ def write_prompts_index(
             "prompts_sha256": dataset.prompts_sha256,
             "prompt_count": len(dataset.cases),
             "runs_per_prompt": runs_per_prompt,
+            **elig,
             "entries": list(entries),
         },
+    )
+    by_group = elig["ineligible_by_group"]
+    print(
+        f"eligible={elig['eligible_count']} ineligible={elig['ineligible_count']} "
+        f"(fitting={by_group['fitting']}, held_out={by_group['held_out']})",
+        file=sys.stderr,
+        flush=True,
     )
 
 
@@ -463,8 +560,14 @@ def run_fresh_trials(
             "model_sha256": record["model_sha256"],
             "comparison": record["comparison"],
         }
-        if "bos_prompts" in record:
-            summary["bos_prompts"] = record["bos_prompts"]
+        for key in (
+            "bos_prompts",
+            "eligible",
+            "ineligible_reason",
+            "ineligible_sides",
+        ):
+            if key in record:
+                summary[key] = record[key]
         if isinstance(record.get("stateful"), dict) and "timing" in record["stateful"]:
             summary["timing"] = record["stateful"]["timing"]
         print(json.dumps(summary), flush=True)
