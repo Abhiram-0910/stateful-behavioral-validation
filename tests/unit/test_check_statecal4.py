@@ -63,8 +63,8 @@ def test_cpu_and_cuda_hold_the_same_cases(probe: str) -> None:
     assert _load(f"t4-statecal4-{probe}-cpu").cases == _load(f"t4-statecal4-{probe}-cuda").cases
 
 
-def _blocks() -> tuple[str, list[str]]:
-    head, *cases = _path("t4-statecal4-p2-cpu").read_text().split("[[cases]]\n")
+def _blocks(name: str = "t4-statecal4-p2-cpu") -> tuple[str, list[str]]:
+    head, *cases = _path(name).read_text().split("[[cases]]\n")
     return head, cases
 
 
@@ -90,14 +90,25 @@ def test_refuses_a_text_in_both_halves(tmp_path: Path) -> None:
     assert _id(fitting) in result.stderr
 
 
+# A run with 4 matching sets needs 200 per half; p4, with 12, needs 100.
+@pytest.mark.parametrize(("probe", "minimum"), [("p1", 200), ("p5", 200), ("p2", 200), ("p4", 100)])
 @pytest.mark.parametrize("fitting", [True, False])
-def test_refuses_a_set_below_100_in_either_half(tmp_path: Path, fitting: bool) -> None:
-    head, cases = _blocks()
-    half = [case for case in cases if _fitting(_id(case)) == fitting]
-    kept = [case for case in cases if case not in half[99:]]
-    result = _check(_write(tmp_path / "small.toml", head, kept))
+def test_refuses_a_set_below_its_minimum(
+    tmp_path: Path, probe: str, minimum: int, fitting: bool
+) -> None:
+    head, cases = _blocks(f"t4-statecal4-{probe}-cpu")
+    steps = _steps(_load(f"t4-statecal4-{probe}-cpu").cases[0])
+    pattern = [case for case in cases if tuple(re.findall(r'do = "(\w+)"', case)) == steps]
+    half = [case for case in pattern if _fitting(_id(case)) == fitting]
+    path = tmp_path / "small.toml"
+
+    enough = [case for case in cases if case not in half[minimum:]]
+    assert _check(_write(path, head, enough)).returncode == 0
+
+    result = _check(_write(path, head, [case for case in enough if case != half[0]]))
     assert result.returncode == 1
-    assert ("99 fitting" if fitting else "99 held-out") in result.stderr
+    assert f"{minimum - 1} {'fitting' if fitting else 'held-out'}" in result.stderr
+    assert f"below {minimum}" in result.stderr
 
 
 def test_counts_repeated_prompts_once(tmp_path: Path) -> None:

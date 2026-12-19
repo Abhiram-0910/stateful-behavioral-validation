@@ -5,7 +5,8 @@ Usage: uv run python scripts/check_statecal4.py [CONFIG ...]
 Without arguments it checks every configs/t4-statecal4-*.toml. It prints each matching set with
 its planned pairs per half, and exits 1 if
 - a text or reply occurs in both halves of one backend's files,
-- a matching set has fewer than 100 distinct fitting or 100 distinct held-out prompts, or
+- a matching set has too few distinct prompts in either half: 200 in a run with at most 4
+  matching sets, where few held-out pairs decide D24, and 100 (the T4 spec) in a larger run, or
 - a text or reply occurs in any other file in configs/.
 
 A matching set is a configuration, a step pattern, a turn index and that turn's n_predict. These
@@ -23,7 +24,9 @@ from sbv.config import Experiment, load_experiment
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "scripts/models.tsv"
-MINIMUM = 100
+# The fewest pairs per half, for a run with at most SMALL_RUN matching sets and for a larger one.
+SMALL_RUN = 4
+MINIMUM_SMALL, MINIMUM = 200, 100
 HALVES = ("fitting", "held-out")
 # Step pattern, turn index, n_predict. One file's configurations all hold the same cases.
 SetKey = tuple[tuple[str, ...], int, int]
@@ -60,12 +63,15 @@ def planned_sets(experiment: Experiment) -> dict[SetKey, dict[str, set[tuple[str
 
 def small_sets(name: str, experiment: Experiment) -> Iterator[str]:
     print(f"{name}: {len(experiment.cases)} cases, {len(experiment.configs)} configs")
-    for (steps, index, length), prompts in planned_sets(experiment).items():
+    sets = planned_sets(experiment)
+    small = len(experiment.configs) * len(sets) <= SMALL_RUN
+    minimum = MINIMUM_SMALL if small else MINIMUM
+    for (steps, index, length), prompts in sets.items():
         fitting, held_out = (len(prompts[half_name]) for half_name in HALVES)
         line = f"turn {index} n_predict {length}: {fitting} fitting, {held_out} held-out"
         print(f"  {len(experiment.configs)} x {','.join(steps)} {line}")
-        if min(fitting, held_out) < MINIMUM:
-            yield f"{name}: {','.join(steps)} {line}, below {MINIMUM} in a half"
+        if min(fitting, held_out) < minimum:
+            yield f"{name}: {','.join(steps)} {line}, below {minimum} in a half"
 
 
 def reused_texts(ours: set[str]) -> Iterator[str]:
