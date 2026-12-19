@@ -18,6 +18,7 @@ DEFAULT_N_PROBS = 5
 DEFAULT_SEED = 0
 _CHUNK_BYTES = 1024 * 1024
 VALID_PROMPT_GROUPS = frozenset({"fitting", "held_out"})
+PROMPT_GROUP_CHOICES = ("all", "fitting", "held_out")
 NATURAL_EOS_STOP_TYPES = frozenset({"eos"})
 _PROMPT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -107,15 +108,36 @@ def _parse_prompt_line(
     return PromptCase(prompt_id=raw_id, prompt_group=raw_group, fields=fields)
 
 
+def filter_prompt_dataset(dataset: PromptDataset, group: str) -> PromptDataset:
+    """Filter a validated PromptDataset to 'all', 'fitting', or 'held_out'."""
+    if group not in PROMPT_GROUP_CHOICES:
+        raise ValueError(f"invalid prompt group {group!r}; expected one of {PROMPT_GROUP_CHOICES}")
+    if group == "all":
+        return dataset
+    filtered = tuple(case for case in dataset.cases if case.prompt_group == group)
+    if not filtered:
+        raise ValueError(
+            f"prompts file {dataset.prompts_file!r} contains no entries for group {group!r}"
+        )
+    return PromptDataset(
+        prompts_file=dataset.prompts_file,
+        prompts_sha256=dataset.prompts_sha256,
+        cases=filtered,
+    )
+
+
 def load_prompt_dataset(
     path: Path,
     *,
     required_fields: Sequence[str],
+    group: str = "all",
     limit: int | None = None,
 ) -> PromptDataset:
-    """Load and validate a JSONL prompt file for regression calibration runs."""
+    """Load and validate a full JSONL prompt file, then optionally filter by group and limit."""
     if not path.is_file():
         raise FileNotFoundError(f"prompts file not found: {path}")
+    if group not in PROMPT_GROUP_CHOICES:
+        raise ValueError(f"invalid prompt group {group!r}; expected one of {PROMPT_GROUP_CHOICES}")
     if limit is not None and limit < 1:
         raise ValueError(f"--limit must be >= 1, got {limit}")
     cases: list[PromptCase] = []
@@ -135,10 +157,16 @@ def load_prompt_dataset(
         )
     if not cases:
         raise ValueError(f"prompts file contains no entries: {path}")
-    selected = tuple(cases[:limit] if limit is not None else cases)
-    return PromptDataset(
+    dataset = PromptDataset(
         prompts_file=_repo_relative_path(path),
         prompts_sha256=sha256_file(path),
+        cases=tuple(cases),
+    )
+    dataset = filter_prompt_dataset(dataset, group)
+    selected = dataset.cases[:limit] if limit is not None else dataset.cases
+    return PromptDataset(
+        prompts_file=dataset.prompts_file,
+        prompts_sha256=dataset.prompts_sha256,
         cases=selected,
     )
 

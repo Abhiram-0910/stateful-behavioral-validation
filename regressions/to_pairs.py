@@ -84,6 +84,14 @@ class ArmData:
 
 
 @dataclass(frozen=True)
+class ConvertOptions:
+    variant: str | None = None
+    side: str | None = None
+    probe_group: bool = False
+    force: bool = False
+
+
+@dataclass(frozen=True)
 class InputUnit:
     candidate: int
     variant: str
@@ -93,6 +101,7 @@ class InputUnit:
     prompt_group: str | None
     record_path: Path
     record: dict[str, Any]
+    probe_grouped: bool = False
 
 
 def _require_mapping(obj: object, what: str) -> Mapping[str, Any]:
@@ -822,7 +831,11 @@ def _repo_rel(path: Path) -> str:
 
 
 def _load_input_units(
-    input_path: Path, *, variant_override: str | None, side_override: str | None
+    input_path: Path,
+    *,
+    variant_override: str | None,
+    side_override: str | None,
+    probe_group: bool = False,
 ) -> tuple[str, list[InputUnit], list[dict[str, Any]]]:
     data = json.loads(input_path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
@@ -834,11 +847,21 @@ def _load_input_units(
 
     sample = entries[0]
     if isinstance(sample, Mapping) and "output_files" in sample:
+        if probe_group:
+            raise ValueError("--probe-group is only valid for --prompts index JSON inputs")
         return _load_runner_manifest(input_path, entries)
     if isinstance(sample, Mapping) and "prompt_id" in sample and "out" in sample:
         variant = variant_override or input_path.parent.name
         side = side_override or input_path.stem
-        return _load_calib_index(input_path, data, variant=variant, side=side)
+        if probe_group and side == "fixed":
+            raise ValueError(
+                "--probe-group must not be used on fixed calibration runs "
+                "(it would break sbv.verdict.is_fitting_prompt)"
+            )
+        use_probe_group = probe_group or side == "buggy"
+        return _load_calib_index(
+            input_path, data, variant=variant, side=side, probe_group=use_probe_group
+        )
     raise ValueError(f"{input_path}: unrecognized entries schema")
 
 
@@ -878,13 +901,20 @@ def _load_runner_manifest(
 
 
 def _load_calib_index(
-    index_path: Path, data: Mapping[str, Any], *, variant: str, side: str
+    index_path: Path,
+    data: Mapping[str, Any],
+    *,
+    variant: str,
+    side: str,
+    probe_group: bool = False,
 ) -> tuple[str, list[InputUnit], list[dict[str, Any]]]:
     cand = int(data["candidate"])
     base_dir = index_path.parent
     units: list[InputUnit] = []
     for entry in data["entries"]:
         prompt_id = str(entry["prompt_id"])
+        sanitized = _sanitize_case_id(prompt_id)
+        case_id = f"p{cand}-{sanitized}" if probe_group else sanitized
         group = str(entry.get("prompt_group", "")) or None
         run_num = int(entry.get("run", 1))
         rec_path = base_dir / str(entry["out"])
@@ -894,11 +924,12 @@ def _load_calib_index(
                 candidate=cand,
                 variant=variant,
                 side=side,
-                case_id=_sanitize_case_id(prompt_id),
+                case_id=case_id,
                 repeat=run_num - 1,
                 prompt_group=group,
                 record_path=rec_path,
                 record=rec,
+                probe_grouped=probe_group,
             )
         )
     return "calibration_index", units, []
@@ -1058,6 +1089,7 @@ def _write_arm_runstore(
         "variant": first.variant,
         "side": first.side,
         "arm": arm_name,
+        "probe_grouped": first.probe_grouped,
         "config_id": config_id,
         "engine_commit": engine_commit,
         "model_sha256": model_sha256,
@@ -1077,15 +1109,16 @@ def _write_arm_runstore(
 def convert_input(
     input_path: Path,
     out_dir: Path,
-    *,
-    variant: str | None = None,
-    side: str | None = None,
-    force: bool = False,
+    options: ConvertOptions | None = None,
 ) -> dict[str, Any]:
     """Convert a runner manifest or calibration index JSON into sbv RunStore directories."""
+    opts = options or ConvertOptions()
     models = _load_models_tsv(_MODELS_TSV)
     input_kind, units, skipped = _load_input_units(
-        input_path, variant_override=variant, side_override=side
+        input_path,
+        variant_override=opts.variant,
+        side_override=opts.side,
+        probe_group=opts.probe_group,
     )
     grouped: dict[tuple[int, str, str], list[InputUnit]] = {}
     for unit in units:
@@ -1102,7 +1135,7 @@ def convert_input(
                 units=group_units,
                 arm_name=arm.arm,
                 models=models,
-                force=force,
+                force=opts.force,
             )
             runstores.append(meta)
 
@@ -1126,6 +1159,12 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--variant", default=None, help="Override variant name for index inputs")
     parser.add_argument("--side", default=None, help="Override side name (e.g. fixed/buggy)")
+    parser.add_argument(
+        "--probe-group",
+        action="store_true",
+        help="Prefix prompt-index case_ids with p<cand>- for single-group Fisher rate testing "
+        "(auto-enabled for side=buggy; forbidden for side=fixed).",
+    )
     parser.add_argument("--force", action="store_true", help="Overwrite existing RunStore subdirs")
     return parser.parse_args(argv)
 
@@ -1135,9 +1174,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     index = convert_input(
         args.input_path,
         args.out_dir,
-        variant=args.variant,
-        side=args.side,
-        force=args.force,
+        ConvertOptions(
+            variant=args.variant,
+            side=args.side,
+            probe_group=args.probe_group,
+            force=args.force,
+        ),
     )
     print(
         json.dumps(

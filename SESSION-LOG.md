@@ -2,6 +2,14 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T8 Round 2 runner mode, `--prompt-group`, and `--probe-group` — *Antigravity*
+
+**Done**
+- Added `PROMPT_GROUP_CHOICES`, `filter_prompt_dataset`, and `group="all"` to `load_prompt_dataset` in [`regressions/common.py`](regressions/common.py) (validating the full JSONL before filtering) and wired `--prompt-group {all,fitting,held_out}` across all 6 `regressions/{1,3,5,6,9,10}/repro.py` scripts.
+- Added `--probe-group` (and `ConvertOptions` dataclass) to [`regressions/to_pairs.py`](regressions/to_pairs.py): auto-enabled for `side == "buggy"` prompt-index inputs (refused for `side == "fixed"`), prefixing `case_id` as `p<cand>-<sanitized>` so all 24 held-out buggy prompts collapse to one probe group `P<cand>` in `sbv verdict` while fixed calibration runs keep raw IDs for `is_fitting_prompt`.
+- Added `--round2` mode to [`scripts/run_regressions.sh`](scripts/run_regressions.sh) (default T6 mode unchanged) covering the 8 calibrated variants (recording `#1 tinyllama` as `skipped_unreproduced_in_t6`), running fixed (`all`, 48) and buggy (`held_out`, 24) with `--runs 1`, converting via `to_pairs`, running per-arm `sbv verdict --reference-engine` and one pooled `--heldout` command, and saving factual `round2-summary.txt` (no D8 total count).
+- Verified offline (`bash -n`, 6-dataset `--prompt-group` + full-file SHA-256 rejection, 24-prompt `P10` grouping with `p=3.10101e-14` / `ANOMALOUS=24` on synthetic divergent data, `ruff`, `ruff format`, `mypy`, `mypy --strict` across all 9 `regressions/*.py`, `pytest` 731 passed, `check_protected_files.sh`) with zero live `llama-server` calls and no edits to protected files or `calib_prompts.jsonl`.
+
 ## 2026-12-19 — Replace `#1` Gemma calibration prompts for T8 Round 2 — *Antigravity*
 
 **Done**

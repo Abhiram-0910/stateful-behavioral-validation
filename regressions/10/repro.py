@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from regressions.common import (
+    PROMPT_GROUP_CHOICES,
     PromptDataset,
     Provenance,
     RunArtifacts,
@@ -474,13 +475,26 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--bos-prompts", action="store_true")
     parser.add_argument("--prompts", type=Path, default=None)
+    parser.add_argument(
+        "--prompt-group",
+        choices=PROMPT_GROUP_CHOICES,
+        default="all",
+        help="Subset of prompts to run when --prompts is set (default: all).",
+    )
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
     if args.limit is not None and args.prompts is None:
         raise ValueError("--limit requires --prompts")
+    if args.prompt_group != "all" and args.prompts is None:
+        raise ValueError("--prompt-group requires --prompts")
     dataset: PromptDataset | None = (
-        load_prompt_dataset(args.prompts, required_fields=REQUIRED_PROMPT_FIELDS, limit=args.limit)
+        load_prompt_dataset(
+            args.prompts,
+            required_fields=REQUIRED_PROMPT_FIELDS,
+            group=args.prompt_group,
+            limit=args.limit,
+        )
         if args.prompts is not None
         else None
     )
