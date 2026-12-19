@@ -16,17 +16,29 @@ from pathlib import Path
 from typing import Any
 
 from regressions.common import (
+    PROMPT_GROUP_CHOICES,
+    PromptCase,
+    PromptDataset,
     Provenance,
+    check_early_eos,
     compare_runs,
     completion_to_dict,
     greedy_params,
+    load_prompt_dataset,
     load_provenance,
+    log_early_eos,
+    prompt_metadata,
+    resolve_prompt_out_paths,
     settings,
+    summarize_eligibility,
+    write_prompts_index,
     write_record,
 )
 from sbv.client import Completion, parse_completion
 from sbv.config import ServerSettings, server_argv
 from sbv.server import Server
+
+REQUIRED_PROMPT_FIELDS = ("prompt_p", "prompt_q")
 
 PROMPT_P = (
     "In a quiet botanical conservatory overlooking the harbor, "
@@ -68,6 +80,8 @@ class TrialSpec:
     prompt_q_tokens: tuple[int, ...]
     lora_scale: float = 1.0
     ignore_eos: bool = False
+    prompt_texts: Mapping[str, str] | None = None
+    prompt_meta: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -84,6 +98,7 @@ class LoraStep:
 class CompletionResult:
     completion: Completion
     cache_n: int | None
+    early_eos: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -92,6 +107,7 @@ class LoraCaseOutcome:
     final_completion: Completion
     final_cache_n: int | None
     lora_sha256: str
+    early_eos: tuple[dict[str, Any], ...] = ()
 
 
 def _pack_gguf_str(text: str) -> bytes:
@@ -191,9 +207,13 @@ def _argv_builder(
     return _build
 
 
-def _tokenize_once(
-    server_bin: Path, model_path: Path, cfg: ServerSettings
-) -> tuple[tuple[int, ...], tuple[int, ...]]:
+def _tokenize_pairs(
+    server_bin: Path,
+    model_path: Path,
+    cfg: ServerSettings,
+    pairs: Sequence[tuple[str, str]],
+) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
+    results: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
     with tempfile.TemporaryDirectory(prefix="sbv-repro9-tok-") as tmp_dir:
         tmp = Path(tmp_dir)
 
@@ -202,14 +222,16 @@ def _tokenize_once(
 
         with Server(argv, tmp / "tokenize.log", startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
-            p_res = _post_json(f"{base_url}/tokenize", {"content": PROMPT_P, "add_special": True})
-            q_res = _post_json(f"{base_url}/tokenize", {"content": PROMPT_Q, "add_special": True})
-            p_ids = tuple(int(t) for t in p_res["tokens"])
-            q_ids = tuple(int(t) for t in q_res["tokens"])
-            return p_ids, q_ids
+            for p_text, q_text in pairs:
+                p_res = _post_json(f"{base_url}/tokenize", {"content": p_text, "add_special": True})
+                q_res = _post_json(f"{base_url}/tokenize", {"content": q_text, "add_special": True})
+                p_ids = tuple(int(t) for t in p_res["tokens"])
+                q_ids = tuple(int(t) for t in q_res["tokens"])
+                results.append((p_ids, q_ids))
+    return results
 
 
-def _complete_with_lora(base_url: str, step: LoraStep) -> CompletionResult:
+def _complete_with_lora(base_url: str, step: LoraStep, *, label_prefix: str) -> CompletionResult:
     payload = greedy_params(
         cache_prompt=step.cache_prompt,
         n_predict=step.n_predict,
@@ -220,18 +242,20 @@ def _complete_with_lora(base_url: str, step: LoraStep) -> CompletionResult:
     payload["lora"] = [{"id": 0, "scale": step.scale}]
     reply = _post_json(f"{base_url}/completion", payload, timeout_s=300.0)
     completion = parse_completion(reply)
-    if len(completion.generated_token_ids) < step.n_predict:
-        raise RuntimeError(
-            f"expected >= {step.n_predict} generated tokens, "
-            f"got {len(completion.generated_token_ids)}"
-        )
+    early_eos = check_early_eos(completion, step.n_predict, f"{label_prefix}:{step.label}")
     timings = reply.get("timings")
     raw_cache_n = timings.get("cache_n") if isinstance(timings, dict) else None
     cache_n = int(raw_cache_n) if raw_cache_n is not None else None
-    return CompletionResult(completion=completion, cache_n=cache_n)
+    return CompletionResult(completion=completion, cache_n=cache_n, early_eos=early_eos)
 
 
-def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) -> LoraCaseOutcome:
+def _run_sequence(
+    spec: TrialSpec,
+    log_path: Path,
+    steps: Sequence[LoraStep],
+    *,
+    label_prefix: str,
+) -> LoraCaseOutcome:
     log_path.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="sbv-repro9-run-") as tmp_dir:
         tmp = Path(tmp_dir)
@@ -239,12 +263,15 @@ def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) ->
         lora_sha = write_minimal_tinyllama_lora(lora_path)
         argv = _argv_builder(spec.server_cfg, spec.server_bin, spec.model_path, tmp, lora_path)
         records: list[dict[str, Any]] = []
+        early_items: list[dict[str, Any]] = []
         last_result: CompletionResult | None = None
         with Server(argv, log_path, startup_timeout_s=120, stop_timeout_s=10) as srv:
             base_url = f"http://127.0.0.1:{srv.port}"
             for step in steps:
-                res = _complete_with_lora(base_url, step)
+                res = _complete_with_lora(base_url, step, label_prefix=label_prefix)
                 last_result = res
+                if res.early_eos is not None:
+                    early_items.append(res.early_eos)
                 records.append(
                     {
                         "label": step.label,
@@ -261,6 +288,7 @@ def _run_sequence(spec: TrialSpec, log_path: Path, steps: Sequence[LoraStep]) ->
             final_completion=last_result.completion,
             final_cache_n=last_result.cache_n,
             lora_sha256=lora_sha,
+            early_eos=tuple(early_items),
         )
 
 
@@ -270,7 +298,9 @@ def _side(
     return comp.logprobs, comp.top_logprobs
 
 
-def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str, Any]:
+def _execute_one(
+    spec: TrialSpec, out_json: Path, prefix_logs: Path, *, context_label: str
+) -> dict[str, Any]:
     a_log = prefix_logs.parent / f"{prefix_logs.name}-a-mismatch.log"
     b_log = prefix_logs.parent / f"{prefix_logs.name}-b-control.log"
     c_log = prefix_logs.parent / f"{prefix_logs.name}-c-baseline.log"
@@ -286,6 +316,7 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
             LoraStep("evict_q_active", spec.prompt_q_tokens, scale, True, 8, eos),
             LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
+        label_prefix="a_mismatch",
     )
     b_out = _run_sequence(
         spec,
@@ -295,17 +326,20 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
             LoraStep("evict_q_scale0", spec.prompt_q_tokens, 0.0, True, 8, eos),
             LoraStep("target_p_active", spec.prompt_p_tokens, scale, True, N_PREDICT, eos),
         ),
+        label_prefix="b_control",
     )
     c_out = _run_sequence(
         spec,
         c_log,
         (LoraStep("state_free_p_active", spec.prompt_p_tokens, scale, False, N_PREDICT, eos),),
+        label_prefix="c_state_free",
     )
     # State-free scale=0 reference proves the LoRA adapter actively changes logits vs active scale.
     d_out = _run_sequence(
         spec,
         d_log,
         (LoraStep("state_free_p_scale0", spec.prompt_p_tokens, 0.0, False, N_PREDICT, eos),),
+        label_prefix="d_state_free_scale0",
     )
 
     a_vs_c = compare_runs(
@@ -326,7 +360,13 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         d_out.final_completion.generated_token_ids,
         _side(d_out.final_completion),
     )
-    return {
+    ineligible_sides = [
+        item for outcome in (a_out, b_out, c_out, d_out) for item in outcome.early_eos
+    ]
+    for side in ineligible_sides:
+        log_early_eos(context_label, side)
+    eligibility = summarize_eligibility(ineligible_sides)
+    record: dict[str, Any] = {
         "candidate": 9,
         "pr": 32434,
         "engine_commit": spec.provenance.engine_commit,
@@ -337,6 +377,12 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
         "lora_sha256": a_out.lora_sha256,
         "model": spec.model_path.name,
         "out": out_json.name,
+        **eligibility,
+        "comparison_eligibility": {
+            "a_vs_c": not (a_out.early_eos or c_out.early_eos),
+            "b_vs_c": not (b_out.early_eos or c_out.early_eos),
+            "lora_effect_scale0_vs_active": not (c_out.early_eos or d_out.early_eos),
+        },
         "logs": {
             "a_mismatch": a_log.name,
             "b_control": b_log.name,
@@ -361,7 +407,27 @@ def _execute_one(spec: TrialSpec, out_json: Path, prefix_logs: Path) -> dict[str
             "b_vs_c": b_vs_c,
             "lora_effect_scale0_vs_active": scale0_vs_active,
         },
+        "prompts": {
+            "prompt_p_tokens": list(spec.prompt_p_tokens),
+            "prompt_q_tokens": list(spec.prompt_q_tokens),
+        },
+        "requests": {
+            "target_cached": {
+                **greedy_params(cache_prompt=True, n_predict=N_PREDICT, id_slot=0, ignore_eos=eos),
+                "lora": [{"id": 0, "scale": scale}],
+                "prompt": list(spec.prompt_p_tokens),
+            },
+            "state_free": {
+                **greedy_params(cache_prompt=False, n_predict=N_PREDICT, id_slot=0, ignore_eos=eos),
+                "lora": [{"id": 0, "scale": scale}],
+                "prompt": list(spec.prompt_p_tokens),
+            },
+        },
     }
+    if spec.prompt_meta is not None:
+        record.update(spec.prompt_meta)
+        record["prompt_texts"] = dict(spec.prompt_texts or {})
+    return record
 
 
 def _parse_args() -> argparse.Namespace:
@@ -372,40 +438,50 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--lora-scale", type=float, default=1.0)
     parser.add_argument("--ignore-eos", action="store_true")
+    parser.add_argument("--prompts", type=Path, default=None)
+    parser.add_argument(
+        "--prompt-group",
+        choices=PROMPT_GROUP_CHOICES,
+        default="all",
+        help="Subset of prompts to run when --prompts is set (default: all).",
+    )
+    parser.add_argument("--limit", type=int, default=None)
     return parser.parse_args()
 
 
-def main() -> int:
-    args = _parse_args()
-    if args.runs < 1:
-        raise ValueError(f"--runs must be >= 1, got {args.runs}")
-    provenance = load_provenance(args.server_bin, args.model)
-    cfg = settings(parallel=1, cache_ram=1024, cache_prompt=True)
-    p_tokens, q_tokens = _tokenize_once(args.server_bin, args.model, cfg)
-    spec = TrialSpec(
-        server_bin=args.server_bin,
-        model_path=args.model,
-        provenance=provenance,
-        server_cfg=cfg,
-        prompt_p_tokens=p_tokens,
-        prompt_q_tokens=q_tokens,
-        lora_scale=args.lora_scale,
-        ignore_eos=args.ignore_eos,
-    )
-    out_dir = args.out.parent
+def _run_spec_trials(
+    spec: TrialSpec,
+    *,
+    out_path: Path,
+    runs: int,
+    prompt_case: PromptCase | None = None,
+) -> list[dict[str, Any]]:
+    index_entries: list[dict[str, Any]] = []
+    out_dir = out_path.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = args.out.stem
-    suffix = args.out.suffix or ".json"
-    for run_index in range(1, args.runs + 1):
-        out_json = args.out if args.runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
-        record = _execute_one(spec, out_json, out_dir / f"{stem}-run{run_index}")
+    stem = out_path.stem
+    suffix = out_path.suffix or ".json"
+    for run_index in range(1, runs + 1):
+        if prompt_case is not None:
+            out_json, log_prefix = resolve_prompt_out_paths(
+                out_path, prompt_case.prompt_id, run_index, runs
+            )
+            context_label = f"{prompt_case.prompt_id} (run {run_index})"
+        else:
+            out_json = out_path if runs == 1 else out_dir / f"{stem}-run{run_index}{suffix}"
+            log_prefix = out_dir / f"{stem}-run{run_index}"
+            context_label = f"run {run_index}"
+        record = _execute_one(spec, out_json, log_prefix, context_label=context_label)
         write_record(out_json, record)
-        summary = {
+        summary: dict[str, Any] = {
             "run": run_index,
             "out": out_json.name,
-            "engine_commit": provenance.engine_commit,
-            "binary_sha256": provenance.binary_sha256,
-            "model_sha256": provenance.model_sha256,
+            "engine_commit": spec.provenance.engine_commit,
+            "binary_sha256": spec.provenance.binary_sha256,
+            "model_sha256": spec.provenance.model_sha256,
+            "eligible": record["eligible"],
+            "ineligible_reason": record["ineligible_reason"],
+            "ineligible_sides": record["ineligible_sides"],
             "lora_scale": record["lora_scale"],
             "ignore_eos": record["ignore_eos"],
             "lora_sha256": record["lora_sha256"],
@@ -416,7 +492,92 @@ def main() -> int:
             "b_vs_c": record["comparisons"]["b_vs_c"],
             "lora_effect_scale0_vs_active": record["comparisons"]["lora_effect_scale0_vs_active"],
         }
+        if spec.prompt_meta is not None:
+            summary.update(spec.prompt_meta)
         print(json.dumps(summary), flush=True)
+        if prompt_case is not None:
+            index_entries.append(
+                {
+                    "prompt_id": prompt_case.prompt_id,
+                    "prompt_group": prompt_case.prompt_group,
+                    "run": run_index,
+                    "out": out_json.name,
+                    "eligible": record["eligible"],
+                    "ineligible_reason": record["ineligible_reason"],
+                    "ineligible_sides": record["ineligible_sides"],
+                }
+            )
+    return index_entries
+
+
+def main() -> int:
+    args = _parse_args()
+    if args.runs < 1:
+        raise ValueError(f"--runs must be >= 1, got {args.runs}")
+    if args.limit is not None and args.prompts is None:
+        raise ValueError("--limit requires --prompts")
+    if args.prompt_group != "all" and args.prompts is None:
+        raise ValueError("--prompt-group requires --prompts")
+    dataset: PromptDataset | None = (
+        load_prompt_dataset(
+            args.prompts,
+            required_fields=REQUIRED_PROMPT_FIELDS,
+            group=args.prompt_group,
+            limit=args.limit,
+        )
+        if args.prompts is not None
+        else None
+    )
+    provenance = load_provenance(args.server_bin, args.model)
+    cfg = settings(parallel=1, cache_ram=1024, cache_prompt=True)
+    pairs: Sequence[tuple[str, str]] = (
+        [(c.fields["prompt_p"], c.fields["prompt_q"]) for c in dataset.cases]
+        if dataset is not None
+        else [(PROMPT_P, PROMPT_Q)]
+    )
+    tokenized = _tokenize_pairs(args.server_bin, args.model, cfg, pairs)
+    if dataset is None:
+        p_tokens, q_tokens = tokenized[0]
+        _run_spec_trials(
+            TrialSpec(
+                server_bin=args.server_bin,
+                model_path=args.model,
+                provenance=provenance,
+                server_cfg=cfg,
+                prompt_p_tokens=p_tokens,
+                prompt_q_tokens=q_tokens,
+                lora_scale=args.lora_scale,
+                ignore_eos=args.ignore_eos,
+            ),
+            out_path=args.out,
+            runs=args.runs,
+        )
+        return 0
+
+    index_entries: list[dict[str, Any]] = []
+    for case, (p_tokens, q_tokens) in zip(dataset.cases, tokenized, strict=True):
+        spec = TrialSpec(
+            server_bin=args.server_bin,
+            model_path=args.model,
+            provenance=provenance,
+            server_cfg=cfg,
+            prompt_p_tokens=p_tokens,
+            prompt_q_tokens=q_tokens,
+            lora_scale=args.lora_scale,
+            ignore_eos=args.ignore_eos,
+            prompt_texts=case.fields,
+            prompt_meta=prompt_metadata(dataset, case),
+        )
+        index_entries.extend(
+            _run_spec_trials(spec, out_path=args.out, runs=args.runs, prompt_case=case)
+        )
+    write_prompts_index(
+        args.out,
+        candidate=9,
+        dataset=dataset,
+        runs_per_prompt=args.runs,
+        entries=index_entries,
+    )
     return 0
 
 

@@ -2,6 +2,58 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-19 — T8 Round 2 runner mode, `--prompt-group`, and `--probe-group` — *Antigravity*
+
+**Done**
+- Added `PROMPT_GROUP_CHOICES`, `filter_prompt_dataset`, and `group="all"` to `load_prompt_dataset` in [`regressions/common.py`](regressions/common.py) (validating the full JSONL before filtering) and wired `--prompt-group {all,fitting,held_out}` across all 6 `regressions/{1,3,5,6,9,10}/repro.py` scripts.
+- Added `--probe-group` (and `ConvertOptions` dataclass) to [`regressions/to_pairs.py`](regressions/to_pairs.py): auto-enabled for `side == "buggy"` prompt-index inputs (refused for `side == "fixed"`), prefixing `case_id` as `p<cand>-<sanitized>` so all 24 held-out buggy prompts collapse to one probe group `P<cand>` in `sbv verdict` while fixed calibration runs keep raw IDs for `is_fitting_prompt`.
+- Added `--round2` mode to [`scripts/run_regressions.sh`](scripts/run_regressions.sh) (default T6 mode unchanged) covering the 8 calibrated variants (recording `#1 tinyllama` as `skipped_unreproduced_in_t6`), running fixed (`all`, 48) and buggy (`held_out`, 24) with `--runs 1`, converting via `to_pairs`, running per-arm `sbv verdict --reference-engine` and one pooled `--heldout` command, and saving factual `round2-summary.txt` (no D8 total count).
+- Verified offline (`bash -n`, 6-dataset `--prompt-group` + full-file SHA-256 rejection, 24-prompt `P10` grouping with `p=3.10101e-14` / `ANOMALOUS=24` on synthetic divergent data, `ruff`, `ruff format`, `mypy`, `mypy --strict` across all 9 `regressions/*.py`, `pytest` 731 passed, `check_protected_files.sh`) with zero live `llama-server` calls and no edits to protected files or `calib_prompts.jsonl`.
+
+## 2026-12-19 — Replace `#1` Gemma calibration prompts for T8 Round 2 — *Antigravity*
+
+**Done**
+- Replaced `regressions/1/calib_prompts.jsonl` (`sha256=e1b1e41d21664c23c41fae7a65f70a255a70d5ad696d146b9c5edb6414f09003`) with 48 brand-new `(prompt_p, prompt_u)` pairs (`c1-01r2a`..`c1-48r2...`, no overlap with T6 `#1` defaults) balanced exactly `24` `fitting` / `24` `held_out` under `sbv.verdict.is_fitting_prompt` and `regressions.common.prompt_half_for_id`.
+- Verified solely via `/tokenize` on `engines/f174553e1621/cpu/bin/llama-server` with `models/gemma-3-1b-it-Q4_K_M.gguf` (no generation/completion run, server stopped cleanly): `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=True` (`p[:1] == u[:1] == (2,)` on `48/48`, `len(p)` 19–25, `len(u)` 18–26) and also `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=False` (the actual CLI default of `regressions/1/repro.py`, `len(p)` 18–24, `len(u)` 17–25).
+- Pre-registered before any T8 Round 2 run; left all other `calib_prompts.jsonl` files, `src/`, `tests/`, `configs/`, `docs/tasks/`, and `.github/` untouched.
+
+## 2026-12-19 — T8 verdicts & held-out calibration report (`docs/regression-verdicts.md`) — *Antigravity*
+
+**Done**
+- Documented local `sbv verdict` and `--heldout` evaluation on `feat/regression-eval` (merged with PR #19 at `1726c3f`) from `runs/t8-rerun-v2` (`18/18 ok`, `0` early-EOS stops) and `runs/t8-pairs/{t6,calib}` (`34` T6 + `15` calibration RunStores).
+- Added [`docs/regression-verdicts.md`](docs/regression-verdicts.md): `ANOMALOUS=0` across all 13 runnable buggy arms (`EXPECTED=3` on every divergent buggy arm because `delta_mu` is uncalibrated, `t_star=0` has `d=None` / `t_star>0` has `d <= delta`, and 3-repeat single-prompt Fisher `p >= 0.04 > 0.01`); `#1` `gemma3` exited `2` on `6 < 20` distinct fitting 2-token `p2` prefixes; pooled 13-run held-out scored `5/312 (1.60%)`, 95% upper bound `3.3399%` (`PASS`); D8 candidate count explicitly deferred to project lead.
+
+## 2026-12-19 — Always save T6 `prompts`/`requests` + implement `regressions/to_pairs.py` (T8 Step 3) — *Antigravity*
+
+**Done**
+- Recorded `#5-v2` calibration (`runs/calib-d25/5-v2/fixed.json`): `eligible=47, ineligible=1 [c5-19k]` (`b_control` stopped naturally on `stop_type="eos"` at `86/128`, `a_mismatch` and `c_state_free` reached `128/128`).
+- Part A: Moved `record["prompts"]` and `record["requests"]` outside `if spec.prompt_meta is not None:` in `regressions/{1,3,5,6,9}/repro.py` so default `--runs` T6 records always save full prompt token IDs and request dicts without altering any prompts, flags, scales, or generation behavior.
+- Part B: Implemented [`regressions/to_pairs.py`](regressions/to_pairs.py) converting both `scripts/run_regressions.sh` `manifest.json` outputs and `--prompts` calibration index JSONs into `sbv` schema-2 `RunStore` directories (`manifest.json` + `records.jsonl`) plus `<out_dir>/index.json`, matching PR #13 and PR #19 (`feat/state-calibration` `step_pattern`, `turn_index`, `ServerSettings`), refusing missing fields without fabrication, stripping `"prompt"` (plus `#10` `"stream"` and `#6` `"id_slot"` on `a_vs_c` / `control_no_shift_2stream_vs_1stream`), skipping `#9`'s non-replay `lora_effect_scale0_vs_active`, and flagging per-arm `early_eos` sides cleanly as `"error"`.
+- Verified offline across all 8 calibration runs (`runs/calib-d25/{10-default,10-bos,5-v2,3,6,1-gemma3,9-scale1,9-scale64}/fixed.json`, 15 RunStores × 48 pairs = 720 pairs, `0` `INPUT_MISMATCH`, `5-v2 a_vs_c` 24/24 + `b_vs_c` 23/24 with `c5-19k` excluded), rejection of legacy T6 JSON lacking `prompts`/`requests`, `#10` real 3-repeat T6 RunStore, and synthetic 3-repeat T6 RunStores for `#1/#3/#5/#6/#9`.
+
+## 2026-12-19 — `#1` T8 rerun + early-EOS ineligible-prompt handling across `regressions/` — *Antigravity*
+
+**Done**
+- Candidate `#1` T8 rerun (`scripts/run_regressions.sh runs/t8-rerun-c1 1` after merging `upstream/main` PR #12/`gemma-3-1b-it` manifest): `4/4 ok` (Gemma 3 1B matching `docs/regression-results.md` verbatim; TinyLlama `0/3` token divergences with split `a_vs_c` max `0.0` / `b_vs_c` max `0.2020`).
+- Added shared early-EOS eligibility helpers (`check_short_generation`, `check_early_eos`, `log_early_eos`, `summarize_eligibility`, `summarize_index_eligibility`) to [`regressions/common.py`](regressions/common.py): natural `stop_type == "eos"` below `expected_n_predict` returns a structured `"early_eos"` dict instead of raising `RuntimeError`, while non-EOS short outputs still raise.
+- Updated `write_prompts_index` and `run_fresh_trials` in `regressions/common.py` and wired all 6 scripts (`regressions/{1,3,5,6,9,10}/repro.py`) across both `--runs` and `--prompts` modes to finish all remaining arms/prompts cleanly, save all sides' `completion_to_dict(...)` outputs, record `"eligible"`, `"ineligible_reason"`, `"ineligible_sides"` (plus `"comparison_eligibility"` on multi-arm scripts) on every JSON record and stdout summary line, emit stderr diagnostics, and record `eligible_count` / `ineligible_count` / `ineligible_by_group` / `ineligible_prompt_ids` in the `--prompts` index JSON.
+- Verified offline (`stop_type="eos"` at `86 < 128`, `stop_type="limit"`/`"none"` raising `RuntimeError`, `len >= expected` returning `None`, `compare_runs` on `86 vs 128` and `86 vs 86`, index counts, `ruff`, `mypy --strict`, `pytest`, `check_protected_files.sh`) without modifying `calib_prompts.jsonl` or `runs/`.
+
+## 2026-12-18 — T8 Step 4 (D25): `--prompts` calibration support + 6x48 `calib_prompts.jsonl` — *Antigravity*
+
+**Done**
+- Added shared T4 JSONL prompt loader/validator (`load_prompt_dataset`, `prompt_half_for_id`, `resolve_prompt_out_paths`, `write_prompts_index`) to [`regressions/common.py`](regressions/common.py) enforcing unique IDs, T4 SHA-256 first-hex-digit halves (`fitting` / `held_out`), non-empty fields, repo-relative `prompts_file`, and `prompts_sha256`.
+- Added optional `--prompts FILE` and `--limit N` flags to all 6 regression scripts (`regressions/{10,5,3,6,1,9}/repro.py`), saving non-colliding `<stem>-<prompt_id>.json` + `.log` artifacts and an index manifest at `--out` with full prompt tokens, requests, provenance, and 128-token sides while keeping default (no `--prompts`) behavior unchanged.
+- Created 6 fresh 48-prompt datasets (`regressions/{10,5,3,6,1,9}/calib_prompts.jsonl`), each balanced 24 `fitting` / 24 `held_out` by the T4 SHA-256 rule with zero overlap against T6 prompt constants; verified offline (`--help`, valid load, malformed JSONL rejection, T6 non-overlap) and stopped before committing or running fixed-commit calibration.
+
+## 2026-12-18 — T8 Steps 1–2 (`scripts/run_regressions.sh` + `runs/t8-rerun`) — *Antigravity*
+
+**Done**
+- Added [`scripts/run_regressions.sh`](scripts/run_regressions.sh) (`<out-dir> [candidate ...]`) covering all 18 rows (9 variants x buggy/fixed, `--runs 3`) from `docs/regression-results.md`, reusing existing `engines/<sha12>/cpu/bin/llama-server` binaries (or building via `scripts/build_at_commit.sh` if absent), checking `scripts/models.tsv` before running each model, downloading via `scripts/download_models.sh` when present, and writing atomic `<out-dir>/manifest.json` records.
+- Tested syntax/argument validation (`bash -n`, `shellcheck`, and unknown candidate rejection exiting non-zero with usage error).
+- Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
+- Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
+
 ## 2026-12-19 — T8 round 2 preregistration — *Claude (lead, chat)*
 
 - Recorded T8 round 1 (0 candidates met D8 on Shiva's laptop; development data) and why the
