@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — T4 Round 4 scoring — *Codex*
+
+- Fit both bands to the eligible fitting maxima. Exclude short EOS pairs and report the number
+  of excluded text IDs and pairs. Apply D24 to every run and the pooled result in the Round 4
+  status line. See `log/codex.md` for verification.
+
 ## 2026-12-19 — T8 round 2 preregistration — *Claude (lead, chat)*
 
 - Recorded T8 round 1 (0 candidates met D8 on Shiva's laptop; development data) and why the

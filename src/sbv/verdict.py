@@ -58,6 +58,7 @@ class Generation:
     # Supplied when the generation stopped on EOS and the record identifies that token.
     eos_token_id: int | None = None
     non_finite_indexes: frozenset[int] = frozenset()
+    stopped_at_eos: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,16 @@ class Pair:
                 if type(length) is int:
                     return length
         return self.planned_n_predict
+
+    @property
+    def early_eos(self) -> bool:
+        length = self.planned_n_predict or self.n_predict
+        return length is not None and any(
+            generation is not None
+            and (generation.stopped_at_eos or generation.eos_token_id is not None)
+            and len(generation.tokens) < length
+            for generation in (self.a.generation, self.b.generation)
+        )
 
 
 @dataclass(frozen=True)
@@ -259,6 +270,8 @@ def _disagrees_with_repeat(generation: Generation, repeats: tuple[Generation, ..
 
 
 def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
+    if pair.early_eos:
+        return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "early_eos")
     a, b = pair.a.generation, pair.b.generation
     if pair.a.error is not None or pair.b.error is not None:
         return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "record_error")
@@ -345,12 +358,6 @@ def heldout_matching_key(sample: Pair) -> CalibrationKey | None:
     return replace(cross, kind="replay", settings=frozenset({profile}))
 
 
-def _nearest_rank_99(values: Sequence[float]) -> float:
-    # Integer arithmetic gives the exact nearest rank, including multiples of 100.
-    rank = (99 * len(values) + 99) // 100
-    return sorted(values)[rank - 1]
-
-
 def is_fitting_prompt(case_id: str) -> bool:
     # The first hex digit is the high nibble of the first byte.
     return (sha256(case_id.encode()).digest()[0] >> 4) % 2 == 0
@@ -403,12 +410,12 @@ def fit_matching_set(group: Group, matching: Iterable[Pair]) -> Calibration:
     delta_prompts = {prompt for (prompt, _), evidence in samples.items() if evidence.d is not None}
     divergent = {prompt for (prompt, _), evidence in samples.items() if evidence.t_star is not None}
     return Calibration(
-        _nearest_rank_99(maxima),
+        max(maxima),
         len(delta_prompts),
         len(divergent),
         prompt_count,
         excluded_samples,
-        delta_mu=_nearest_rank_99(margins) if len(margins) >= 20 else None,
+        delta_mu=max(margins) if len(margins) >= 20 else None,
         delta_mu_samples=len(margins),
     )
 
@@ -427,7 +434,7 @@ def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
             evidence,
             None,
             0,
-            reason="no_matching_calibration",
+            reason="early_eos" if pair.early_eos else "no_matching_calibration",
         )
     verdict = Verdict(
         pair.keys,
@@ -499,7 +506,7 @@ def judge_pairs(
     threshold = RATE_ALPHA / len(tests)
     for index, verdict in enumerate(verdicts):
         p_value = tests.get(verdict.group)
-        if p_value is not None:
+        if p_value is not None and verdict.reason != "early_eos":
             if verdict.outcome == Outcome.EXPECTED and p_value <= threshold:
                 verdict = replace(verdict, outcome=Outcome.ANOMALOUS, reason="rate")
             verdicts[index] = replace(verdict, p_value=float(p_value))
