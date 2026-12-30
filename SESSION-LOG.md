@@ -2,6 +2,13 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — PR #23 D18 review fix — *Codex*
+
+- Keep non-finite evidence anomalous when a generation stops early at EOS. Added a NaN
+  regression test and a CLI test using the stored non-finite marker and no fitted band.
+- Merged `origin/main` at `cc36273` and preserved all 32 existing entries. See `log/codex.md`
+  for verification.
+
 ## 2026-12-30 — T4 Round 4 scoring — *Codex*
 
 - Fit both bands to the eligible fitting maxima. Exclude short EOS pairs and report the number

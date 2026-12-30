@@ -425,6 +425,7 @@ def _fit_bands(
 ) -> dict[Group, Calibration | None]:
     bands: dict[Group, Calibration | None] = {}
     for pair in pairs:
+        # Finite early stops are excluded, and D18 anomalies need no band.
         if pair.group in bands or pair.early_eos:
             continue
         candidates = reference if reference is not None and pair.group.kind == "replay" else samples
@@ -470,7 +471,7 @@ def _print_early_eos(path: Path, pairs: Sequence[Pair], *, calibration: bool) ->
     totals: dict[str, list[str]] = defaultdict(list)
     sets: dict[CalibrationKey | Group, dict[str, list[str]]] = {}
     for pair in pairs:
-        early = pair.early_eos
+        early = pair.excluded_by_early_eos
         if not calibration and not early:
             continue
         key = heldout_matching_key(pair) or pair.group

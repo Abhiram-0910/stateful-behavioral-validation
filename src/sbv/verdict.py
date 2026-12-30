@@ -105,6 +105,13 @@ class Pair:
             for generation in (self.a.generation, self.b.generation)
         )
 
+    @property
+    def excluded_by_early_eos(self) -> bool:
+        if not self.early_eos:
+            return False
+        _, excluded = _assess(self)
+        return excluded is not None and excluded.reason == "early_eos"
+
 
 @dataclass(frozen=True)
 class Evidence:
@@ -270,8 +277,6 @@ def _disagrees_with_repeat(generation: Generation, repeats: tuple[Generation, ..
 
 
 def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
-    if pair.early_eos:
-        return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "early_eos")
     a, b = pair.a.generation, pair.b.generation
     if pair.a.error is not None or pair.b.error is not None:
         return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "record_error")
@@ -282,8 +287,11 @@ def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
         pair.b, evidence.t_star
     )
     evidence = replace(evidence, non_finite=non_finite)
-    if not non_finite and _has_missing_evidence(evidence):
-        return evidence, ExcludedSample(pair.keys, Outcome.ERROR, "missing_evidence")
+    if not non_finite:
+        if pair.early_eos:
+            return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "early_eos")
+        if _has_missing_evidence(evidence):
+            return evidence, ExcludedSample(pair.keys, Outcome.ERROR, "missing_evidence")
     if a.prompt_tokens != b.prompt_tokens:
         return evidence, ExcludedSample(pair.keys, Outcome.INPUT_MISMATCH, "prompt_tokens")
     if _request_parameters(a) != _request_parameters(b):
@@ -426,26 +434,15 @@ def above_band(value: float | None, band: float | None) -> bool:
 
 def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
     evidence, excluded = _assess(pair)
-    if calibration is None:
-        return Verdict(
-            pair.keys,
-            pair.group,
-            Outcome.ERROR,
-            evidence,
-            None,
-            0,
-            reason="early_eos" if pair.early_eos else "no_matching_calibration",
+    verdict = Verdict(pair.keys, pair.group, Outcome.ERROR, evidence, None, 0)
+    if calibration is not None:
+        verdict = replace(
+            verdict,
+            delta=calibration.delta,
+            calibration_prompts=calibration.delta_prompts,
+            delta_mu=calibration.delta_mu,
+            delta_mu_samples=calibration.delta_mu_samples,
         )
-    verdict = Verdict(
-        pair.keys,
-        pair.group,
-        Outcome.ERROR,
-        evidence,
-        calibration.delta,
-        calibration.delta_prompts,
-        delta_mu=calibration.delta_mu,
-        delta_mu_samples=calibration.delta_mu_samples,
-    )
     diverged = evidence.t_star is not None
     if evidence.non_finite:
         return replace(
@@ -454,6 +451,13 @@ def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
             reason="non_finite",
             logprob_only=not diverged,
         )
+    if calibration is None:
+        reason = (
+            "early_eos"
+            if excluded is not None and excluded.reason == "early_eos"
+            else "no_matching_calibration"
+        )
+        return replace(verdict, reason=reason)
     if excluded is not None:
         return replace(verdict, outcome=excluded.outcome, reason=excluded.reason)
     exceeds = above_band(evidence.d, calibration.delta) or above_band(
@@ -482,7 +486,7 @@ def rate_tests(
 ) -> dict[Group, Fraction]:
     groups: dict[Group, dict[tuple[int, ...], bool]] = {}
     for pair, verdict in zip(pairs, verdicts, strict=True):
-        if verdict.outcome in ELIGIBLE_OUTCOMES:
+        if pair.group in calibrations and verdict.outcome in ELIGIBLE_OUTCOMES:
             assert pair.a.generation is not None
             prompt = pair.a.generation.prompt_tokens
             prompts = groups.setdefault(pair.group, {})

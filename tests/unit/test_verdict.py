@@ -239,6 +239,16 @@ def test_non_finite_chosen_logprob_in_prefix_is_anomalous_without_state_evidence
     assert verdict.logprob_only and verdict.evidence.d is None
 
 
+def test_non_finite_chosen_logprob_is_anomalous_before_early_eos() -> None:
+    sample = pair()
+    stopped = replace(BASE, tokens=(9,), logprobs=(float("nan"),), stopped_at_eos=True)
+    sample = replace(sample, a=replace(sample.a, generation=stopped))
+
+    verdict = judge_pair(sample, BAND)
+
+    assert (verdict.outcome, verdict.reason) == (Outcome.ANOMALOUS, "non_finite")
+
+
 def test_non_finite_chosen_logprob_used_in_repeat_is_anomalous() -> None:
     sample = divergent(pair(), first=True)
     assert sample.a.generation is not None

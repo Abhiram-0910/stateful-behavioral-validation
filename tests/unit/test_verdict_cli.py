@@ -615,6 +615,26 @@ def test_verdict_uses_t3_non_finite_index_metadata(tmp_path: Path, location: str
     assert (row["outcome"], row["reason"]) == expected
 
 
+def test_verdict_reports_early_eos_with_non_finite_evidence_as_anomalous(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    a, b = turn(0, 1), turn(0, 1)
+    a.update(stop_type="eos", generated_token_ids=[10], logprobs=[None], non_finite_indexes=[0])
+    settings = {"cache_type_k": ["f16", "q8_0"]}
+    run = write_run(
+        tmp_path / "probe", [record("a", "p4-case", [a]), record("b", "p4-case", [b])], settings
+    )
+    cal = calibration(tmp_path / "cal", "cache_type_k", ["f16", "q8_0"])
+
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+
+    (row,) = verdicts(run)
+    assert (row["outcome"], row["reason"], row["p_value"]) == ("ANOMALOUS", "non_finite", None)
+    output = capsys.readouterr().out
+    assert f"early EOS {run} judged excluded text IDs=0 pairs=0" in output
+    assert "ANOMALOUS=1" in output
+
+
 def test_pairing_repeats_is_exact_within_configuration_and_turn(tmp_path: Path) -> None:
     rows = [
         record(config, "p4-case", [turn(0, 1, shift=shift)], repeat)
