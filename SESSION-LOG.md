@@ -21,6 +21,10 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Fix 5 (Bonferroni summary): Updated `run_round2_postprocess` in [`scripts/run_regressions.sh`](scripts/run_regressions.sh) to compute `k` (arms judged per variant, controls included), exact `thresh=0.01/k`, and exact float comparison `SIGNIFICANT=<yes|no>` next to every arm line in `round2-summary.txt`.
 - Added 15 synthetic unit tests in [`tests/unit/test_round2_evidence.py`](tests/unit/test_round2_evidence.py) covering missing evidence, `NaN`/`+Inf`/`-Inf` (including masked-top and divergence-top cases), missing/bool defaults, clean and `NaN` early-EOS, and rejected prompt IDs.
 - Re-ran ONLY conversion and verdicts on `runs/t8-round2-dryrun` (zero `llama-server` calls, `repro-*/` and `manifest.json` untouched): `#5` buggy `a_vs_c` `ERROR=4` rows (`c5-08b`, `c5-26b`, `c5-32b`, `c5-48d`) are now `reason="early_eos"`; `#5` fixed `b_vs_c` `c5-19k` keeps `status="ok"`, `stop_type="eos"`, 86 tokens and is excluded by `sbv` as early EOS; `#1` `gemma3` `a_vs_c` remains `div=23/24 ANOMALOUS=24` (`c1-22r2e` `logprob_only=true`); pooled D24 remains `5/360 (1.39%, 95% upper 2.8980%) target <= 5% PASS`.
+## 2026-12-30 — T8 round 2: k counts planned arms — *Claude (lead, chat)*
+
+- Before any paper run: Bonferroni k is the number of planned arms, so a failed arm never
+  lowers it (stricter than "arms judged").
 
 ## 2026-12-30 — T8 round 2: Bonferroni scope and missing evidence — *Claude (lead, chat)*
 

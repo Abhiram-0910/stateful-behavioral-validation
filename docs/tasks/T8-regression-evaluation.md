@@ -87,8 +87,9 @@ Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lea
   because our builds have no TLS. Added on 2026-12-30, before any round-2 run of any candidate.
 - **Bonferroni scope (clarified 2026-12-30, before any paper run).** The runner judges each arm in
   its own `sbv verdict` call, so each call has one group and uses 0.01. For D8, an arm's rate test
-  counts as significant only if `p <= 0.01 / k`, where `k` is the number of arms judged for that
-  candidate variant, control arms included. The round-2 summary states `k` and the threshold
+  counts as significant only if `p <= 0.01 / k`, where `k` is the number of arms planned for that
+  candidate variant, control arms included. An arm whose call fails is reported as ERROR and still
+  counts in `k`, so a failure never makes the test less strict. The round-2 summary states `k` and the threshold
   next to each arm.
 - **Missing evidence is never a signal.** A missing log-prob, alignment, seed or `n_probs` value is
   missing evidence (excluded, reason `missing_evidence`), never non-finite and never a default.
