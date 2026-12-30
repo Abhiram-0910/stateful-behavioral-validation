@@ -1,0 +1,24 @@
+=== T8 Round 2 summary -> runs/t8-round2-dryrun ===
+Repro entries: 18 | totals: {'ok': 16, 'skipped_unreproduced_in_t6': 2}
+  # 1 [tinyllama] fixed -> skipped_unreproduced_in_t6 (n_swa=0; never reproduced in T6)
+  # 1 [tinyllama] buggy -> skipped_unreproduced_in_t6 (n_swa=0; never reproduced in T6)
+
+Per-candidate / variant / arm:
+  #10 [default] stateful_vs_state_free (BUG) | buggy[exit=0] p=3.10101e-14 div=24/24 ANOMALOUS=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  #10 [bos-prompts] stateful_vs_state_free (BUG) | buggy[exit=0] p=0.000779619 div=24/24 ANOMALOUS=24 | fixed heldout: 1/24 (4.17%, 95% upper 18.2892%) target <= 5% MISS
+  # 5 [default] a_vs_c (BUG) | buggy[exit=0] p=5.67846e-13 div=20/20 ANOMALOUS=20 ERROR=4 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 5 [default] b_vs_c (CTRL) | buggy[exit=0] p=0.452117 div=15/24 ANOMALOUS=2 CONSISTENT=8 EXPECTED=14 | fixed heldout: 2/24 (8.33%, 95% upper 23.9801%) target <= 5% MISS
+  # 3 [default] a_vs_c (BUG) | buggy[exit=0] p=3.10101e-14 div=24/24 ANOMALOUS=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 3 [default] b_vs_c (CTRL) | buggy[exit=0] p=0.113509 div=18/24 CONSISTENT=6 EXPECTED=18 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 6 [default] a_vs_c (BUG) | buggy[exit=0] p=3.10101e-14 div=24/24 ANOMALOUS=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 6 [default] b_vs_c (BUG) | buggy[exit=0] p=3.10101e-14 div=24/24 ANOMALOUS=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 6 [default] control_no_shift_2stream_vs_1stream (CTRL) | buggy[exit=0] p=1 div=0/24 CONSISTENT=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 1 [gemma3] a_vs_c (BUG) | buggy[exit=0] p=7.75251e-13 div=23/24 ANOMALOUS=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 1 [gemma3] b_vs_c (CTRL) | buggy[exit=0] p=1 div=0/24 CONSISTENT=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 9 [attempt1-scale1] a_vs_c (BUG) | buggy[exit=0] p=0.877592 div=3/24 ANOMALOUS=7 CONSISTENT=14 EXPECTED=3 | fixed heldout: 2/24 (8.33%, 95% upper 23.9801%) target <= 5% MISS
+  # 9 [attempt1-scale1] b_vs_c (CTRL) | buggy[exit=0] p=1 div=0/24 CONSISTENT=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 9 [attempt2-scale64] a_vs_c (BUG) | buggy[exit=0] p=4.24025e-06 div=23/24 ANOMALOUS=23 CONSISTENT=1 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+  # 9 [attempt2-scale64] b_vs_c (CTRL) | buggy[exit=0] p=1 div=0/24 CONSISTENT=24 | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS
+
+Pooled D24 (exit=0): pooled 5/360 (1.39%, 95% upper 2.8980%) target <= 5% PASS
+Held-out log: runs/t8-round2-dryrun/verdicts/heldout.log
