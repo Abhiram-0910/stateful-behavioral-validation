@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — T8 round 2: #14 withdrawn — *Claude (lead, chat)*
+
+- #14 leaves round 2 before any run: its 2024 replies can't be parsed by sbv's client. It's
+  reported as reproduced under the T6 rule only, not counted for D8.
+
 ## 2026-12-30 — Merge `upstream/main` (`9ef0d50`) and PR #26 fixes: ambiguous `null_indexes`, `#10` stream alignment, independent fixed `p` — *Antigravity*
 
 **Done**

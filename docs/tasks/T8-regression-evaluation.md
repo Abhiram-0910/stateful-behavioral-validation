@@ -95,5 +95,9 @@ Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lea
   missing evidence (excluded, reason `missing_evidence`), never non-finite and never a default.
   Only a value that the engine actually returned as NaN or Inf counts as non-finite (D18). An
   early-EOS record keeps its generation, so a non-finite value in it is still seen.
+- **#14 withdrawn (2026-12-30, before any round-2 run of it).** The 2024 server returns no token
+  ids, byte strings, log-probs or `stop_type`, so `sbv.client.parse_completion` cannot read its
+  replies. A translation layer would need interned ids and derived fields that sbv cannot check.
+  #14 is reported only as reproduced under the T6 rule and is not counted for D8.
 - **No changes after data.** No prompt, flag, arm or rule changes once any round-2 run has
   started.
