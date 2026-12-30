@@ -80,5 +80,10 @@ Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lea
 - **Negative control (D24).** Pooled over every candidate's fixed held-out half. A single
   calibration cannot pass alone: 0/24 already gives an upper bound of 11.7%. Disclosure: the
   round-1 pooled figure (5/312, upper bound 3.34%) was seen before this choice.
+- **T7 candidates.** #13 (attempt 2) and #14 (attempt 2), as recorded in
+  `docs/regressions-new.md` on PR #15, join round 2 under the same rules. Each gets 48 fresh
+  prompts, balanced into halves by the T4 rule and committed before any run. The bug arm is the
+  one that file reports as divergent on the buggy commit. #13's upstream test is not used,
+  because our builds have no TLS. Added on 2026-12-30, before any round-2 run of any candidate.
 - **No changes after data.** No prompt, flag, arm or rule changes once any round-2 run has
   started.
