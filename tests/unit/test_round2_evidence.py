@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import math
+import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -174,18 +176,21 @@ def _run_verdict(buggy_rs: Path, calib_rs: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in lines if line.strip()]
 
 
-def _load_summary_formatter() -> Any:
+def _load_runner_helpers() -> dict[str, Any]:
     sh_path = _REPO_ROOT / "scripts" / "run_regressions.sh"
     sh_src = sh_path.read_text(encoding="utf-8")
     fn_start = sh_src.index("run_round2_postprocess() {")
     py_start = sh_src.index("<<'PY'\n", fn_start) + len("<<'PY'\n")
     py_end = sh_src.index("\nPY\n", py_start)
     py_code = sh_src[py_start:py_end]
-    # Execute only pure definitions (stop before _main invocation).
     cutoff = py_code.index('\nif __name__ == "__main__":')
     ns: dict[str, Any] = {}
     exec(py_code[:cutoff], ns)
-    return ns["format_round2_summary"]
+    return ns
+
+
+def _load_summary_formatter() -> Any:
+    return _load_runner_helpers()["format_round2_summary"]
 
 
 def test_common_parse_top_list_and_chunk_preserve_missing_as_none() -> None:
@@ -484,3 +489,229 @@ def test_prompt_id_requiring_rewrite_raises(tmp_path: Path, bad_id: str) -> None
     idx = _write_index(tmp_path / "bad_id", "buggy", [(bad_id, "held_out", rec)])
     with pytest.raises(ValueError, match="without rewriting"):
         convert_input(idx, tmp_path / "out_bad_id", _BUGGY_OPTS)
+
+
+def test_ambiguous_multi_owner_non_finite_stays_in_null_indexes_and_is_masked(
+    tmp_path: Path,
+) -> None:
+    # Exact multi-owner pattern from tests/unit/test_alignment.py:249-253.
+    e3 = 0xE3
+    wire_reply: dict[str, Any] = {
+        "tokens": [e3, 132, 132, e3],
+        "content": "ぁ�",
+        "completion_probabilities": [
+            {
+                "id": 132,
+                "bytes": list("ぁ".encode()),
+                "logprob": None,
+                "top_logprobs": [
+                    {"id": 132, "bytes": list("ぁ".encode()), "logprob": None},
+                    {"id": 99, "bytes": [97], "logprob": -1.0},
+                ],
+            }
+        ],
+        "stop_type": "limit",
+        "truncated": False,
+        "tokens_evaluated": 3,
+        "tokens_cached": 0,
+        "timings": {"cache_n": 0, "prompt_n": 3},
+    }
+    parsed = parse_completion(wire_reply)
+    assert parsed.ambiguous_indexes == (1, 2)
+    assert parsed.non_finite_indexes == (1, 2)
+    assert 1 in parsed.null_indexes and 2 in parsed.null_indexes
+
+    a_comp = completion_to_dict(parsed)
+    assert a_comp["ambiguous_indexes"] == [1, 2]
+    assert 1 in a_comp["null_indexes"] and 2 in a_comp["null_indexes"]
+    assert a_comp["non_finite_indexes"] == [1, 2]
+
+    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
+    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
+    turn = st_rec["turns"][0]
+    assert turn["ambiguous_indexes"] == [1, 2]
+    assert 1 in turn["null_indexes"] and 2 in turn["null_indexes"]
+    assert turn["non_finite_indexes"] == [1, 2]
+
+    verdicts = _run_verdict(buggy_rs, calib_rs)
+    assert len(verdicts) == 1
+    assert verdicts[0]["non_finite"] is False
+    assert verdicts[0]["outcome"] == "ERROR"
+    assert verdicts[0]["reason"] == "missing_evidence"
+
+
+def _make_c10_chunks(tokens: list[int], logprobs: list[float | None]) -> list[dict[str, Any]]:
+    chunks: list[dict[str, Any]] = []
+    for tok, lp in zip(tokens, logprobs, strict=True):
+        chunks.append(
+            {
+                "content": "a",
+                "tokens": [tok],
+                "completion_probabilities": [
+                    {
+                        "id": tok,
+                        "bytes": [97],
+                        "logprob": lp,
+                        "top_logprobs": [
+                            {"id": tok, "bytes": [97], "logprob": lp},
+                            {"id": tok + 100, "bytes": [98], "logprob": -1.0},
+                        ],
+                    }
+                ],
+                "stop": False,
+                "tokens_evaluated": 3,
+            }
+        )
+    chunks.append(
+        {
+            "content": "",
+            "tokens": [],
+            "stop": True,
+            "stop_type": "limit",
+            "truncated": False,
+            "tokens_evaluated": 3,
+            "tokens_cached": 7,
+            "timings": {"cache_n": 0, "prompt_n": 3},
+        }
+    )
+    return chunks
+
+
+def _make_c10_stream_record(
+    prompt_id: str,
+    prompt_tokens: list[int],
+    chunks: list[dict[str, Any]],
+) -> dict[str, Any]:
+    repro10 = importlib.import_module("regressions.10.repro")
+    parsed, toks, lps, tops, text, _ = repro10._collect_stream_outputs(chunks)
+    req: dict[str, Any] = {"n_predict": 4, "n_probs": 5, "seed": 0, "temperature": 0.0}
+    sf_reply = _make_completion(
+        [10, 11, 12, 13],
+        null_indexes=[],
+        ambiguous_indexes=[],
+        non_finite_indexes=[],
+    )
+    return {
+        "candidate": 10,
+        "engine_commit": _ENGINE_COMMIT,
+        "binary_sha256": _BINARY_SHA,
+        "model": "models/tinyllama-1.1b-chat-Q4_K_M.gguf",
+        "model_sha256": _TINYLLAMA_SHA,
+        "bos_prompts": True,
+        "prompt_id": prompt_id,
+        "prompts": {"bread_tokens": prompt_tokens},
+        "state_free": {"request": req, "reply": sf_reply},
+        "stateful": {
+            "stream_request": {**req, "stream": True},
+            "stream_chunks": chunks,
+            "stream_tokens": toks,
+            "stream_logprobs": lps,
+            "stream_top_logprobs": tops,
+            "stream_text": text,
+            "stream_alignment": parsed.alignment,
+            "stream_null_indexes": list(parsed.null_indexes),
+            "stream_ambiguous_indexes": list(parsed.ambiguous_indexes),
+            "stream_non_finite_indexes": list(parsed.non_finite_indexes),
+        },
+        "ineligible_sides": [],
+    }
+
+
+def test_c10_stream_helper_records_alignment_and_non_finite_through_verdict(
+    tmp_path: Path,
+) -> None:
+    calib_recs: list[tuple[str, str, dict[str, Any]]] = []
+    fit_idx = 0
+    ho_idx = 0
+    seq = 1
+    clean_chunks = _make_c10_chunks([10, 11, 12, 13], [-0.1, -0.1, -0.1, -0.1])
+    while fit_idx < 24 or ho_idx < 24:
+        pid = f"c10-{seq:02d}a"
+        seq += 1
+        pts = [1, seq + 10, seq + 20]
+        if is_fitting_prompt(pid) and fit_idx < 24:
+            calib_recs.append((pid, "fitting", _make_c10_stream_record(pid, pts, clean_chunks)))
+            fit_idx += 1
+        elif not is_fitting_prompt(pid) and ho_idx < 24:
+            calib_recs.append((pid, "held_out", _make_c10_stream_record(pid, pts, clean_chunks)))
+            ho_idx += 1
+
+    calib_idx = _write_index(tmp_path / "c10_cal_in", "fixed", calib_recs, candidate=10)
+    cal_res = convert_input(calib_idx, tmp_path / "c10_cal_out", _FIXED_OPTS)
+    assert cal_res["runstores"][0]["missing_evidence_count"] == 0
+    calib_rs = tmp_path / "c10_cal_out" / cal_res["runstores"][0]["dir"]
+
+    # Clean buggy stream -> CONSISTENT, missing_evidence_count == 0
+    bug_clean_rec = _make_c10_stream_record("c10-02a", [1, 12, 22], clean_chunks)
+    bug_clean_idx = _write_index(
+        tmp_path / "c10_clean_in", "buggy", [("c10-02a", "held_out", bug_clean_rec)], candidate=10
+    )
+    bug_clean_res = convert_input(bug_clean_idx, tmp_path / "c10_clean_out", _BUGGY_OPTS)
+    assert bug_clean_res["runstores"][0]["missing_evidence_count"] == 0
+    bug_clean_rs = tmp_path / "c10_clean_out" / bug_clean_res["runstores"][0]["dir"]
+    clean_verdicts = _run_verdict(bug_clean_rs, calib_rs)
+    assert clean_verdicts[0]["outcome"] == "CONSISTENT"
+
+    # Unambiguous JSON null in SSE stream -> non_finite / ANOMALOUS
+    nan_chunks = _make_c10_chunks([10, 11, 12, 13], [-0.1, None, -0.1, -0.1])
+    bug_nan_rec = _make_c10_stream_record("c10-02a", [1, 12, 22], nan_chunks)
+    assert bug_nan_rec["stateful"]["stream_alignment"] == "exact"
+    assert bug_nan_rec["stateful"]["stream_null_indexes"] == []
+    assert bug_nan_rec["stateful"]["stream_ambiguous_indexes"] == []
+    assert bug_nan_rec["stateful"]["stream_non_finite_indexes"] == [1]
+
+    bug_nan_idx = _write_index(
+        tmp_path / "c10_nan_in", "buggy", [("c10-02a", "held_out", bug_nan_rec)], candidate=10
+    )
+    bug_nan_res = convert_input(bug_nan_idx, tmp_path / "c10_nan_out", _BUGGY_OPTS)
+    bug_nan_rs = tmp_path / "c10_nan_out" / bug_nan_res["runstores"][0]["dir"]
+    nan_verdicts = _run_verdict(bug_nan_rs, calib_rs)
+    assert nan_verdicts[0]["non_finite"] is True
+    assert nan_verdicts[0]["outcome"] == "ANOMALOUS"
+    assert nan_verdicts[0]["reason"] == "non_finite"
+
+
+def test_fixed_rate_p_computed_independently_when_pooled_heldout_fails(tmp_path: Path) -> None:
+    calib_rs, buggy_rs = _build_calib_and_buggy(
+        tmp_path, _make_completion([10, 11, 12, 13], non_finite_indexes=[])
+    )
+    helpers = _load_runner_helpers()
+    run_heldout_stage = helpers["run_heldout_stage"]
+    format_round2_summary = helpers["format_round2_summary"]
+
+    def _failing_runner(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, returncode=2, stdout="", stderr="pooled failed")
+
+    verdicts_dir = tmp_path / "verdicts"
+    verdicts_dir.mkdir()
+    h_exit, h_by_path, h_p_by_path, h_errs, pooled_line, stage_failed = run_heldout_stage(
+        [calib_rs], verdicts_dir, runner=_failing_runner
+    )
+    assert h_exit == 2
+    assert stage_failed is True
+    assert h_p_by_path[str(calib_rs.resolve())] == Fraction(1, 1)
+    assert h_errs == {}
+
+    report = format_round2_summary(
+        out_dir=tmp_path,
+        entries=[
+            {"candidate": "5", "variant": "default", "side": "fixed", "status": "ok"},
+            {"candidate": "5", "variant": "default", "side": "buggy", "status": "ok"},
+        ],
+        variant_order=[("5", "default")],
+        calib_stores={("5", "default", "a_vs_c"): calib_rs},
+        buggy_stores={("5", "default", "a_vs_c"): buggy_rs},
+        calib_missing_counts={("5", "default", "a_vs_c"): 0},
+        buggy_missing_counts={("5", "default", "a_vs_c"): 0},
+        to_pairs_errors={},
+        verdict_results={},
+        heldout_by_path=h_by_path,
+        heldout_p_by_path=h_p_by_path,
+        heldout_errors_by_path=h_errs,
+        heldout_exit=h_exit,
+        pooled_line=pooled_line,
+        heldout_log_path=verdicts_dir / "heldout.log",
+    )
+    a_line = next(line for line in report.splitlines() if "a_vs_c (BUG)" in line)
+    assert "fixed heldout: ERROR missing_evidence=0 p=1 k=2 thresh=0.005 SIGNIFICANT=no" in a_line
+    assert "Pooled D24 (exit=2):" in report

@@ -23,7 +23,6 @@ from regressions.common import (
     check_short_generation,
     compare_runs,
     completion_to_dict,
-    extract_chunk_top_logprobs,
     greedy_params,
     load_prompt_dataset,
     load_provenance,
@@ -36,7 +35,7 @@ from regressions.common import (
     write_prompts_index,
     write_record,
 )
-from sbv.client import Client
+from sbv.client import Client, Completion, parse_completion
 from sbv.config import server_argv
 from sbv.server import Server
 
@@ -233,35 +232,50 @@ def _stream_with_busy_pin(
     return chunks, pin_result, timing
 
 
-def _collect_stream_outputs(
-    chunks: Sequence[Mapping[str, Any]],
-) -> tuple[list[int], list[float | None], list[list[dict[str, Any]] | None], str, str]:
+def _parse_stream_completion(chunks: Sequence[Mapping[str, Any]]) -> Completion:
+    """Assemble SSE chunks into a completion dict and parse with sbv.client.parse_completion."""
+    if not chunks:
+        raise RuntimeError("SSE stream returned no chunks")
     tokens: list[int] = []
-    logprobs: list[float | None] = []
-    top_logprobs: list[list[dict[str, Any]] | None] = []
     text_parts: list[str] = []
-    stop_type = "none"
+    probs: list[Any] = []
     for chunk in chunks:
         chunk_tokens = chunk.get("tokens")
         if isinstance(chunk_tokens, list):
             tokens.extend(int(t) for t in chunk_tokens)
-        c_lps, c_tops = extract_chunk_top_logprobs(chunk)
-        logprobs.extend(c_lps)
-        top_logprobs.extend(c_tops)
         content = chunk.get("content")
         if isinstance(content, str):
             text_parts.append(content)
-        raw_stop = chunk.get("stop_type")
-        if isinstance(raw_stop, str) and raw_stop:
-            stop_type = raw_stop
-    if not tokens and stop_type != "eos":
+        chunk_probs = chunk.get("completion_probabilities")
+        if isinstance(chunk_probs, list):
+            probs.extend(chunk_probs)
+    last = chunks[-1]
+    assembled: dict[str, Any] = {
+        "tokens": tokens,
+        "content": "".join(text_parts),
+        "completion_probabilities": probs,
+        "stop_type": last.get("stop_type"),
+        "truncated": last.get("truncated"),
+        "tokens_evaluated": last.get("tokens_evaluated"),
+        "tokens_cached": last.get("tokens_cached"),
+        "timings": last.get("timings"),
+    }
+    parsed = parse_completion(assembled)
+    if not parsed.generated_token_ids and parsed.stop_type != "eos":
         raise RuntimeError("SSE stream closed with zero tokens")
-    if len(logprobs) != len(tokens) or len(top_logprobs) != len(tokens):
-        raise RuntimeError(
-            f"SSE token/probability count mismatch: {len(tokens)} tokens vs "
-            f"{len(logprobs)} logprob entries"
-        )
-    return tokens, logprobs, top_logprobs, "".join(text_parts), stop_type
+    return parsed
+
+
+def _collect_stream_outputs(
+    chunks: Sequence[Mapping[str, Any]],
+) -> tuple[Completion, list[int], list[float | None], list[list[dict[str, Any]] | None], str, str]:
+    parsed = _parse_stream_completion(chunks)
+    tokens = list(parsed.generated_token_ids)
+    logprobs = list(parsed.logprobs)
+    top_logprobs: list[list[dict[str, Any]] | None] = [
+        list(entry) if entry is not None else None for entry in parsed.top_logprobs
+    ]
+    return parsed, tokens, logprobs, top_logprobs, parsed.generated_text, parsed.stop_type
 
 
 def _run_one_trial(
@@ -329,9 +343,14 @@ def _run_one_trial(
             )
             state_argv = list(state_srv.argv)
 
-    state_tokens, state_lps, state_tops, state_text, state_stop_type = _collect_stream_outputs(
-        chunks
-    )
+    (
+        state_parsed,
+        state_tokens,
+        state_lps,
+        state_tops,
+        state_text,
+        state_stop_type,
+    ) = _collect_stream_outputs(chunks)
     state_early = check_short_generation(len(state_tokens), state_stop_type, N_PREDICT, "stateful")
 
     comparison = compare_runs(
@@ -383,6 +402,10 @@ def _run_one_trial(
             "stream_logprobs": state_lps,
             "stream_top_logprobs": state_tops,
             "stream_text": state_text,
+            "stream_alignment": state_parsed.alignment,
+            "stream_null_indexes": list(state_parsed.null_indexes),
+            "stream_ambiguous_indexes": list(state_parsed.ambiguous_indexes),
+            "stream_non_finite_indexes": list(state_parsed.non_finite_indexes),
             "pin_request": greedy_params(cache_prompt=True, n_predict=4, ignore_eos=True),
             "pin_reply": pin_result.get("reply"),
             "timing": timing,

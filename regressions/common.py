@@ -410,7 +410,9 @@ def completion_to_dict(reply: Completion) -> dict[str, Any]:
             list(entry) if entry is not None else None for entry in reply.top_logprobs
         ],
         "alignment": reply.alignment,
-        "non_finite_indexes": sorted(reply.non_finite_indexes),
+        "null_indexes": list(reply.null_indexes),
+        "ambiguous_indexes": list(reply.ambiguous_indexes),
+        "non_finite_indexes": list(reply.non_finite_indexes),
         "stop_type": reply.stop_type,
         "truncated": reply.truncated,
         "tokens_evaluated": reply.tokens_evaluated,

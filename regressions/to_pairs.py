@@ -69,6 +69,8 @@ class SideData:
     alignment: str | None
     server_args: list[str]
     early_eos: dict[str, Any] | None
+    null_indexes: tuple[int, ...] | None = None
+    ambiguous_indexes: tuple[int, ...] | None = None
     non_finite_indexes: tuple[int, ...] = ()
 
 
@@ -144,14 +146,24 @@ def _require_int(obj: Mapping[str, Any], key: str, what: str) -> int:
     return val
 
 
-def _parse_client_non_finite_indexes(obj: Mapping[str, Any], what: str) -> tuple[int, ...]:
-    """Read client-recorded non_finite_indexes verbatim; never infer from null or floats."""
-    raw = obj.get("non_finite_indexes")
+def _parse_optional_index_list(
+    obj: Mapping[str, Any], key: str, what: str
+) -> tuple[int, ...] | None:
+    """Read an optional list of integer token indexes verbatim."""
+    raw = obj.get(key)
     if raw is None:
-        return ()
+        return None
     if not isinstance(raw, list) or not all(type(x) is int for x in raw):
-        raise ValueError(f"invalid 'non_finite_indexes' in {what}")
-    return tuple(sorted(set(raw)))
+        raise ValueError(f"invalid {key!r} in {what}")
+    return tuple(raw)
+
+
+def _parse_client_non_finite_indexes(
+    obj: Mapping[str, Any], what: str, *, key: str = "non_finite_indexes"
+) -> tuple[int, ...]:
+    """Read client-recorded non_finite_indexes verbatim; never infer from null or floats."""
+    parsed = _parse_optional_index_list(obj, key, what)
+    return () if parsed is None else tuple(sorted(set(parsed)))
 
 
 def _arm_evidence(
@@ -319,6 +331,8 @@ def _side_from_completion(comp_obj: object, ctx: SideContext) -> SideData:
     lps, tops = _validate_completion_arrays(
         tokens, comp.get("logprobs"), comp.get("top_logprobs"), what=ctx.label
     )
+    null_idxs = _parse_optional_index_list(comp, "null_indexes", ctx.label)
+    amb_idxs = _parse_optional_index_list(comp, "ambiguous_indexes", ctx.label)
     non_finite = _parse_client_non_finite_indexes(comp, ctx.label)
     stop_type = _require_str(comp, "stop_type", ctx.label)
     truncated = comp.get("truncated")
@@ -349,6 +363,8 @@ def _side_from_completion(comp_obj: object, ctx: SideContext) -> SideData:
         alignment=_opt_str(comp, "alignment"),
         server_args=ctx.server_args,
         early_eos=early,
+        null_indexes=null_idxs,
+        ambiguous_indexes=amb_idxs,
         non_finite_indexes=non_finite,
     )
 
@@ -365,7 +381,9 @@ def _side_from_c10_stream(
     lps, tops = _validate_completion_arrays(
         tokens, st.get("stream_logprobs"), st.get("stream_top_logprobs"), what="stateful"
     )
-    non_finite = _parse_client_non_finite_indexes(st, "stateful")
+    null_idxs = _parse_optional_index_list(st, "stream_null_indexes", "stateful")
+    amb_idxs = _parse_optional_index_list(st, "stream_ambiguous_indexes", "stateful")
+    non_finite = _parse_client_non_finite_indexes(st, "stateful", key="stream_non_finite_indexes")
     chunks = st.get("stream_chunks")
     if not isinstance(chunks, list) or not chunks:
         raise ValueError("missing non-empty stateful.stream_chunks")
@@ -403,9 +421,11 @@ def _side_from_c10_stream(
         truncated=truncated,
         tokens_evaluated=evaluated,
         tokens_cached=cached,
-        alignment=_opt_str(st, "alignment"),
+        alignment=_opt_str(st, "stream_alignment"),
         server_args=argv,
         early_eos=early,
+        null_indexes=null_idxs,
+        ambiguous_indexes=amb_idxs,
         non_finite_indexes=non_finite,
     )
 
@@ -888,11 +908,13 @@ def _build_facts_from_disk(engine_commit: str, binary_sha256: str) -> dict[str, 
 
 
 def _turn_dict(side: SideData, turn_index: int) -> dict[str, Any]:
-    non_finite_set = set(side.non_finite_indexes)
-    null_indexes = [
-        i for i, top in enumerate(side.top_logprobs) if top is None and i not in non_finite_set
-    ]
-    non_finite_indexes = sorted(non_finite_set)
+    null_indexes = (
+        list(side.null_indexes)
+        if side.null_indexes is not None
+        else [i for i, top in enumerate(side.top_logprobs) if top is None]
+    )
+    ambiguous_indexes = list(side.ambiguous_indexes) if side.ambiguous_indexes is not None else []
+    non_finite_indexes = list(side.non_finite_indexes)
     return {
         "index": turn_index,
         "request": side.request,
@@ -902,7 +924,7 @@ def _turn_dict(side: SideData, turn_index: int) -> dict[str, Any]:
         "top_logprobs": side.top_logprobs,
         "alignment": side.alignment,
         "null_indexes": null_indexes,
-        "ambiguous_indexes": [],
+        "ambiguous_indexes": ambiguous_indexes,
         "non_finite_indexes": non_finite_indexes,
         "stop_type": side.stop_type,
         "truncated": side.truncated,

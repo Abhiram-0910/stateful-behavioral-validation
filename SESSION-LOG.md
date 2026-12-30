@@ -2,6 +2,15 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — Merge `upstream/main` (`9ef0d50`) and PR #26 fixes: ambiguous `null_indexes`, `#10` stream alignment, independent fixed `p` — *Antigravity*
+
+**Done**
+- Merged `upstream/main` (`9ef0d50`, PR #27: `k` counts planned arms) into `fix/round2-evidence` (`e10c974`), resolving `SESSION-LOG.md` strictly append-only with zero deleted lines.
+- Fix 1 (ambiguous owners stay in `null_indexes`): Carried `null_indexes` and `ambiguous_indexes` alongside `non_finite_indexes` in `completion_to_dict` ([`regressions/common.py`](regressions/common.py)) and through `SideData`/`_turn_dict` ([`regressions/to_pairs.py`](regressions/to_pairs.py)). Removed `and i not in non_finite_set` from `null_indexes` so `sbv.cli` (`difference(null_indexes)`) masks multi-owner ambiguous entries identically to `sbv run`.
+- Fix 2 (`#10` stream parsing via `sbv.client.parse_completion`): Verified `parse_completion` succeeds on all 144 real `#10` dry-run SSE streams (`0` errors, `0` token mismatches, `0` logprob mismatches; `chunks[-1]` contains `stop_type`, `truncated`, `tokens_evaluated`, `tokens_cached`, and `timings`). Updated [`regressions/10/repro.py`](regressions/10/repro.py) (recording only; no prompt/flag/arm changes) to emit `stream_alignment`, `stream_null_indexes`, `stream_ambiguous_indexes`, and `stream_non_finite_indexes`, and wired [`regressions/to_pairs.py`](regressions/to_pairs.py) (`_side_from_c10_stream`) to read them verbatim (no default for `stream_alignment`).
+- Fix 3 (independent per-arm fixed-side `p`): Extracted `collect_heldout_rate_ps` and `run_heldout_stage` in [`scripts/run_regressions.sh`](scripts/run_regressions.sh) so each calibration RunStore's fixed-side rate-test `p` is evaluated via `sbv.heldout.evaluate_heldout` regardless of pooled `--heldout` exit code, with per-store `try/except` error isolation keeping planned `k` intact.
+- Added 3 tests to [`tests/unit/test_round2_evidence.py`](tests/unit/test_round2_evidence.py) (14 total) and confirmed all 3 fail on `7fb67e2` via a temporary detached worktree.
+
 ## 2026-12-30 — PR #26 re-review fixes: client `non_finite_indexes`, `missing_evidence` exclusions, and variant `k` on both sides — *Antigravity*
 
 **Done**

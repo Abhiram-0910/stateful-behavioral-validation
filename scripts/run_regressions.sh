@@ -505,6 +505,74 @@ def read_heldout_rate_p(cal_path: Path) -> Fraction | None:
     return next(iter(unique))
 
 
+def collect_heldout_rate_ps(
+    all_calib_paths: list[Path],
+) -> tuple[dict[str, Fraction | None], dict[str, str], bool]:
+    """Evaluate each calibration RunStore independently; isolate per-store failures."""
+    p_by_path: dict[str, Fraction | None] = {}
+    errors: dict[str, str] = {}
+    failed = False
+    for cal_path in all_calib_paths:
+        resolved = str(cal_path.resolve())
+        try:
+            p_by_path[resolved] = read_heldout_rate_p(cal_path)
+        except Exception as exc:
+            p_by_path[resolved] = None
+            errors[resolved] = str(exc) or type(exc).__name__
+            failed = True
+    return p_by_path, errors, failed
+
+
+def run_heldout_stage(
+    all_calib_paths: list[Path],
+    verdicts_dir: Path,
+    *,
+    runner=subprocess.run,
+) -> tuple[int | None, dict[str, str], dict[str, Fraction | None], dict[str, str], str, bool]:
+    """Run pooled --heldout and independently compute each arm's fixed-side rate-test p."""
+    heldout_log_path = verdicts_dir / "heldout.log"
+    heldout_exit: int | None = None
+    heldout_by_path: dict[str, str] = {}
+    heldout_p_by_path: dict[str, Fraction | None] = {}
+    heldout_errors_by_path: dict[str, str] = {}
+    pooled_line = "(no fixed calibration RunStores produced)"
+    stage_failed = False
+
+    if all_calib_paths:
+        cmd = ["uv", "run", "sbv", "verdict"]
+        for cal_path in all_calib_paths:
+            cmd.extend(["--heldout", str(cal_path)])
+        print(f"==> sbv verdict --heldout ({len(all_calib_paths)} calibration RunStores) ...")
+        proc = runner(cmd, capture_output=True, text=True)
+        heldout_exit = proc.returncode
+        combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
+        heldout_log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
+        if proc.returncode != 0:
+            stage_failed = True
+        for line in proc.stdout.splitlines():
+            m = re.match(r"^run\s+(\S+)\s+(.+)$", line)
+            if m:
+                heldout_by_path[str(Path(m.group(1)).resolve())] = m.group(2)
+            if line.startswith("pooled "):
+                pooled_line = line
+        heldout_p_by_path, heldout_errors_by_path, p_failed = collect_heldout_rate_ps(
+            all_calib_paths
+        )
+        if p_failed:
+            stage_failed = True
+    else:
+        heldout_log_path.write_text("(no fixed calibration RunStores produced)\n", encoding="utf-8")
+
+    return (
+        heldout_exit,
+        heldout_by_path,
+        heldout_p_by_path,
+        heldout_errors_by_path,
+        pooled_line,
+        stage_failed,
+    )
+
+
 def format_bonf_fields(p_value: float | Fraction | None, k: int) -> str:
     """Format rate-test p, full variant k, 0.01/k threshold, and SIGNIFICANT flag."""
     thresh_str = f"{0.01 / k:.6g}" if k > 0 else "none"
@@ -567,6 +635,7 @@ def _format_fixed_part(
     calib_missing: int,
     heldout_by_path: dict[str, str],
     heldout_p_by_path: dict[str, Fraction | None],
+    heldout_errors_by_path: dict[str, str],
     k: int,
 ) -> str:
     if cal_path is None:
@@ -576,7 +645,11 @@ def _format_fixed_part(
             f"missing_evidence={calib_missing} {format_bonf_fields(None, k)}"
         )
     resolved_cal = str(cal_path.resolve())
-    held_line = heldout_by_path.get(resolved_cal, "ERROR")
+    if resolved_cal in heldout_errors_by_path:
+        err = heldout_errors_by_path[resolved_cal]
+        held_line = f"ERROR ({err})"
+    else:
+        held_line = heldout_by_path.get(resolved_cal, "ERROR")
     fixed_p = heldout_p_by_path.get(resolved_cal)
     return (
         f"fixed heldout: {held_line} "
@@ -597,6 +670,7 @@ def format_round2_summary(
     verdict_results: dict[tuple[str, str, str], dict],
     heldout_by_path: dict[str, str],
     heldout_p_by_path: dict[str, Fraction | None],
+    heldout_errors_by_path: dict[str, str] | None = None,
     heldout_exit: int | None,
     pooled_line: str,
     heldout_log_path: Path,
@@ -654,6 +728,7 @@ def format_round2_summary(
                 calib_missing=calib_missing_counts.get(key, 0),
                 heldout_by_path=heldout_by_path,
                 heldout_p_by_path=heldout_p_by_path,
+                heldout_errors_by_path=heldout_errors_by_path or {},
                 k=k,
             )
             lines.append(f"  #{cand:>2} [{variant}] {arm} ({role}) | {buggy_part} | {held_part}")
@@ -813,33 +888,16 @@ def _main() -> None:
 
     # 3. Run ONE pooled held-out command across all produced fixed calibration RunStores.
     heldout_log_path = verdicts_dir / "heldout.log"
-    heldout_exit: int | None = None
-    heldout_by_path: dict[str, str] = {}
-    heldout_p_by_path: dict[str, Fraction | None] = {}
-    pooled_line = "(no fixed calibration RunStores produced)"
-
-    if all_calib_paths:
-        cmd = ["uv", "run", "sbv", "verdict"]
-        for cal_path in all_calib_paths:
-            cmd.extend(["--heldout", str(cal_path)])
-        print(f"==> sbv verdict --heldout ({len(all_calib_paths)} calibration RunStores) ...")
-        proc = subprocess.run(cmd, capture_output=True, text=True)
-        heldout_exit = proc.returncode
-        combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
-        heldout_log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
-        if proc.returncode != 0:
-            any_failed = True
-        for line in proc.stdout.splitlines():
-            m = re.match(r"^run\s+(\S+)\s+(.+)$", line)
-            if m:
-                heldout_by_path[str(Path(m.group(1)).resolve())] = m.group(2)
-            if line.startswith("pooled "):
-                pooled_line = line
-        if proc.returncode == 0:
-            for cal_path in all_calib_paths:
-                heldout_p_by_path[str(cal_path.resolve())] = read_heldout_rate_p(cal_path)
-    else:
-        heldout_log_path.write_text("(no fixed calibration RunStores produced)\n", encoding="utf-8")
+    (
+        heldout_exit,
+        heldout_by_path,
+        heldout_p_by_path,
+        heldout_errors_by_path,
+        pooled_line,
+        heldout_failed,
+    ) = run_heldout_stage(all_calib_paths, verdicts_dir)
+    if heldout_failed:
+        any_failed = True
 
     # 4. Emit factual summary report (explicitly no D8 total count).
     report = format_round2_summary(
@@ -854,6 +912,7 @@ def _main() -> None:
         verdict_results=verdict_results,
         heldout_by_path=heldout_by_path,
         heldout_p_by_path=heldout_p_by_path,
+        heldout_errors_by_path=heldout_errors_by_path,
         heldout_exit=heldout_exit,
         pooled_line=pooled_line,
         heldout_log_path=heldout_log_path,
