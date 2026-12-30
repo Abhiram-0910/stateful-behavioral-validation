@@ -48,3 +48,37 @@ commit not. T6's own divergence checks do not decide that; T4's verdict code doe
 - [ ] Adapter output loads in `sbv verdict`
 - [ ] `docs/regression-verdicts.md` with outcome counts per candidate and commit, and the D8 count
 - [ ] CI green
+
+## Round 2
+
+Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lead (Claude).
+
+- **Round 1 stands.** On Shiva's laptop, every divergent buggy arm scored EXPECTED and none
+  ANOMALOUS, so 0 candidates met D8. These are development numbers (D16). The cause is in the
+  design, not something to tune away. A T6 repro judges one prompt three times, so the rate
+  test's smallest p-value against a 0/24 calibration is 1/25 = 0.04, above 0.01. A divergence at
+  the first token has no prefix distance, so the delta band cannot fire. `delta_mu` stays
+  uncalibrated below 20 fitting divergences. Round 1 could not call a single-prompt repro
+  ANOMALOUS.
+- **Prompts.** Each candidate keeps its committed 48 calibration prompts and halves. Exception:
+  #1 (Gemma 3). Its judged turn is a 2-token prefix, which leaves 6 distinct prompts, so it gets
+  48 new prompts with distinct first two tokens, committed before any run.
+- **Runs.** On Abhiram's laptop (D16), CPU, with the same repro variants, flags and arms as T6.
+  Run the fixed commit on all 48 prompts (the calibration) and the buggy commit on the 24
+  held-out prompts, one run per prompt. Shiva may run the same protocol on his laptop first as a
+  pipeline dry run. That dry run is development data and never counts.
+- **Bug arm.** For each candidate, the arm that carries the bug is the one
+  `docs/regression-results.md` reports as divergent on the buggy commit. Control arms are
+  reported but never decide D8.
+- **Verdict per commit and arm.** ANOMALOUS when the arm's rate test is significant at the
+  Bonferroni level (0.01 divided by the number of groups in that run), or when any pair is
+  non-finite. The buggy side is `sbv verdict BUGGY --reference-engine FIXED_CAL`. The fixed side
+  is the fixed calibration's held-out half judged against its fitting half (`--heldout`).
+  Pair-level band exceedances are reported for both commits but do not decide D8.
+- **D8.** A candidate counts when its bug arm is ANOMALOUS on the buggy commit and not ANOMALOUS
+  on the fixed commit.
+- **Negative control (D24).** Pooled over every candidate's fixed held-out half. A single
+  calibration cannot pass alone: 0/24 already gives an upper bound of 11.7%. Disclosure: the
+  round-1 pooled figure (5/312, upper bound 3.34%) was seen before this choice.
+- **No changes after data.** No prompt, flag, arm or rule changes once any round-2 run has
+  started.
