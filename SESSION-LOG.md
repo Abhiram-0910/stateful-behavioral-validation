@@ -2,6 +2,17 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — Fix T8 Round 2 evidence, strict defaults, early-EOS preservation, prompt-ID validation, and Bonferroni k summary — *Antigravity*
+
+**Done**
+- Fix 1 (missing evidence vs non-finite): Updated `_parse_top_list` in [`regressions/common.py`](regressions/common.py) to return `None` for missing/non-list `top_logprobs` and keep absent/`None` `logprob` as `None`. Updated [`regressions/to_pairs.py`](regressions/to_pairs.py) (`_parse_logprob`, `_validate_top_entry`, `_validate_completion_arrays`, `_turn_dict`) so `non_finite_indexes` is populated strictly for engine-returned non-finite floats (`NaN`, `+Inf`, `-Inf`, encoded as JSON `null` + index mark for `RunStore`'s `allow_nan=False` writer and excluded from `null_indexes` so `sbv` never masks them), while absent/`None` values stay missing (`missing_evidence`).
+- Fix 2 (no defaults): Removed `"exact"`, `0`, and `5` defaults in [`regressions/to_pairs.py`](regressions/to_pairs.py) (`_require_str` for `alignment`, `_require_int` for `seed` and `n_probs` in `_clean_request`, extractors, and `RunSettings`). Confirmed all 576 records in `runs/t8-round2-dryrun` carry explicit `alignment`, `seed`, and `n_probs`.
+- Fix 3 (early-EOS preservation): Updated `_write_arm_runstore` in [`regressions/to_pairs.py`](regressions/to_pairs.py) so `early_eos` sides emit `status="ok"`, `error=None`, and full `turns` (allowing `sbv` to exclude clean early-EOS pairs as `reason="early_eos"` while still seeing any non-finite value inside them).
+- Fix 4 (strict prompt IDs): Updated `_sanitize_case_id` in [`regressions/to_pairs.py`](regressions/to_pairs.py) to reject any ID not matching `^[A-Za-z0-9_-]+$` via `ValueError` instead of rewriting.
+- Fix 5 (Bonferroni summary): Updated `run_round2_postprocess` in [`scripts/run_regressions.sh`](scripts/run_regressions.sh) to compute `k` (arms judged per variant, controls included), exact `thresh=0.01/k`, and exact float comparison `SIGNIFICANT=<yes|no>` next to every arm line in `round2-summary.txt`.
+- Added 15 synthetic unit tests in [`tests/unit/test_round2_evidence.py`](tests/unit/test_round2_evidence.py) covering missing evidence, `NaN`/`+Inf`/`-Inf` (including masked-top and divergence-top cases), missing/bool defaults, clean and `NaN` early-EOS, and rejected prompt IDs.
+- Re-ran ONLY conversion and verdicts on `runs/t8-round2-dryrun` (zero `llama-server` calls, `repro-*/` and `manifest.json` untouched): `#5` buggy `a_vs_c` `ERROR=4` rows (`c5-08b`, `c5-26b`, `c5-32b`, `c5-48d`) are now `reason="early_eos"`; `#5` fixed `b_vs_c` `c5-19k` keeps `status="ok"`, `stop_type="eos"`, 86 tokens and is excluded by `sbv` as early EOS; `#1` `gemma3` `a_vs_c` remains `div=23/24 ANOMALOUS=24` (`c1-22r2e` `logprob_only=true`); pooled D24 remains `5/360 (1.39%, 95% upper 2.8980%) target <= 5% PASS`.
+
 ## 2026-12-30 — T8 round 2: Bonferroni scope and missing evidence — *Claude (lead, chat)*
 
 - After Codex's read-only review of PR #17, clarified before any paper run: Bonferroni over

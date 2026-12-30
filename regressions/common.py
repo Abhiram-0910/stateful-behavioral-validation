@@ -417,9 +417,9 @@ def completion_to_dict(reply: Completion) -> dict[str, Any]:
     }
 
 
-def _parse_top_list(raw_top: object) -> list[dict[str, Any]]:
+def _parse_top_list(raw_top: object) -> list[dict[str, Any]] | None:
     if not isinstance(raw_top, list):
-        return []
+        return None
     parsed: list[dict[str, Any]] = []
     for item in raw_top:
         if isinstance(item, dict) and "id" in item:

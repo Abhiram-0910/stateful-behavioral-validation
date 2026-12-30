@@ -656,18 +656,27 @@ for cand, variant in variant_order:
         note = "; ".join(errs) if errs else "no completed RunStores"
         lines.append(f"  #{cand:>2} [{variant}] -> {note}")
         continue
+    k = sum(1 for arm in arms if (cand, variant, arm) in verdict_results)
+    thresh = (0.01 / k) if k > 0 else None
     for arm in arms:
         role = "BUG" if arm in bug_arms else "CTRL"
         key = (cand, variant, arm)
         vr = verdict_results.get(key)
         if vr is None:
-            buggy_part = "buggy verdict: not run (missing side)"
+            thresh_str = f"{thresh:.6g}" if thresh is not None else "none"
+            buggy_part = f"buggy verdict: not run (missing side) k={k} thresh={thresh_str} SIGNIFICANT=no"
         else:
-            p_str = ",".join(f"{p:.6g}" for p in vr["p_values"]) if vr["p_values"] else "none"
-            out_str = " ".join(f"{k}={v}" for k, v in sorted(vr["outcomes"].items())) or "none"
+            p_vals = vr["p_values"]
+            p_str = ",".join(f"{p:.6g}" for p in p_vals) if p_vals else "none"
+            out_str = " ".join(f"{ok}={ov}" for ok, ov in sorted(vr["outcomes"].items())) or "none"
+            p_for_test = p_vals[0] if len(p_vals) == 1 else (min(p_vals) if p_vals else None)
+            significant = p_for_test is not None and thresh is not None and p_for_test <= thresh
+            thresh_str = f"{thresh:.6g}" if thresh is not None else "none"
+            sig_str = "yes" if significant else "no"
             buggy_part = (
                 f"buggy[exit={vr['exit_code']}] p={p_str} "
-                f"div={vr['divergent']}/{vr['eligible']} {out_str}"
+                f"div={vr['divergent']}/{vr['eligible']} {out_str} "
+                f"k={k} thresh={thresh_str} SIGNIFICANT={sig_str}"
             )
         cal_path = calib_stores.get(key)
         if cal_path is None:
