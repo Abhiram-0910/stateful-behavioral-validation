@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — T8 round 2: add T7 candidates #13 and #14 — *Claude (lead, chat)*
+
+- Pre-registered #13 and #14 for T8 round 2 before any round-2 run. #13's upstream test is
+  dropped (no TLS in our builds).
+
 ## 2026-12-19 — T8 round 2 preregistration — *Claude (lead, chat)*
 
 - Recorded T8 round 1 (0 candidates met D8 on Shiva's laptop; development data) and why the
