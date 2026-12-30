@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — T8 round 2: k counts planned arms — *Claude (lead, chat)*
+
+- Before any paper run: Bonferroni k is the number of planned arms, so a failed arm never
+  lowers it (stricter than "arms judged").
+
 ## 2026-12-30 — T8 round 2: Bonferroni scope and missing evidence — *Claude (lead, chat)*
 
 - After Codex's read-only review of PR #17, clarified before any paper run: Bonferroni over
