@@ -85,5 +85,14 @@ Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lea
   prompts, balanced into halves by the T4 rule and committed before any run. The bug arm is the
   one that file reports as divergent on the buggy commit. #13's upstream test is not used,
   because our builds have no TLS. Added on 2026-12-30, before any round-2 run of any candidate.
+- **Bonferroni scope (clarified 2026-12-30, before any paper run).** The runner judges each arm in
+  its own `sbv verdict` call, so each call has one group and uses 0.01. For D8, an arm's rate test
+  counts as significant only if `p <= 0.01 / k`, where `k` is the number of arms judged for that
+  candidate variant, control arms included. The round-2 summary states `k` and the threshold
+  next to each arm.
+- **Missing evidence is never a signal.** A missing log-prob, alignment, seed or `n_probs` value is
+  missing evidence (excluded, reason `missing_evidence`), never non-finite and never a default.
+  Only a value that the engine actually returned as NaN or Inf counts as non-finite (D18). An
+  early-EOS record keeps its generation, so a non-finite value in it is still seen.
 - **No changes after data.** No prompt, flag, arm or rule changes once any round-2 run has
   started.

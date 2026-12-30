@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — T8 round 2: Bonferroni scope and missing evidence — *Claude (lead, chat)*
+
+- After Codex's read-only review of PR #17, clarified before any paper run: Bonferroni over
+  the arms of a variant, and missing evidence is never non-finite or defaulted.
+
 ## 2026-12-19 — T8 Round 2 runner mode, `--prompt-group`, and `--probe-group` — *Antigravity*
 
 **Done**
