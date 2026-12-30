@@ -461,15 +461,11 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from fractions import Fraction
 from pathlib import Path
 
-manifest_path = Path(sys.argv[1])
-out_dir = Path(sys.argv[2])
-summary_path = Path(sys.argv[3])
-
-pairs_calib_root = out_dir / "pairs" / "calib"
-pairs_buggy_root = out_dir / "pairs" / "buggy"
-verdicts_dir = out_dir / "verdicts"
+from sbv.cli import _calibration_pairs, _read_verdict_run
+from sbv.heldout import evaluate_heldout
 
 BUG_ARMS: dict[tuple[str, str], set[str]] = {
     ("10", "default"): {"stateful_vs_state_free"},
@@ -482,220 +478,395 @@ BUG_ARMS: dict[tuple[str, str], set[str]] = {
     ("9", "attempt2-scale64"): {"a_vs_c"},
 }
 
-doc = json.loads(manifest_path.read_text(encoding="utf-8"))
-entries = doc["entries"]
-any_failed = any(e["status"] == "failed" for e in entries)
+EXPECTED_VARIANT_ARMS: dict[tuple[str, str], tuple[str, ...]] = {
+    ("10", "default"): ("stateful_vs_state_free",),
+    ("10", "bos-prompts"): ("stateful_vs_state_free",),
+    ("5", "default"): ("a_vs_c", "b_vs_c"),
+    ("3", "default"): ("a_vs_c", "b_vs_c"),
+    ("6", "default"): ("a_vs_c", "b_vs_c", "control_no_shift_2stream_vs_1stream"),
+    ("1", "gemma3"): ("a_vs_c", "b_vs_c"),
+    ("9", "attempt1-scale1"): ("a_vs_c", "b_vs_c"),
+    ("9", "attempt2-scale64"): ("a_vs_c", "b_vs_c"),
+}
 
-# Group completed repro entries by (candidate, variant) preserving manifest order.
-variant_order: list[tuple[str, str]] = []
-variant_sides: dict[tuple[str, str], dict[str, dict]] = {}
-for e in entries:
-    if e["status"] == "skipped_unreproduced_in_t6":
-        continue
-    key = (str(e["candidate"]), str(e["variant"]))
-    if key not in variant_sides:
-        variant_order.append(key)
-        variant_sides[key] = {}
-    variant_sides[key][str(e["side"])] = e
 
-# 1. Convert completed repro outputs with regressions.to_pairs.
-calib_stores: dict[tuple[str, str, str], Path] = {}
-buggy_stores: dict[tuple[str, str, str], Path] = {}
-all_calib_paths: list[Path] = []
-to_pairs_errors: dict[tuple[str, str, str], str] = {}
+def read_heldout_rate_p(cal_path: Path) -> Fraction | None:
+    """Compute the exact held-out Fisher rate-test p_value using sbv's own evaluator."""
+    run = _read_verdict_run(cal_path)
+    _, tests = evaluate_heldout(list(_calibration_pairs(run)))
+    unique = set(tests.values())
+    if not unique:
+        return None
+    if len(unique) > 1:
+        raise ValueError(
+            f"{cal_path}: expected 1 distinct held-out rate-test p_value, "
+            f"got {len(unique)}: {sorted(unique)}"
+        )
+    return next(iter(unique))
 
-for cand, variant in variant_order:
-    slug = f"{cand}-{variant}"
-    sides = variant_sides[(cand, variant)]
-    for side, root_dir, extra_flags, target_map in (
-        ("fixed", pairs_calib_root, [], calib_stores),
-        ("buggy", pairs_buggy_root, ["--probe-group"], buggy_stores),
+
+def format_bonf_fields(p_value: float | Fraction | None, k: int) -> str:
+    """Format rate-test p, full variant k, 0.01/k threshold, and SIGNIFICANT flag."""
+    thresh_str = f"{0.01 / k:.6g}" if k > 0 else "none"
+    if p_value is None:
+        return f"p=N/A k={k} thresh={thresh_str} SIGNIFICANT=N/A"
+    p_str = f"{float(p_value):.6g}"
+    if k <= 0:
+        return f"p={p_str} k={k} thresh={thresh_str} SIGNIFICANT=N/A"
+    if isinstance(p_value, Fraction):
+        is_sig = p_value <= Fraction(1, 100 * k)
+    else:
+        is_sig = p_value <= (0.01 / k)
+    return f"p={p_str} k={k} thresh={thresh_str} SIGNIFICANT={'yes' if is_sig else 'no'}"
+
+
+def _format_buggy_part(
+    *,
+    vr: dict | None,
+    buggy_missing: int,
+    buggy_exists: bool,
+    k: int,
+) -> str:
+    if vr is None:
+        if buggy_exists:
+            return (
+                f"buggy verdict: not run (missing fixed side) "
+                f"missing_evidence={buggy_missing} {format_bonf_fields(None, k)}"
+            )
+        if buggy_missing > 0:
+            return (
+                f"buggy: ERROR (all pairs excluded) "
+                f"missing_evidence={buggy_missing} {format_bonf_fields(None, k)}"
+            )
+        return (
+            f"buggy verdict: ERROR (missing side) "
+            f"missing_evidence={buggy_missing} {format_bonf_fields(None, k)}"
+        )
+
+    total_missing = buggy_missing + int(vr.get("verdict_missing_evidence", 0))
+    if vr["exit_code"] != 0 or vr.get("parse_error"):
+        err_label = vr.get("parse_error") or f"exit={vr['exit_code']}"
+        return (
+            f"buggy[exit={vr['exit_code']}] ERROR ({err_label}) "
+            f"missing_evidence={total_missing} {format_bonf_fields(None, k)}"
+        )
+
+    p_vals = vr["p_values"]
+    p_for_test = p_vals[0] if len(p_vals) == 1 else (min(p_vals) if p_vals else None)
+    out_str = " ".join(f"{ok}={ov}" for ok, ov in sorted(vr["outcomes"].items())) or "none"
+    return (
+        f"buggy[exit={vr['exit_code']}] "
+        f"div={vr['divergent']}/{vr['eligible']} {out_str} "
+        f"missing_evidence={total_missing} {format_bonf_fields(p_for_test, k)}"
+    )
+
+
+def _format_fixed_part(
+    *,
+    cal_path: Path | None,
+    calib_missing: int,
+    heldout_by_path: dict[str, str],
+    heldout_p_by_path: dict[str, Fraction | None],
+    k: int,
+) -> str:
+    if cal_path is None:
+        reason = "all pairs excluded" if calib_missing > 0 else "not run"
+        return (
+            f"fixed heldout: {reason} "
+            f"missing_evidence={calib_missing} {format_bonf_fields(None, k)}"
+        )
+    resolved_cal = str(cal_path.resolve())
+    held_line = heldout_by_path.get(resolved_cal, "ERROR")
+    fixed_p = heldout_p_by_path.get(resolved_cal)
+    return (
+        f"fixed heldout: {held_line} "
+        f"missing_evidence={calib_missing} {format_bonf_fields(fixed_p, k)}"
+    )
+
+
+def format_round2_summary(
+    *,
+    out_dir: Path,
+    entries: list[dict],
+    variant_order: list[tuple[str, str]],
+    calib_stores: dict[tuple[str, str, str], Path],
+    buggy_stores: dict[tuple[str, str, str], Path],
+    calib_missing_counts: dict[tuple[str, str, str], int],
+    buggy_missing_counts: dict[tuple[str, str, str], int],
+    to_pairs_errors: dict[tuple[str, str, str], str],
+    verdict_results: dict[tuple[str, str, str], dict],
+    heldout_by_path: dict[str, str],
+    heldout_p_by_path: dict[str, Fraction | None],
+    heldout_exit: int | None,
+    pooled_line: str,
+    heldout_log_path: Path,
+) -> str:
+    lines: list[str] = []
+    lines.append(f"=== T8 Round 2 summary -> {out_dir} ===")
+    repro_counts = Counter(str(e["status"]) for e in entries)
+    lines.append(f"Repro entries: {len(entries)} | totals: {dict(repro_counts)}")
+    for e in entries:
+        if e["status"] == "skipped_unreproduced_in_t6":
+            lines.append(
+                f"  #{e['candidate']:>2} [{e['variant']}] {e['side']:<5} -> {e['status']} ({e['error']})"
+            )
+        elif e["status"] != "ok":
+            lines.append(
+                f"  #{e['candidate']:>2} [{e['variant']}] {e['side']:<5} -> {e['status']} "
+                f"(exit={e['exit_code']}: {e.get('error')})"
+            )
+
+    lines.append("")
+    lines.append("Per-candidate / variant / arm:")
+    for cand, variant in variant_order:
+        bug_arms = BUG_ARMS.get((cand, variant), set())
+        observed_arms = (
+            {a for c, v, a in calib_stores if (c, v) == (cand, variant)}
+            | {a for c, v, a in buggy_stores if (c, v) == (cand, variant)}
+            | {a for c, v, a in calib_missing_counts if (c, v) == (cand, variant)}
+            | {a for c, v, a in buggy_missing_counts if (c, v) == (cand, variant)}
+        )
+        expected_arms = set(EXPECTED_VARIANT_ARMS.get((cand, variant), ()))
+        arms = sorted(expected_arms | observed_arms)
+        if not arms:
+            errs = [
+                f"{s}: {to_pairs_errors[(cand, variant, s)]}"
+                for s in ("fixed", "buggy")
+                if (cand, variant, s) in to_pairs_errors
+            ]
+            note = "; ".join(errs) if errs else "no completed RunStores"
+            lines.append(f"  #{cand:>2} [{variant}] -> {note}")
+            continue
+
+        # k counts EVERY arm of this variant (controls included), even if a verdict call fails.
+        k = len(arms)
+        for arm in arms:
+            role = "BUG" if arm in bug_arms else "CTRL"
+            key = (cand, variant, arm)
+            buggy_part = _format_buggy_part(
+                vr=verdict_results.get(key),
+                buggy_missing=buggy_missing_counts.get(key, 0),
+                buggy_exists=key in buggy_stores,
+                k=k,
+            )
+            held_part = _format_fixed_part(
+                cal_path=calib_stores.get(key),
+                calib_missing=calib_missing_counts.get(key, 0),
+                heldout_by_path=heldout_by_path,
+                heldout_p_by_path=heldout_p_by_path,
+                k=k,
+            )
+            lines.append(f"  #{cand:>2} [{variant}] {arm} ({role}) | {buggy_part} | {held_part}")
+
+    lines.append("")
+    lines.append(f"Pooled D24 (exit={heldout_exit}): {pooled_line}")
+    if heldout_log_path.is_file():
+        lines.append(f"Held-out log: {heldout_log_path}")
+    return "\n".join(lines) + "\n"
+
+
+def _main() -> None:
+    manifest_path = Path(sys.argv[1])
+    out_dir = Path(sys.argv[2])
+    summary_path = Path(sys.argv[3])
+
+    pairs_calib_root = out_dir / "pairs" / "calib"
+    pairs_buggy_root = out_dir / "pairs" / "buggy"
+    verdicts_dir = out_dir / "verdicts"
+
+    doc = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = doc["entries"]
+    any_failed = any(e["status"] == "failed" for e in entries)
+
+    variant_order: list[tuple[str, str]] = []
+    variant_sides: dict[tuple[str, str], dict[str, dict]] = {}
+    for e in entries:
+        if e["status"] == "skipped_unreproduced_in_t6":
+            continue
+        key = (str(e["candidate"]), str(e["variant"]))
+        if key not in variant_sides:
+            variant_order.append(key)
+            variant_sides[key] = {}
+        variant_sides[key][str(e["side"])] = e
+
+    # 1. Convert completed repro outputs with regressions.to_pairs.
+    calib_stores: dict[tuple[str, str, str], Path] = {}
+    buggy_stores: dict[tuple[str, str, str], Path] = {}
+    calib_missing_counts: dict[tuple[str, str, str], int] = {}
+    buggy_missing_counts: dict[tuple[str, str, str], int] = {}
+    all_calib_paths: list[Path] = []
+    to_pairs_errors: dict[tuple[str, str, str], str] = {}
+
+    for cand, variant in variant_order:
+        slug = f"{cand}-{variant}"
+        sides = variant_sides[(cand, variant)]
+        for side, root_dir, extra_flags, target_map, miss_map in (
+            ("fixed", pairs_calib_root, [], calib_stores, calib_missing_counts),
+            ("buggy", pairs_buggy_root, ["--probe-group"], buggy_stores, buggy_missing_counts),
+        ):
+            entry = sides.get(side)
+            if not entry or entry.get("status") != "ok":
+                continue
+            index_json = Path(entry["out_base"])
+            if not index_json.is_file():
+                to_pairs_errors[(cand, variant, side)] = f"missing {index_json}"
+                any_failed = True
+                continue
+            out_sub = root_dir / slug
+            cmd = [
+                "uv",
+                "run",
+                "python",
+                "-m",
+                "regressions.to_pairs",
+                "--variant",
+                variant,
+                "--side",
+                side,
+                *extra_flags,
+                "--force",
+                str(index_json),
+                str(out_sub),
+            ]
+            print(f"==> to_pairs #{cand} [{variant}] ({side}) ...")
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            if proc.returncode != 0:
+                any_failed = True
+                err = (proc.stderr or proc.stdout).strip()
+                to_pairs_errors[(cand, variant, side)] = f"exit={proc.returncode}: {err}"
+                print(
+                    f"error: to_pairs failed for #{cand} [{variant}] ({side}): {err}",
+                    file=sys.stderr,
+                )
+                continue
+            idx_doc = json.loads((out_sub / "index.json").read_text(encoding="utf-8"))
+            for rs in idx_doc.get("runstores", []):
+                arm = str(rs["arm"])
+                miss_map[(cand, variant, arm)] = int(rs.get("missing_evidence_count", 0))
+                if rs.get("dir") is None:
+                    continue
+                rs_path = out_sub / str(rs["dir"])
+                target_map[(cand, variant, arm)] = rs_path
+                if side == "fixed":
+                    all_calib_paths.append(rs_path)
+
+    # 2. Run sbv verdict for every (variant, arm) where both buggy and fixed RunStores exist.
+    verdict_results: dict[tuple[str, str, str], dict] = {}
+    for key in sorted(
+        buggy_stores.keys(), key=lambda k: (variant_order.index((k[0], k[1])), k[2])
     ):
-        entry = sides.get(side)
-        if not entry or entry.get("status") != "ok":
+        if key not in calib_stores:
             continue
-        index_json = Path(entry["out_base"])
-        if not index_json.is_file():
-            to_pairs_errors[(cand, variant, side)] = f"missing {index_json}"
-            any_failed = True
-            continue
-        out_sub = root_dir / slug
-        cmd = [
-            "uv",
-            "run",
-            "python",
-            "-m",
-            "regressions.to_pairs",
-            "--variant",
-            variant,
-            "--side",
-            side,
-            *extra_flags,
-            "--force",
-            str(index_json),
-            str(out_sub),
-        ]
-        print(f"==> to_pairs #{cand} [{variant}] ({side}) ...")
+        cand, variant, arm = key
+        slug = f"{cand}-{variant}"
+        buggy_rs = buggy_stores[key]
+        calib_rs = calib_stores[key]
+        log_path = verdicts_dir / f"{slug}-{arm}.log"
+        cmd = ["uv", "run", "sbv", "verdict", str(buggy_rs), "--reference-engine", str(calib_rs)]
+        print(f"==> sbv verdict #{cand} [{variant}] {arm} ...")
         proc = subprocess.run(cmd, capture_output=True, text=True)
+        combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
+        log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
         if proc.returncode != 0:
             any_failed = True
-            err = (proc.stderr or proc.stdout).strip()
-            to_pairs_errors[(cand, variant, side)] = f"exit={proc.returncode}: {err}"
-            print(f"error: to_pairs failed for #{cand} [{variant}] ({side}): {err}", file=sys.stderr)
-            continue
-        idx_path = out_sub / "index.json"
-        idx_doc = json.loads(idx_path.read_text(encoding="utf-8"))
-        for rs in idx_doc.get("runstores", []):
-            arm = str(rs["arm"])
-            rs_path = out_sub / str(rs["dir"])
-            target_map[(cand, variant, arm)] = rs_path
-            if side == "fixed":
-                all_calib_paths.append(rs_path)
 
-# 2. Run sbv verdict for every (variant, arm) where both buggy and fixed RunStores exist.
-verdict_results: dict[tuple[str, str, str], dict] = {}
-for key in sorted(buggy_stores.keys(), key=lambda k: (variant_order.index((k[0], k[1])), k[2])):
-    if key not in calib_stores:
-        continue
-    cand, variant, arm = key
-    slug = f"{cand}-{variant}"
-    buggy_rs = buggy_stores[key]
-    calib_rs = calib_stores[key]
-    log_path = verdicts_dir / f"{slug}-{arm}.log"
-    cmd = ["uv", "run", "sbv", "verdict", str(buggy_rs), "--reference-engine", str(calib_rs)]
-    print(f"==> sbv verdict #{cand} [{variant}] {arm} ...")
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
-    log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
-    if proc.returncode != 0:
-        any_failed = True
+        outcomes: Counter[str] = Counter()
+        p_values: set[float] = set()
+        divergent = 0
+        eligible = 0
+        verdict_missing_evidence = 0
+        parse_error: str | None = None
+        v_jsonl = buggy_rs / "verdicts.jsonl"
+        if proc.returncode == 0:
+            if not v_jsonl.is_file():
+                parse_error = "missing verdicts.jsonl"
+                any_failed = True
+            else:
+                try:
+                    for raw in v_jsonl.read_text(encoding="utf-8").splitlines():
+                        if not raw.strip():
+                            continue
+                        row = json.loads(raw)
+                        outc = str(row.get("outcome"))
+                        outcomes[outc] += 1
+                        if outc == "ERROR" and row.get("reason") == "missing_evidence":
+                            verdict_missing_evidence += 1
+                        if outc in {"CONSISTENT", "EXPECTED", "ANOMALOUS"}:
+                            eligible += 1
+                            if row.get("t_star") is not None:
+                                divergent += 1
+                        if row.get("p_value") is not None:
+                            p_values.add(float(row["p_value"]))
+                except (OSError, ValueError, TypeError) as exc:
+                    parse_error = f"unparseable verdicts.jsonl: {exc}"
+                    any_failed = True
+        verdict_results[key] = {
+            "exit_code": proc.returncode,
+            "outcomes": dict(outcomes),
+            "p_values": sorted(p_values),
+            "divergent": divergent,
+            "eligible": eligible,
+            "verdict_missing_evidence": verdict_missing_evidence,
+            "parse_error": parse_error,
+            "log": str(log_path),
+        }
 
-    outcomes: Counter[str] = Counter()
-    p_values: set[float | None] = set()
-    divergent = 0
-    eligible = 0
-    v_jsonl = buggy_rs / "verdicts.jsonl"
-    if v_jsonl.is_file():
-        for raw in v_jsonl.read_text(encoding="utf-8").splitlines():
-            if not raw.strip():
-                continue
-            row = json.loads(raw)
-            outc = str(row.get("outcome"))
-            outcomes[outc] += 1
-            if outc in {"CONSISTENT", "EXPECTED", "ANOMALOUS"}:
-                eligible += 1
-                if row.get("t_star") is not None:
-                    divergent += 1
-            if row.get("p_value") is not None:
-                p_values.add(float(row["p_value"]))
-    verdict_results[key] = {
-        "exit_code": proc.returncode,
-        "outcomes": dict(outcomes),
-        "p_values": sorted(p for p in p_values if p is not None),
-        "divergent": divergent,
-        "eligible": eligible,
-        "log": str(log_path),
-    }
+    # 3. Run ONE pooled held-out command across all produced fixed calibration RunStores.
+    heldout_log_path = verdicts_dir / "heldout.log"
+    heldout_exit: int | None = None
+    heldout_by_path: dict[str, str] = {}
+    heldout_p_by_path: dict[str, Fraction | None] = {}
+    pooled_line = "(no fixed calibration RunStores produced)"
 
-# 3. Run ONE pooled held-out command across all produced fixed calibration RunStores.
-heldout_log_path = verdicts_dir / "heldout.log"
-heldout_exit: int | None = None
-heldout_by_path: dict[str, str] = {}
-pooled_line = "(no fixed calibration RunStores produced)"
+    if all_calib_paths:
+        cmd = ["uv", "run", "sbv", "verdict"]
+        for cal_path in all_calib_paths:
+            cmd.extend(["--heldout", str(cal_path)])
+        print(f"==> sbv verdict --heldout ({len(all_calib_paths)} calibration RunStores) ...")
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        heldout_exit = proc.returncode
+        combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
+        heldout_log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
+        if proc.returncode != 0:
+            any_failed = True
+        for line in proc.stdout.splitlines():
+            m = re.match(r"^run\s+(\S+)\s+(.+)$", line)
+            if m:
+                heldout_by_path[str(Path(m.group(1)).resolve())] = m.group(2)
+            if line.startswith("pooled "):
+                pooled_line = line
+        if proc.returncode == 0:
+            for cal_path in all_calib_paths:
+                heldout_p_by_path[str(cal_path.resolve())] = read_heldout_rate_p(cal_path)
+    else:
+        heldout_log_path.write_text("(no fixed calibration RunStores produced)\n", encoding="utf-8")
 
-if all_calib_paths:
-    cmd = ["uv", "run", "sbv", "verdict"]
-    for cal_path in all_calib_paths:
-        cmd.extend(["--heldout", str(cal_path)])
-    print(f"==> sbv verdict --heldout ({len(all_calib_paths)} calibration RunStores) ...")
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    heldout_exit = proc.returncode
-    combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
-    heldout_log_path.write_text(f"{combined}\n[exit_code={proc.returncode}]\n", encoding="utf-8")
-    if proc.returncode != 0:
-        any_failed = True
-    for line in proc.stdout.splitlines():
-        m = re.match(r"^run\s+(\S+)\s+(.+)$", line)
-        if m:
-            heldout_by_path[str(Path(m.group(1)).resolve())] = m.group(2)
-        if line.startswith("pooled "):
-            pooled_line = line
-else:
-    heldout_log_path.write_text("(no fixed calibration RunStores produced)\n", encoding="utf-8")
-
-# 4. Emit factual summary report (explicitly no D8 total count).
-lines: list[str] = []
-lines.append(f"=== T8 Round 2 summary -> {out_dir} ===")
-repro_counts = Counter(str(e["status"]) for e in entries)
-lines.append(f"Repro entries: {len(entries)} | totals: {dict(repro_counts)}")
-for e in entries:
-    if e["status"] == "skipped_unreproduced_in_t6":
-        lines.append(
-            f"  #{e['candidate']:>2} [{e['variant']}] {e['side']:<5} -> {e['status']} ({e['error']})"
-        )
-    elif e["status"] != "ok":
-        lines.append(
-            f"  #{e['candidate']:>2} [{e['variant']}] {e['side']:<5} -> {e['status']} "
-            f"(exit={e['exit_code']}: {e.get('error')})"
-        )
-
-lines.append("")
-lines.append("Per-candidate / variant / arm:")
-for cand, variant in variant_order:
-    bug_arms = BUG_ARMS.get((cand, variant), set())
-    arms = sorted(
-        {a for c, v, a in calib_stores if (c, v) == (cand, variant)}
-        | {a for c, v, a in buggy_stores if (c, v) == (cand, variant)}
+    # 4. Emit factual summary report (explicitly no D8 total count).
+    report = format_round2_summary(
+        out_dir=out_dir,
+        entries=entries,
+        variant_order=variant_order,
+        calib_stores=calib_stores,
+        buggy_stores=buggy_stores,
+        calib_missing_counts=calib_missing_counts,
+        buggy_missing_counts=buggy_missing_counts,
+        to_pairs_errors=to_pairs_errors,
+        verdict_results=verdict_results,
+        heldout_by_path=heldout_by_path,
+        heldout_p_by_path=heldout_p_by_path,
+        heldout_exit=heldout_exit,
+        pooled_line=pooled_line,
+        heldout_log_path=heldout_log_path,
     )
-    if not arms:
-        errs = [
-            f"{s}: {to_pairs_errors[(cand, variant, s)]}"
-            for s in ("fixed", "buggy")
-            if (cand, variant, s) in to_pairs_errors
-        ]
-        note = "; ".join(errs) if errs else "no completed RunStores"
-        lines.append(f"  #{cand:>2} [{variant}] -> {note}")
-        continue
-    k = sum(1 for arm in arms if (cand, variant, arm) in verdict_results)
-    thresh = (0.01 / k) if k > 0 else None
-    for arm in arms:
-        role = "BUG" if arm in bug_arms else "CTRL"
-        key = (cand, variant, arm)
-        vr = verdict_results.get(key)
-        if vr is None:
-            thresh_str = f"{thresh:.6g}" if thresh is not None else "none"
-            buggy_part = f"buggy verdict: not run (missing side) k={k} thresh={thresh_str} SIGNIFICANT=no"
-        else:
-            p_vals = vr["p_values"]
-            p_str = ",".join(f"{p:.6g}" for p in p_vals) if p_vals else "none"
-            out_str = " ".join(f"{ok}={ov}" for ok, ov in sorted(vr["outcomes"].items())) or "none"
-            p_for_test = p_vals[0] if len(p_vals) == 1 else (min(p_vals) if p_vals else None)
-            significant = p_for_test is not None and thresh is not None and p_for_test <= thresh
-            thresh_str = f"{thresh:.6g}" if thresh is not None else "none"
-            sig_str = "yes" if significant else "no"
-            buggy_part = (
-                f"buggy[exit={vr['exit_code']}] p={p_str} "
-                f"div={vr['divergent']}/{vr['eligible']} {out_str} "
-                f"k={k} thresh={thresh_str} SIGNIFICANT={sig_str}"
-            )
-        cal_path = calib_stores.get(key)
-        if cal_path is None:
-            held_part = "fixed heldout: not run"
-        else:
-            held_part = f"fixed heldout: {heldout_by_path.get(str(cal_path.resolve()), 'missing')}"
-        lines.append(f"  #{cand:>2} [{variant}] {arm} ({role}) | {buggy_part} | {held_part}")
+    summary_path.write_text(report, encoding="utf-8")
+    print("\n" + report, end="")
 
-lines.append("")
-lines.append(f"Pooled D24 (exit={heldout_exit}): {pooled_line}")
-if heldout_log_path.is_file():
-    lines.append(f"Held-out log: {heldout_log_path}")
+    if any_failed:
+        sys.exit(1)
 
-report = "\n".join(lines) + "\n"
-summary_path.write_text(report, encoding="utf-8")
-print("\n" + report, end="")
 
-if any_failed:
-    sys.exit(1)
+if __name__ == "__main__":
+    _main()
 PY
 )
 }

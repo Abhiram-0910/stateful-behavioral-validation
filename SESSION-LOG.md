@@ -2,6 +2,15 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-30 — PR #26 re-review fixes: client `non_finite_indexes`, `missing_evidence` exclusions, and variant `k` on both sides — *Antigravity*
+
+**Done**
+- Fix 1 (client `non_finite_indexes` only, chosen token only): Serialized `"non_finite_indexes": sorted(reply.non_finite_indexes)` in `completion_to_dict` ([`regressions/common.py`](regressions/common.py)) and updated [`regressions/to_pairs.py`](regressions/to_pairs.py) (`_parse_client_non_finite_indexes`, `_json_safe_logprob`, `_validate_top_entry`, `_turn_dict`) so the client's recorded `non_finite_indexes` is the sole source of `non_finite_indexes` (never inferred from `null` or floats/unused top candidates, and never masked by `null_indexes`). Pre-fix `runs/t8-round2-dryrun/repro-*/` JSONs lack `non_finite_indexes` (all 576 records also have 0 `null` logprobs).
+- Fix 2 (no unconditional `alignment="exact"`; exclude missing `alignment`/`seed`/`n_probs` as `missing_evidence`): Removed unconditional `alignment="exact"` in `#10`'s streaming adapter and removed raising on missing `alignment`/`seed`/`n_probs` in [`regressions/to_pairs.py`](regressions/to_pairs.py) (`_arm_evidence`, `_write_arm_runstore`). Affected pairs are excluded as `missing_evidence` with counts recorded in `index.json` without aborting valid siblings; `RunSettings` reads `seed`/`n_probs` from the first valid pair; all-missing arms return `dir=None` without inventing defaults.
+- Fix 3 (variant `k` on both buggy and fixed sides, never lowered on failure): Added `EXPECTED_VARIANT_ARMS`, `read_heldout_rate_p` (calling `sbv.heldout.evaluate_heldout`), `format_bonf_fields`, and `format_round2_summary` to [`scripts/run_regressions.sh`](scripts/run_regressions.sh). Failed verdict arms report `ERROR` without lowering `k`, and both buggy and fixed held-out sides print `missing_evidence=<n>`, `p`, full variant `k`, `thresh=0.01/k`, and `SIGNIFICANT=<yes|no|N/A>`.
+- Updated [`tests/unit/test_round2_evidence.py`](tests/unit/test_round2_evidence.py) (11 tests) and confirmed all 4 new required tests fail on `ba3de8b` via a temporary detached worktree.
+- Re-ran ONLY conversion, verdicts, and summary on `runs/t8-round2-dryrun` (zero `llama-server` calls, `repro-*/` and `manifest.json` untouched): `#10 [default]` and `#10 [bos-prompts]` honestly exclude all pairs (`missing_evidence=24` buggy / `48` fixed) because pre-fix `#10` stream JSONs omit `stateful.alignment`; the other 13 arms match with full variant `k` and exact fixed held-out `p`/`thresh`/`SIGNIFICANT=no`; pooled D24 across those 13 RunStores is `4/312 (1.28%, 95% upper 2.9097%) target <= 5% PASS`.
+
 ## 2026-12-30 — Fix T8 Round 2 evidence, strict defaults, early-EOS preservation, prompt-ID validation, and Bonferroni k summary — *Antigravity*
 
 **Done**

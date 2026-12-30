@@ -1,23 +1,29 @@
-"""Synthetic unit tests for T8 Round 2 evidence, defaults, early-EOS, and prompt-ID rules."""
+"""Synthetic unit tests for T8 Round 2 evidence, missing_evidence, early-EOS, and k rules."""
 
 from __future__ import annotations
 
 import json
 import math
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from sbv.cli import main as sbv_main
+from sbv.client import parse_completion
 from sbv.verdict import is_fitting_prompt
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from regressions.common import _parse_top_list, extract_chunk_top_logprobs  # noqa: E402
+from regressions.common import (  # noqa: E402
+    _parse_top_list,
+    completion_to_dict,
+    extract_chunk_top_logprobs,
+)
 from regressions.to_pairs import ConvertOptions, _sanitize_case_id, convert_input  # noqa: E402
 
 _ENGINE_COMMIT = "210791069bf5460bef3c09b982ee6f0aa9967404"
@@ -25,6 +31,7 @@ _BINARY_SHA = "38f3c278d89d605f4586de0315ee8a27ac574b7c5bae0dd8535604b17978f6a6"
 _TINYLLAMA_SHA = "9fecc3b3cd76bba89d504f29b616eedf7da85b96540e490ca5824d3f7d2776a0"
 _N_PREDICT = 4
 _BUGGY_OPTS = ConvertOptions(variant="default", side="buggy")
+_FIXED_OPTS = ConvertOptions(variant="default", side="fixed")
 
 
 def _top_entry(
@@ -39,18 +46,16 @@ def _top_entry(
 def _make_completion(
     tokens: list[int],
     *,
-    logprobs: list[float | None] | None = None,
-    top_logprobs: list[list[dict[str, Any]] | None] | None = None,
     stop_type: str = "limit",
     alignment: str | None = "exact",
+    **overrides: Any,
 ) -> dict[str, Any]:
     n = len(tokens)
-    default_tops = [_top_entry(t, -0.1, t + 100, -1.0) for t in tokens]
     comp: dict[str, Any] = {
         "generated_token_ids": tokens,
         "generated_text": "ok",
-        "logprobs": logprobs if logprobs is not None else [-0.1] * n,
-        "top_logprobs": top_logprobs if top_logprobs is not None else default_tops,
+        "logprobs": [-0.1] * n,
+        "top_logprobs": [_top_entry(t, -0.1, t + 100, -1.0) for t in tokens],
         "stop_type": stop_type,
         "truncated": False,
         "tokens_evaluated": 3,
@@ -58,6 +63,7 @@ def _make_completion(
     }
     if alignment is not None:
         comp["alignment"] = alignment
+    comp.update({k: v for k, v in overrides.items() if v is not None})
     return comp
 
 
@@ -83,7 +89,7 @@ def _make_c5_record(
         base_req.pop(key, None)
     sf_req = dict(base_req)
     sf_req["cache_prompt"] = False
-    default_comp = _make_completion([10, 11, 12, 13])
+    default_comp = _make_completion([10, 11, 12, 13], non_finite_indexes=[])
     return {
         "candidate": 5,
         "engine_commit": _ENGINE_COMMIT,
@@ -107,6 +113,8 @@ def _write_index(
     root: Path,
     side: str,
     records: list[tuple[str, str, dict[str, Any]]],
+    *,
+    candidate: int = 5,
 ) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     entries: list[dict[str, Any]] = []
@@ -122,7 +130,7 @@ def _write_index(
             }
         )
     idx = root / f"{side}.json"
-    idx.write_text(json.dumps({"candidate": 5, "entries": entries}), encoding="utf-8")
+    idx.write_text(json.dumps({"candidate": candidate, "entries": entries}), encoding="utf-8")
     return idx
 
 
@@ -143,7 +151,7 @@ def _build_calib_and_buggy(tmp_path: Path, buggy_a_comp: dict[str, Any]) -> tupl
             ho_idx += 1
     calib_idx = _write_index(tmp_path / "calib_in", "fixed", calib_recs)
     calib_out = tmp_path / "calib_out"
-    convert_input(calib_idx, calib_out, ConvertOptions(variant="default", side="fixed"))
+    convert_input(calib_idx, calib_out, _FIXED_OPTS)
     calib_rs = calib_out / "c5-default-fixed-a_vs_c"
 
     buggy_rec = _make_c5_record("c5-02a", prompt_tokens=[1, 12, 22], a_comp=buggy_a_comp)
@@ -166,15 +174,25 @@ def _run_verdict(buggy_rs: Path, calib_rs: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in lines if line.strip()]
 
 
+def _load_summary_formatter() -> Any:
+    sh_path = _REPO_ROOT / "scripts" / "run_regressions.sh"
+    sh_src = sh_path.read_text(encoding="utf-8")
+    fn_start = sh_src.index("run_round2_postprocess() {")
+    py_start = sh_src.index("<<'PY'\n", fn_start) + len("<<'PY'\n")
+    py_end = sh_src.index("\nPY\n", py_start)
+    py_code = sh_src[py_start:py_end]
+    # Execute only pure definitions (stop before _main invocation).
+    cutoff = py_code.index('\nif __name__ == "__main__":')
+    ns: dict[str, Any] = {}
+    exec(py_code[:cutoff], ns)
+    return ns["format_round2_summary"]
+
+
 def test_common_parse_top_list_and_chunk_preserve_missing_as_none() -> None:
     assert _parse_top_list(None) is None
     assert _parse_top_list("bad") is None
-    raw_items = [{"id": 1}, {"id": 2, "logprob": None}, {"id": 3, "logprob": math.nan}]
-    parsed = _parse_top_list(raw_items)
-    assert parsed is not None
-    assert parsed[0] == {"id": 1, "logprob": None}
-    assert parsed[1] == {"id": 2, "logprob": None}
-    assert parsed[2]["id"] == 3 and math.isnan(parsed[2]["logprob"])
+    parsed = _parse_top_list([{"id": 1}, {"id": 2, "logprob": None}])
+    assert parsed == [{"id": 1, "logprob": None}, {"id": 2, "logprob": None}]
 
     lps, tops = extract_chunk_top_logprobs(
         {"completion_probabilities": [{"logprob": None}, {"top_logprobs": [{"id": 7}]}]}
@@ -183,8 +201,88 @@ def test_common_parse_top_list_and_chunk_preserve_missing_as_none() -> None:
     assert tops == [None, [{"id": 7, "logprob": None}]]
 
 
-def test_missing_logprob_is_missing_evidence_not_non_finite(tmp_path: Path) -> None:
-    a_comp = _make_completion([10, 11, 12, 13], logprobs=[-0.1, None, -0.1, -0.1])
+def test_wire_parse_completion_non_finite_indexes_carried_to_verdict(tmp_path: Path) -> None:
+    # 1. Wire reply with JSON null -> parse_completion -> completion_to_dict -> verdict
+    wire_reply: dict[str, Any] = {
+        "tokens": [10, 11, 12, 13],
+        "content": "abcd",
+        "completion_probabilities": [
+            {
+                "id": 10,
+                "bytes": [97],
+                "logprob": -0.1,
+                "top_logprobs": [
+                    {"id": 10, "bytes": [97], "logprob": -0.1},
+                    {"id": 110, "bytes": [120], "logprob": -1.0},
+                ],
+            },
+            {
+                "id": 11,
+                "bytes": [98],
+                "logprob": None,
+                "top_logprobs": [
+                    {"id": 11, "bytes": [98], "logprob": None},
+                    {"id": 111, "bytes": [121], "logprob": -1.0},
+                ],
+            },
+            {
+                "id": 12,
+                "bytes": [99],
+                "logprob": -0.1,
+                "top_logprobs": [
+                    {"id": 12, "bytes": [99], "logprob": -0.1},
+                    {"id": 112, "bytes": [122], "logprob": -1.0},
+                ],
+            },
+            {
+                "id": 13,
+                "bytes": [100],
+                "logprob": -0.1,
+                "top_logprobs": [
+                    {"id": 13, "bytes": [100], "logprob": -0.1},
+                    {"id": 113, "bytes": [119], "logprob": -1.0},
+                ],
+            },
+        ],
+        "stop_type": "limit",
+        "truncated": False,
+        "tokens_evaluated": 3,
+        "tokens_cached": 0,
+        "timings": {"cache_n": 0, "prompt_n": 3},
+    }
+    parsed = parse_completion(wire_reply)
+    assert parsed.non_finite_indexes == (1,)
+    a_comp = completion_to_dict(parsed)
+    assert a_comp["non_finite_indexes"] == [1]
+
+    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
+    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
+    assert st_rec["turns"][0]["non_finite_indexes"] == [1]
+    assert st_rec["turns"][0]["logprobs"][1] is None
+
+    verdicts = _run_verdict(buggy_rs, calib_rs)
+    assert len(verdicts) == 1
+    assert verdicts[0]["non_finite"] is True
+    assert verdicts[0]["outcome"] == "ANOMALOUS"
+    assert verdicts[0]["reason"] == "non_finite"
+
+
+def test_missing_chosen_logprob_next_to_inf_top_candidate_is_missing_evidence(
+    tmp_path: Path,
+) -> None:
+    # 2. Missing chosen logprob (None, NOT in non_finite_indexes) next to Inf unused top candidate.
+    tops_with_inf: list[list[dict[str, Any]] | None] = [
+        _top_entry(10, -0.1, 99, -1.0),
+        _top_entry(11, -0.1, 99, math.inf),
+        _top_entry(12, -0.1, 99, -1.0),
+        _top_entry(13, -0.1, 99, -1.0),
+    ]
+    a_comp = _make_completion(
+        [10, 11, 12, 13],
+        logprobs=[-0.1, None, -0.1, -0.1],
+        top_logprobs=tops_with_inf,
+        non_finite_indexes=[],
+    )
     calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
     st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
     assert st_rec["turns"][0]["non_finite_indexes"] == []
@@ -197,119 +295,151 @@ def test_missing_logprob_is_missing_evidence_not_non_finite(tmp_path: Path) -> N
     assert verdicts[0]["reason"] == "missing_evidence"
 
 
-def test_omitted_candidate_logprob_and_missing_top_are_missing_evidence(tmp_path: Path) -> None:
-    tops_omitted: list[list[dict[str, Any]] | None] = [
-        _top_entry(10, -0.1, 99, -1.0),
-        [{"id": 20}, {"id": 11, "logprob": -1.2}],
-        _top_entry(12, -0.1, 99, -1.0),
-        _top_entry(13, -0.1, 99, -1.0),
-    ]
-    a_comp = _make_completion([10, 20, 12, 13], top_logprobs=tops_omitted)
-    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path / "omitted", a_comp)
-    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
-    assert st_rec["turns"][0]["non_finite_indexes"] == []
-    assert st_rec["turns"][0]["top_logprobs"][1][0]["logprob"] is None
-    verdicts = _run_verdict(buggy_rs, calib_rs)
-    assert verdicts[0]["non_finite"] is False
-    assert verdicts[0]["outcome"] == "ERROR"
-    assert verdicts[0]["reason"] == "missing_evidence"
-
-    tops_none: list[list[dict[str, Any]] | None] = [
-        _top_entry(10, -0.1, 99, -1.0),
-        None,
-        _top_entry(12, -0.1, 99, -1.0),
-        _top_entry(13, -0.1, 99, -1.0),
-    ]
-    a_comp_none = _make_completion([10, 20, 12, 13], top_logprobs=tops_none)
-    calib_rs2, buggy_rs2 = _build_calib_and_buggy(tmp_path / "top_none", a_comp_none)
-    st_rec2 = next(r for r in _read_records(buggy_rs2) if r["kind"] == "stateful")
-    assert st_rec2["turns"][0]["non_finite_indexes"] == []
-    assert 1 in st_rec2["turns"][0]["null_indexes"]
-    verdicts2 = _run_verdict(buggy_rs2, calib_rs2)
-    assert verdicts2[0]["non_finite"] is False
-    assert verdicts2[0]["outcome"] == "ERROR"
-    assert verdicts2[0]["reason"] == "missing_evidence"
-
-
-@pytest.mark.parametrize("bad_val", [math.nan, math.inf, -math.inf])
-def test_engine_non_finite_chosen_logprob_flagged_anomalous(tmp_path: Path, bad_val: float) -> None:
-    a_comp = _make_completion([10, 11, 12, 13], logprobs=[-0.1, bad_val, -0.1, -0.1])
-    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
-    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
-    assert st_rec["turns"][0]["non_finite_indexes"] == [1]
-
-    verdicts = _run_verdict(buggy_rs, calib_rs)
-    assert len(verdicts) == 1
-    assert verdicts[0]["non_finite"] is True
-    assert verdicts[0]["outcome"] == "ANOMALOUS"
-    assert verdicts[0]["reason"] == "non_finite"
-
-
-def test_engine_non_finite_chosen_with_none_top_not_masked(tmp_path: Path) -> None:
-    tops: list[list[dict[str, Any]] | None] = [
-        _top_entry(10, -0.1, 99, -1.0),
-        None,
-        _top_entry(12, -0.1, 99, -1.0),
-        _top_entry(13, -0.1, 99, -1.0),
-    ]
-    a_comp = _make_completion(
-        [10, 11, 12, 13],
-        logprobs=[-0.1, math.nan, -0.1, -0.1],
-        top_logprobs=tops,
+def test_missing_alignment_seed_n_probs_excluded_as_missing_evidence(tmp_path: Path) -> None:
+    # 3. Missing alignment/seed/n_probs excludes only the affected pair without aborting siblings.
+    rec_missing_align = _make_c5_record(
+        "c5-02a",
+        prompt_tokens=[1, 12, 22],
+        a_comp=_make_completion([10, 11, 12, 13], alignment=None, non_finite_indexes=[]),
     )
-    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
-    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
-    assert 1 in st_rec["turns"][0]["non_finite_indexes"]
-    assert 1 not in st_rec["turns"][0]["null_indexes"]
+    rec_missing_seed = _make_c5_record("c5-04a", prompt_tokens=[1, 14, 24], drop_req_keys=("seed",))
+    rec_missing_np = _make_c5_record(
+        "c5-06a", prompt_tokens=[1, 16, 26], drop_req_keys=("n_probs",)
+    )
+    rec_valid = _make_c5_record("c5-08a", prompt_tokens=[1, 18, 28])
 
-    verdicts = _run_verdict(buggy_rs, calib_rs)
-    assert verdicts[0]["non_finite"] is True
-    assert verdicts[0]["outcome"] == "ANOMALOUS"
-    assert verdicts[0]["reason"] == "non_finite"
+    idx = _write_index(
+        tmp_path / "mixed",
+        "buggy",
+        [
+            ("c5-02a", "held_out", rec_missing_align),
+            ("c5-04a", "held_out", rec_missing_seed),
+            ("c5-06a", "held_out", rec_missing_np),
+            ("c5-08a", "held_out", rec_valid),
+        ],
+    )
+    res = convert_input(idx, tmp_path / "mixed_out", _BUGGY_OPTS)
+    a_meta = next(r for r in res["runstores"] if r["arm"] == "a_vs_c")
+    assert a_meta["pair_count"] == 1
+    assert a_meta["missing_evidence_count"] == 3
+    by_case = {m["case_id"]: m for m in a_meta["missing_evidence_pairs"]}
+    assert by_case["p5-c5-02a"]["missing_fields"] == ["alignment"]
+    assert by_case["p5-c5-04a"]["missing_fields"] == ["seed"]
+    assert by_case["p5-c5-06a"]["missing_fields"] == ["n_probs"]
+    rs_records = _read_records(tmp_path / "mixed_out" / a_meta["dir"])
+    assert {r["case_id"] for r in rs_records} == {"p5-c5-08a"}
+
+    # #10 streaming adapter without alignment must exclude as missing_evidence.
+    c10_rec: dict[str, Any] = {
+        "candidate": 10,
+        "engine_commit": _ENGINE_COMMIT,
+        "binary_sha256": _BINARY_SHA,
+        "model": "models/tinyllama-1.1b-chat-Q4_K_M.gguf",
+        "model_sha256": _TINYLLAMA_SHA,
+        "bos_prompts": True,
+        "prompts": {"bread_tokens": [1, 2, 3]},
+        "state_free": {
+            "request": {"n_predict": 4, "n_probs": 5, "seed": 0, "temperature": 0.0},
+            "reply": _make_completion([10, 11, 12, 13], non_finite_indexes=[]),
+        },
+        "stateful": {
+            "stream_request": {
+                "n_predict": 4,
+                "n_probs": 5,
+                "seed": 0,
+                "temperature": 0.0,
+                "stream": True,
+            },
+            "stream_tokens": [10, 11, 12, 13],
+            "stream_logprobs": [-0.1] * 4,
+            "stream_top_logprobs": [_top_entry(t, -0.1, t + 100, -1.0) for t in [10, 11, 12, 13]],
+            "stream_chunks": [
+                {
+                    "stop_type": "limit",
+                    "truncated": False,
+                    "tokens_evaluated": 3,
+                    "tokens_cached": 0,
+                }
+            ],
+        },
+        "ineligible_sides": [],
+    }
+    c10_idx = _write_index(
+        tmp_path / "c10_in", "buggy", [("c10-02a", "held_out", c10_rec)], candidate=10
+    )
+    c10_res = convert_input(c10_idx, tmp_path / "c10_out", _BUGGY_OPTS)
+    c10_meta = c10_res["runstores"][0]
+    assert c10_meta["dir"] is None
+    assert c10_meta["pair_count"] == 0
+    assert c10_meta["missing_evidence_count"] == 1
+    assert c10_meta["missing_evidence_pairs"][0]["missing_fields"] == ["alignment"]
 
 
-def test_engine_non_finite_top_candidate_at_divergence_flagged_anomalous(tmp_path: Path) -> None:
-    tops: list[list[dict[str, Any]] | None] = [
-        _top_entry(10, -0.1, 99, -1.0),
-        _top_entry(20, math.inf, 11, -1.2),
-        _top_entry(12, -0.1, 99, -1.0),
-        _top_entry(13, -0.1, 99, -1.0),
-    ]
-    a_comp = _make_completion([10, 20, 12, 13], top_logprobs=tops)
-    calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
-    st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
-    assert st_rec["turns"][0]["non_finite_indexes"] == [1]
-
-    verdicts = _run_verdict(buggy_rs, calib_rs)
-    assert verdicts[0]["non_finite"] is True
-    assert verdicts[0]["outcome"] == "ANOMALOUS"
-    assert verdicts[0]["reason"] == "non_finite"
-
-
-def test_missing_alignment_seed_and_n_probs_raise(tmp_path: Path) -> None:
-    no_align = _make_c5_record("c5-02a", a_comp=_make_completion([10, 11, 12, 13], alignment=None))
-    idx_align = _write_index(tmp_path / "no_align", "buggy", [("c5-02a", "held_out", no_align)])
-    with pytest.raises(ValueError, match="alignment"):
-        convert_input(idx_align, tmp_path / "out_align", _BUGGY_OPTS)
-
-    no_seed = _make_c5_record("c5-02a", drop_req_keys=("seed",))
-    idx_seed = _write_index(tmp_path / "no_seed", "buggy", [("c5-02a", "held_out", no_seed)])
-    with pytest.raises(ValueError, match="seed"):
-        convert_input(idx_seed, tmp_path / "out_seed", _BUGGY_OPTS)
-
-    no_n_probs = _make_c5_record("c5-02a", drop_req_keys=("n_probs",))
-    idx_np = _write_index(tmp_path / "no_n_probs", "buggy", [("c5-02a", "held_out", no_n_probs)])
-    with pytest.raises(ValueError, match="n_probs"):
-        convert_input(idx_np, tmp_path / "out_n_probs", _BUGGY_OPTS)
-
-    bool_seed = _make_c5_record("c5-02a", req_overrides={"seed": True})
-    idx_bool = _write_index(tmp_path / "bool_seed", "buggy", [("c5-02a", "held_out", bool_seed)])
-    with pytest.raises(ValueError, match="seed"):
-        convert_input(idx_bool, tmp_path / "out_bool", _BUGGY_OPTS)
+def test_round2_summary_keeps_variant_k_on_failure_and_applies_to_both_sides(
+    tmp_path: Path,
+) -> None:
+    # 4. Failed verdict arm keeps full variant k=2; fixed held-out p=0.008 is NOT significant.
+    format_round2_summary = _load_summary_formatter()
+    cal_a = tmp_path / "cal_a"
+    cal_b = tmp_path / "cal_b"
+    bug_a = tmp_path / "bug_a"
+    bug_b = tmp_path / "bug_b"
+    log_path = tmp_path / "heldout.log"
+    report = format_round2_summary(
+        out_dir=tmp_path,
+        entries=[
+            {"candidate": "5", "variant": "default", "side": "fixed", "status": "ok"},
+            {"candidate": "5", "variant": "default", "side": "buggy", "status": "ok"},
+        ],
+        variant_order=[("5", "default")],
+        calib_stores={("5", "default", "a_vs_c"): cal_a, ("5", "default", "b_vs_c"): cal_b},
+        buggy_stores={("5", "default", "a_vs_c"): bug_a, ("5", "default", "b_vs_c"): bug_b},
+        calib_missing_counts={("5", "default", "a_vs_c"): 1, ("5", "default", "b_vs_c"): 0},
+        buggy_missing_counts={("5", "default", "a_vs_c"): 2, ("5", "default", "b_vs_c"): 0},
+        to_pairs_errors={},
+        verdict_results={
+            ("5", "default", "a_vs_c"): {
+                "exit_code": 0,
+                "outcomes": {"ANOMALOUS": 22},
+                "p_values": [0.004],
+                "divergent": 22,
+                "eligible": 22,
+                "verdict_missing_evidence": 1,
+                "parse_error": None,
+            },
+            ("5", "default", "b_vs_c"): {
+                "exit_code": 2,
+                "outcomes": {},
+                "p_values": [],
+                "divergent": 0,
+                "eligible": 0,
+                "verdict_missing_evidence": 0,
+                "parse_error": None,
+            },
+        },
+        heldout_by_path={
+            str(cal_a.resolve()): "1/24 (4.17%, 95% upper 18.2892%) target <= 5% MISS",
+            str(cal_b.resolve()): "0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS",
+        },
+        heldout_p_by_path={
+            str(cal_a.resolve()): Fraction(8, 1000),
+            str(cal_b.resolve()): Fraction(1, 1),
+        },
+        heldout_exit=0,
+        pooled_line="pooled 1/48 (2.08%, 95% upper 9.4857%) target <= 5% MISS",
+        heldout_log_path=log_path,
+    )
+    a_line = next(line for line in report.splitlines() if "a_vs_c (BUG)" in line)
+    b_line = next(line for line in report.splitlines() if "b_vs_c (CTRL)" in line)
+    assert "missing_evidence=3 p=0.004 k=2 thresh=0.005 SIGNIFICANT=yes" in a_line
+    assert "missing_evidence=1 p=0.008 k=2 thresh=0.005 SIGNIFICANT=no" in a_line
+    assert "ERROR" in b_line
+    assert "k=2 thresh=0.005 SIGNIFICANT=N/A" in b_line
+    assert "p=1 k=2 thresh=0.005 SIGNIFICANT=no" in b_line
 
 
 def test_clean_early_eos_keeps_generation_and_excludes_as_early_eos(tmp_path: Path) -> None:
-    a_comp = _make_completion([10, 11], stop_type="eos")
+    a_comp = _make_completion([10, 11], stop_type="eos", non_finite_indexes=[])
     calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
     st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
     assert st_rec["status"] == "ok"
@@ -324,8 +454,13 @@ def test_clean_early_eos_keeps_generation_and_excludes_as_early_eos(tmp_path: Pa
     assert verdicts[0]["reason"] == "early_eos"
 
 
-def test_early_eos_with_nan_still_flagged_non_finite_anomalous(tmp_path: Path) -> None:
-    a_comp = _make_completion([10, 11], logprobs=[-0.1, math.nan], stop_type="eos")
+def test_early_eos_with_client_non_finite_still_flagged_anomalous(tmp_path: Path) -> None:
+    a_comp = _make_completion(
+        [10, 11],
+        logprobs=[-0.1, None],
+        stop_type="eos",
+        non_finite_indexes=[1],
+    )
     calib_rs, buggy_rs = _build_calib_and_buggy(tmp_path, a_comp)
     st_rec = next(r for r in _read_records(buggy_rs) if r["kind"] == "stateful")
     assert st_rec["status"] == "ok"
