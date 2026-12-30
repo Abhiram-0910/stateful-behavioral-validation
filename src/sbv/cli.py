@@ -6,7 +6,7 @@ import logging
 import signal
 import sys
 import tomllib
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
 from itertools import combinations
@@ -18,7 +18,7 @@ from sbv import __version__
 from sbv.cases import Complete, parse_cases
 from sbv.config import _expand_server
 from sbv.errors import ConfigError
-from sbv.heldout import BandCounts, clopper_pearson_upper, evaluate_heldout
+from sbv.heldout import BandCounts, evaluate_heldout
 from sbv.provenance import ProvenanceError
 from sbv.report import ComparisonRefused, _require_comparable, comparison, summary
 from sbv.runner import dry_run_commands, run_experiment
@@ -39,6 +39,8 @@ from sbv.verdict import (
     Side,
     Verdict,
     fit_calibration,
+    heldout_matching_key,
+    is_fitting_prompt,
     judge_pairs,
 )
 
@@ -117,8 +119,9 @@ def _record_error(record: Record | None) -> str | None:
 
 def _generation(turn: Record) -> Generation:
     tokens = tuple(turn["generated_token_ids"])
-    eos = turn.get("eos_token_id") if turn.get("stop_type") == "eos" else None
-    if eos is None and tokens and turn.get("stop_type") == "eos":
+    stopped_at_eos = turn.get("stop_type") == "eos"
+    eos = turn.get("eos_token_id") if stopped_at_eos else None
+    if eos is None and tokens and stopped_at_eos:
         # T3 stores the sampled EOS in the token stream, including when it emits no text.
         eos = tokens[-1]
     return Generation(
@@ -137,6 +140,7 @@ def _generation(turn: Record) -> Generation:
         non_finite_indexes=frozenset(turn.get("non_finite_indexes", ())).difference(
             turn.get("null_indexes", ())
         ),
+        stopped_at_eos=stopped_at_eos,
     )
 
 
@@ -378,6 +382,8 @@ def _print_verdicts(
     counts: dict[tuple[str, str], Counter[Outcome]] = {}
     tested: set[Group] = set()
     for pair, verdict in zip(pairs, results, strict=True):
+        if verdict.reason == "early_eos":
+            continue
         summary_key = verdict.group.probe, verdict.group.kind
         counts.setdefault(summary_key, Counter())[verdict.outcome] += 1
         if verdict.p_value is not None:
@@ -419,7 +425,8 @@ def _fit_bands(
 ) -> dict[Group, Calibration | None]:
     bands: dict[Group, Calibration | None] = {}
     for pair in pairs:
-        if pair.group in bands:
+        # Finite early stops are excluded, and D18 anomalies need no band.
+        if pair.group in bands or pair.early_eos:
             continue
         candidates = reference if reference is not None and pair.group.kind == "replay" else samples
         try:
@@ -431,8 +438,9 @@ def _fit_bands(
         else:
             bands[pair.group] = band
             for exclusion in band.excluded:
-                print(_excluded_line(pair.group, exclusion))
-    return bands
+                if exclusion.reason != "early_eos":
+                    print(_excluded_line(pair.group, exclusion))
+    return {pair.group: bands.get(pair.group) for pair in pairs}
 
 
 def _heldout_label(key: CalibrationKey) -> str:
@@ -447,22 +455,54 @@ def _heldout_label(key: CalibrationKey) -> str:
 
 
 def _false_positive_line(name: str, counts: BandCounts, *, apply_d24: bool = False) -> str:
-    if not counts.total:
+    upper = counts.upper
+    if upper is None:
         line = f"{name} 0/0 (no eligible applications)"
         return f"{line} target <= 5% MISS" if apply_d24 else line
     rate = 100 * counts.false_positives / counts.total
-    upper = clopper_pearson_upper(counts.false_positives, counts.total)
     line = f"{name} {counts.false_positives}/{counts.total} ({rate:.2f}%, 95% upper {upper:.4%})"
     if apply_d24:
-        status = "PASS" if upper <= 0.05 else "MISS"
+        status = "PASS" if counts.passes_d24 else "MISS"
         line += f" target <= 5% {status}"
     return line
 
 
+def _print_early_eos(path: Path, pairs: Sequence[Pair], *, calibration: bool) -> None:
+    totals: dict[str, list[str]] = defaultdict(list)
+    sets: dict[CalibrationKey | Group, dict[str, list[str]]] = {}
+    for pair in pairs:
+        early = pair.excluded_by_early_eos
+        if not calibration and not early:
+            continue
+        key = heldout_matching_key(pair) or pair.group
+        exclusions = sets.setdefault(key, defaultdict(list))
+        if not early:
+            continue
+        half = "fitting" if is_fitting_prompt(pair.case_id) else "held-out"
+        cohort = half if calibration else "judged"
+        totals[cohort].append(pair.case_id)
+        exclusions[cohort].append(pair.case_id)
+    cohorts = ("fitting", "held-out") if calibration else ("judged",)
+    for cohort in cohorts:
+        ids = totals[cohort]
+        print(f"early EOS {path} {cohort} excluded text IDs={len(set(ids))} pairs={len(ids)}")
+    for key, exclusions in sets.items():
+        label = _heldout_label(key) if isinstance(key, CalibrationKey) else str(key)
+        for cohort in cohorts:
+            ids = exclusions[cohort]
+            print(f"  {label} {cohort} excluded text IDs={len(set(ids))} pairs={len(ids)}")
+
+
+def _reported_calibration_samples(path: Path, run: _VerdictRun) -> list[Pair]:
+    pairs = list(_calibration_pairs(run))
+    _print_early_eos(path, pairs, calibration=True)
+    return pairs
+
+
 def _heldout_run(path: Path) -> BandCounts:
-    run = _read_verdict_run(path)
-    sets, tests = evaluate_heldout(_calibration_pairs(run))
     print(f"held-out {path}")
+    samples = _reported_calibration_samples(path, _read_verdict_run(path))
+    sets, tests = evaluate_heldout(samples)
     for item in sets:
         print(_heldout_label(item.key))
         print("  " + _false_positive_line("delta", item.prefix))
@@ -472,7 +512,8 @@ def _heldout_run(path: Path) -> BandCounts:
             print("  " + _false_positive_line("delta_mu", item.margin))
         print("  " + _false_positive_line("either band", item.combined))
         for exclusion in item.calibration.excluded:
-            print("  " + _excluded_line(None, exclusion))
+            if exclusion.reason != "early_eos":
+                print("  " + _excluded_line(None, exclusion))
         if item.excluded:
             print(f"  {item.excluded} ineligible held-out records")
     counts = BandCounts(
@@ -503,6 +544,8 @@ def _heldout(paths: Sequence[Path]) -> int:
         sum(run.false_positives for run in counts), sum(run.total for run in counts)
     )
     print(_false_positive_line("pooled", pooled, apply_d24=True))
+    passed = pooled.passes_d24 and all(run.passes_d24 for run in counts)
+    print(f"Round 4 {'PASS' if passed else 'MISS'} (every run and pooled upper bound <= 5%)")
     return 0
 
 
@@ -560,8 +603,8 @@ def _verdict(args: argparse.Namespace) -> int:
     other, pairs = _verdict_pairs(run, path, args.compare, calibration_runs)
     samples = [
         sample
-        for calibration in calibration_runs.values()
-        for sample in _calibration_pairs(calibration)
+        for cal_path, calibration in calibration_runs.items()
+        for sample in _reported_calibration_samples(cal_path, calibration)
     ]
     pairs = [
         replace(
@@ -575,7 +618,12 @@ def _verdict(args: argparse.Namespace) -> int:
         )
         for pair in pairs
     ]
-    reference_samples = list(_replay_pairs(reference)) if reference is not None else None
+    reference_samples = (
+        _reported_calibration_samples(args.reference_engine, reference)
+        if reference is not None
+        else None
+    )
+    _print_early_eos(path, pairs, calibration=False)
     calibrations = _fit_bands(pairs, samples, reference_samples)
     commits = {
         group: reference.engine_commit

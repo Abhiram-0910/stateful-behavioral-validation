@@ -200,7 +200,9 @@ Pre-registered before collecting or reviewing Round 4 results.
 - **Pass criterion.** Apply D24 to each run and to all runs pooled. Round 4 passes only if every
   run and the pooled result have an exact one-sided 95% Clopper–Pearson upper bound of at most 5%.
   Report the false-positive count, eligible-pair count, point estimate and upper bound at both
-  levels. Count an eligible held-out pair once if either band flags it.
+  levels. Count an eligible held-out pair once if either band flags it. Supply all calibration
+  run directories by repeating `--heldout CALRUN` to get the overall `Round 4 PASS` or
+  `Round 4 MISS` line.
 - **Round 3.** The recorded Round 3 results stand. Do not re-score them under the Round 4 protocol.
 
 ## Controls (Claude Code)

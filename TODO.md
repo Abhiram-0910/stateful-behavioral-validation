@@ -21,13 +21,12 @@ Full specifications are in `docs/tasks/`.
   - [x] Declare the fixed reference engine for T8 replay verdicts and report D24 per run and pooled.
   - [x] Round 3 state-calibration configs and runs, held-out report and T3r verdicts
         (Claude Code, PR #18). Round 3 does not demonstrate D24 and is not re-scored.
-  - [ ] Before scoring round 4 (Codex): fit bands to the maximum and exclude early-EOS pairs in
-        `verdict.py`, as the Round 4 spec says
   - [ ] Round 4 runs, CPU then CUDA (Claude Code), after PR #21 merges
   - [ ] Controls (Claude Code, when asked): fault sweep, bit flips, T3 repeats
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
   - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.
+  - [x] Implement Round 4 maximum bands, finite early-EOS exclusions and the overall D24 status.
   - [ ] Run the pre-registered Round 4 protocol and report per-run and pooled D24 results.
 
 ## Later

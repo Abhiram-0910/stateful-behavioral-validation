@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from functools import cached_property
 from math import exp, expm1, fsum, log, log1p
 
 from sbv.verdict import (
@@ -27,6 +28,14 @@ from sbv.verdict import (
 class BandCounts:
     false_positives: int
     total: int
+
+    @cached_property
+    def upper(self) -> float | None:
+        return clopper_pearson_upper(self.false_positives, self.total) if self.total else None
+
+    @property
+    def passes_d24(self) -> bool:
+        return self.upper is not None and self.upper <= 0.05
 
 
 @dataclass(frozen=True)

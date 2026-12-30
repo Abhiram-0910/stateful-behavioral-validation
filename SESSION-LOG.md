@@ -54,6 +54,19 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
 - Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
 
+## 2026-12-30 — PR #23 D18 review fix — *Codex*
+
+- Keep non-finite evidence anomalous when a generation stops early at EOS. Added a NaN
+  regression test and a CLI test using the stored non-finite marker and no fitted band.
+- Merged `origin/main` at `cc36273` and preserved all 32 existing entries. See `log/codex.md`
+  for verification.
+
+## 2026-12-30 — T4 Round 4 scoring — *Codex*
+
+- Fit both bands to the eligible fitting maxima. Exclude short EOS pairs and report the number
+  of excluded text IDs and pairs. Apply D24 to every run and the pooled result in the Round 4
+  status line. See `log/codex.md` for verification.
+
 ## 2026-12-30 — T8 round 2: add T7 candidates #13 and #14 — *Claude (lead, chat)*
 
 - Pre-registered #13 and #14 for T8 round 2 before any round-2 run. #13's upstream test is

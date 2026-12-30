@@ -239,6 +239,16 @@ def test_non_finite_chosen_logprob_in_prefix_is_anomalous_without_state_evidence
     assert verdict.logprob_only and verdict.evidence.d is None
 
 
+def test_non_finite_chosen_logprob_is_anomalous_before_early_eos() -> None:
+    sample = pair()
+    stopped = replace(BASE, tokens=(9,), logprobs=(float("nan"),), stopped_at_eos=True)
+    sample = replace(sample, a=replace(sample.a, generation=stopped))
+
+    verdict = judge_pair(sample, BAND)
+
+    assert (verdict.outcome, verdict.reason) == (Outcome.ANOMALOUS, "non_finite")
+
+
 def test_non_finite_chosen_logprob_used_in_repeat_is_anomalous() -> None:
     sample = divergent(pair(), first=True)
     assert sample.a.generation is not None
@@ -248,11 +258,13 @@ def test_non_finite_chosen_logprob_used_in_repeat_is_anomalous() -> None:
 
 
 @pytest.mark.parametrize("have_top", [True, False], ids=["with_top", "without_top"])
-def test_unequal_length_eos_at_shorter_length(have_top: bool) -> None:
+def test_unequal_length_eos_at_planned_limit(have_top: bool) -> None:
     sample = divergent(pair())
     top = ((2, -0.5), (20, -0.625)) if have_top else None
     a = replace(BASE, tokens=(9,), logprobs=(-0.5,), eos_token_id=2, top_logprobs=(None, top))
-    verdict = judge_pair(replace(sample, a=replace(sample.a, generation=a)), BAND)
+    verdict = judge_pair(
+        replace(sample, a=replace(sample.a, generation=a), planned_n_predict=1), BAND
+    )
     assert (verdict.evidence.t_star, verdict.evidence.token_a, verdict.evidence.token_b) == (
         1,
         2,
@@ -332,13 +344,13 @@ def test_calibration_with_different_n_predict_has_no_match() -> None:
         fit_calibration(pair(), samples)
 
 
-def test_delta_is_fitting_only_nearest_rank_over_pair_maxima() -> None:
+def test_delta_is_fitting_only_maximum() -> None:
     samples = [same_tokens(sample, 0.25) for sample in fitting_pairs(100)]
     samples[-2] = same_tokens(samples[-2], 0.5)
     samples[-1] = same_tokens(samples[-1], 1.0)
-    # SHA-256 of "b" begins with 3. The held-out outlier would raise the 99th percentile.
+    # SHA-256 of "b" begins with 3. The held-out outlier cannot raise the band.
     calibration = fit_calibration(pair(), [*samples, same_tokens(pair("b"), 2.0)])
-    assert (calibration.delta, calibration.delta_prompts, calibration.r0) == (0.5, 100, 0.0)
+    assert (calibration.delta, calibration.delta_prompts, calibration.r0) == (1.0, 100, 0.0)
 
 
 def at_margin(sample: Pair, mu: float, *, first: bool = False) -> Pair:
@@ -349,7 +361,7 @@ def at_margin(sample: Pair, mu: float, *, first: bool = False) -> Pair:
     return replace(sample, a=replace(sample.a, generation=a))
 
 
-@pytest.mark.parametrize("count, threshold", [(19, None), (20, 1.0), (100, 0.75)])
+@pytest.mark.parametrize("count, threshold", [(19, None), (20, 1.0), (100, 1.0)])
 def test_delta_mu_uses_only_fitting_divergence_margins(count: int, threshold: float | None) -> None:
     prompts = fitting_pairs(count + 1)
     margins = [0.25] * (count - 2) + [0.75, 1.0]
@@ -361,6 +373,30 @@ def test_delta_mu_uses_only_fitting_divergence_margins(count: int, threshold: fl
     calibration = fit_calibration(pair(), samples)
     assert calibration.delta == 0.0
     assert (calibration.delta_mu, calibration.delta_mu_samples) == (threshold, count)
+
+
+def test_both_bands_match_the_old_nearest_rank_below_100_values() -> None:
+    values = [index / 128 for index in range(32, 131)]
+    samples = [
+        at_margin(same_tokens(sample, value), value)
+        for sample, value in zip(fitting_pairs(99), values, strict=True)
+    ]
+    for count in range(20, 100):
+        calibration = fit_calibration(pair(), samples[:count])
+        previous_rank = (99 * count + 99) // 100
+        previous_band = sorted(values[:count])[previous_rank - 1]
+        assert (calibration.delta, calibration.delta_mu) == (previous_band, previous_band)
+
+
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_eos_uses_planned_length_and_accepts_eos_at_the_limit(side: str) -> None:
+    sample = pair()
+    original = sample.a if side == "a" else sample.b
+    stopped = replace(original, generation=replace(BASE, stopped_at_eos=True))
+    sample = replace(sample, a=stopped) if side == "a" else replace(sample, b=stopped)
+    early = judge_pair(replace(sample, planned_n_predict=4), BAND)
+    assert (early.outcome, early.reason) == (Outcome.ERROR, "early_eos")
+    assert judge_pair(replace(sample, planned_n_predict=3), BAND).outcome == Outcome.CONSISTENT
 
 
 def test_delta_mu_counts_each_exact_contrast_for_a_prompt_once() -> None:
@@ -412,7 +448,7 @@ def test_model_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> None
         pair(), group=replace(GROUP, kind="model"), server_a=servers[0], server_b=servers[0]
     )
     rows = [replace(item, server_a=servers[0], server_b=servers[1]) for item in fitting_pairs(99)]
-    # The two largest maxima are ranks 99 and 100 across the distinct contrasts.
+    # Keep both contrasts for one prompt while rejecting outliers from other server profiles.
     other_group = replace(GROUP, configs=("a", "c"))
     other = replace(rows[0], group=other_group, server_b=servers[2])
     outlier = same_tokens(other, 1.0)
@@ -440,7 +476,7 @@ def test_model_pools_ubatch_contrasts_per_prompt_with_no_repeat_weight() -> None
         1,
         99,
     )
-    assert calibration.delta == 0.5
+    assert calibration.delta == 1.0
 
 
 def test_model_calibration_uses_ubatch_contrasts_of_the_same_configuration() -> None:

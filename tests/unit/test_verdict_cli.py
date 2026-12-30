@@ -265,6 +265,7 @@ def test_heldout_pools_all_ubatch_contrasts_in_the_replay_matching_set(
     assert f"delta 0/{heldout * 3}" in output
     assert f"pooled 0/{heldout * 3}" in output
     assert "target <= 5% PASS" in output
+    assert "Round 4 PASS" in output
 
 
 def test_heldout_rate_significance_does_not_count_as_a_band_false_positive(
@@ -452,8 +453,56 @@ def test_heldout_reports_d24_per_run_even_when_the_pooled_bound_passes(
     ):
         upper = 1 - 0.05 ** (1 / count)
         assert f"{label} 0/{count} (0.00%, 95% upper {upper:.4%}) target <= 5% {status}" in output
+    assert "Round 4 MISS" in output
     assert main(["verdict", "--heldout", str(first), "--heldout", str(first)]) == 2
     assert "distinct calibration run directories" in capsys.readouterr().err
+
+
+def test_round4_reports_early_eos_by_half_and_removes_pairs_from_scoring(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = [f"fresh-{index}" for index in range(80)]
+    fitting_count = sum(map(fitting, cases))
+    early_fit = next(case for case in cases if fitting(case))
+    early_hold = next(case for case in cases if not fitting(case))
+    rows = []
+    for prompt, case in enumerate(cases):
+        turns = [turn(index, prompt * 10 + index) for index in range(3)]
+        source = record("cal", case, turns)
+        rows.append(source)
+        for index in (1, 2):
+            replayed = turn(index, prompt * 10 + index, shift=0.25)
+            if case == early_fit:
+                turns[index].update(stop_type="eos", generated_token_ids=[10], logprobs=[-2.0])
+                replayed.update(generated_token_ids=[10], logprobs=[-0.5])
+            if case == early_hold:
+                # Empty EOS still has an unambiguous stop reason and no evidence to fit.
+                replayed.update(stop_type="eos", generated_token_ids=[], logprobs=[])
+            rows.append(replay(source, index, replayed))
+    run = write_run(tmp_path / "cal", rows, {"cache_prompt": True})
+    assert main(["verdict", "--heldout", str(run)]) == 0
+    output = capsys.readouterr().out
+    for half in ("fitting", "held-out"):
+        assert f"early EOS {run} {half} excluded text IDs=1 pairs=2" in output
+        for index in (1, 2):
+            assert f"turn={index} {half} excluded text IDs=1 pairs=1" in output
+    heldout_count = len(cases) - fitting_count - 1
+    assert output.count(f"either band 0/{heldout_count}") == 2
+    assert f"pooled 0/{2 * heldout_count}" in output
+
+    source = record("probe", "new", [turn(index, index) for index in range(3)])
+    source["turns"][1].update(stop_type="eos", generated_token_ids=[10], logprobs=[-0.5])
+    probe = write_run(
+        tmp_path / "probe",
+        [source, replay(source, 1, turn(1, 1)), replay(source, 2, turn(2, 2))],
+        {"cache_prompt": True},
+    )
+    assert main(["verdict", str(probe), "--calibration", str(run)]) == 0
+    early_row, eligible = verdicts(probe)
+    assert (early_row["reason"], early_row["p_value"]) == ("early_eos", None)
+    assert eligible["calibration_rate_prompts"] == fitting_count - 1
+    assert eligible["calibration_prompts"] == fitting_count - 1
+    assert eligible["delta"] == 0.25
 
 
 def test_t8_uses_fixed_commit_replay_pairs_when_explicitly_declared(
@@ -564,6 +613,26 @@ def test_verdict_uses_t3_non_finite_index_metadata(tmp_path: Path, location: str
         ("ERROR", "missing_evidence") if location == "unassigned" else ("ANOMALOUS", "non_finite")
     )
     assert (row["outcome"], row["reason"]) == expected
+
+
+def test_verdict_reports_early_eos_with_non_finite_evidence_as_anomalous(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    a, b = turn(0, 1), turn(0, 1)
+    a.update(stop_type="eos", generated_token_ids=[10], logprobs=[None], non_finite_indexes=[0])
+    settings = {"cache_type_k": ["f16", "q8_0"]}
+    run = write_run(
+        tmp_path / "probe", [record("a", "p4-case", [a]), record("b", "p4-case", [b])], settings
+    )
+    cal = calibration(tmp_path / "cal", "cache_type_k", ["f16", "q8_0"])
+
+    assert main(["verdict", str(run), "--calibration", str(cal)]) == 0
+
+    (row,) = verdicts(run)
+    assert (row["outcome"], row["reason"], row["p_value"]) == ("ANOMALOUS", "non_finite", None)
+    output = capsys.readouterr().out
+    assert f"early EOS {run} judged excluded text IDs=0 pairs=0" in output
+    assert "ANOMALOUS=1" in output
 
 
 def test_pairing_repeats_is_exact_within_configuration_and_turn(tmp_path: Path) -> None:

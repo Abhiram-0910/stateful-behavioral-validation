@@ -58,6 +58,7 @@ class Generation:
     # Supplied when the generation stopped on EOS and the record identifies that token.
     eos_token_id: int | None = None
     non_finite_indexes: frozenset[int] = frozenset()
+    stopped_at_eos: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,23 @@ class Pair:
                 if type(length) is int:
                     return length
         return self.planned_n_predict
+
+    @property
+    def early_eos(self) -> bool:
+        length = self.planned_n_predict or self.n_predict
+        return length is not None and any(
+            generation is not None
+            and (generation.stopped_at_eos or generation.eos_token_id is not None)
+            and len(generation.tokens) < length
+            for generation in (self.a.generation, self.b.generation)
+        )
+
+    @property
+    def excluded_by_early_eos(self) -> bool:
+        if not self.early_eos:
+            return False
+        _, excluded = _assess(self)
+        return excluded is not None and excluded.reason == "early_eos"
 
 
 @dataclass(frozen=True)
@@ -269,8 +287,11 @@ def _assess(pair: Pair) -> tuple[Evidence, ExcludedSample | None]:
         pair.b, evidence.t_star
     )
     evidence = replace(evidence, non_finite=non_finite)
-    if not non_finite and _has_missing_evidence(evidence):
-        return evidence, ExcludedSample(pair.keys, Outcome.ERROR, "missing_evidence")
+    if not non_finite:
+        if pair.early_eos:
+            return Evidence(), ExcludedSample(pair.keys, Outcome.ERROR, "early_eos")
+        if _has_missing_evidence(evidence):
+            return evidence, ExcludedSample(pair.keys, Outcome.ERROR, "missing_evidence")
     if a.prompt_tokens != b.prompt_tokens:
         return evidence, ExcludedSample(pair.keys, Outcome.INPUT_MISMATCH, "prompt_tokens")
     if _request_parameters(a) != _request_parameters(b):
@@ -345,12 +366,6 @@ def heldout_matching_key(sample: Pair) -> CalibrationKey | None:
     return replace(cross, kind="replay", settings=frozenset({profile}))
 
 
-def _nearest_rank_99(values: Sequence[float]) -> float:
-    # Integer arithmetic gives the exact nearest rank, including multiples of 100.
-    rank = (99 * len(values) + 99) // 100
-    return sorted(values)[rank - 1]
-
-
 def is_fitting_prompt(case_id: str) -> bool:
     # The first hex digit is the high nibble of the first byte.
     return (sha256(case_id.encode()).digest()[0] >> 4) % 2 == 0
@@ -403,12 +418,12 @@ def fit_matching_set(group: Group, matching: Iterable[Pair]) -> Calibration:
     delta_prompts = {prompt for (prompt, _), evidence in samples.items() if evidence.d is not None}
     divergent = {prompt for (prompt, _), evidence in samples.items() if evidence.t_star is not None}
     return Calibration(
-        _nearest_rank_99(maxima),
+        max(maxima),
         len(delta_prompts),
         len(divergent),
         prompt_count,
         excluded_samples,
-        delta_mu=_nearest_rank_99(margins) if len(margins) >= 20 else None,
+        delta_mu=max(margins) if len(margins) >= 20 else None,
         delta_mu_samples=len(margins),
     )
 
@@ -419,26 +434,15 @@ def above_band(value: float | None, band: float | None) -> bool:
 
 def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
     evidence, excluded = _assess(pair)
-    if calibration is None:
-        return Verdict(
-            pair.keys,
-            pair.group,
-            Outcome.ERROR,
-            evidence,
-            None,
-            0,
-            reason="no_matching_calibration",
+    verdict = Verdict(pair.keys, pair.group, Outcome.ERROR, evidence, None, 0)
+    if calibration is not None:
+        verdict = replace(
+            verdict,
+            delta=calibration.delta,
+            calibration_prompts=calibration.delta_prompts,
+            delta_mu=calibration.delta_mu,
+            delta_mu_samples=calibration.delta_mu_samples,
         )
-    verdict = Verdict(
-        pair.keys,
-        pair.group,
-        Outcome.ERROR,
-        evidence,
-        calibration.delta,
-        calibration.delta_prompts,
-        delta_mu=calibration.delta_mu,
-        delta_mu_samples=calibration.delta_mu_samples,
-    )
     diverged = evidence.t_star is not None
     if evidence.non_finite:
         return replace(
@@ -447,6 +451,13 @@ def judge_pair(pair: Pair, calibration: Calibration | None) -> Verdict:
             reason="non_finite",
             logprob_only=not diverged,
         )
+    if calibration is None:
+        reason = (
+            "early_eos"
+            if excluded is not None and excluded.reason == "early_eos"
+            else "no_matching_calibration"
+        )
+        return replace(verdict, reason=reason)
     if excluded is not None:
         return replace(verdict, outcome=excluded.outcome, reason=excluded.reason)
     exceeds = above_band(evidence.d, calibration.delta) or above_band(
@@ -475,7 +486,7 @@ def rate_tests(
 ) -> dict[Group, Fraction]:
     groups: dict[Group, dict[tuple[int, ...], bool]] = {}
     for pair, verdict in zip(pairs, verdicts, strict=True):
-        if verdict.outcome in ELIGIBLE_OUTCOMES:
+        if pair.group in calibrations and verdict.outcome in ELIGIBLE_OUTCOMES:
             assert pair.a.generation is not None
             prompt = pair.a.generation.prompt_tokens
             prompts = groups.setdefault(pair.group, {})
@@ -499,7 +510,7 @@ def judge_pairs(
     threshold = RATE_ALPHA / len(tests)
     for index, verdict in enumerate(verdicts):
         p_value = tests.get(verdict.group)
-        if p_value is not None:
+        if p_value is not None and verdict.reason != "early_eos":
             if verdict.outcome == Outcome.EXPECTED and p_value <= threshold:
                 verdict = replace(verdict, outcome=Outcome.ANOMALOUS, reason="rate")
             verdicts[index] = replace(verdict, p_value=float(p_value))
