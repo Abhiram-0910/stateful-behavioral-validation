@@ -2,6 +2,11 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-01 — T4 fault population experiment pre-registered — *Claude (lead, chat)*
+
+- Round-1 controls stand (faults caught NOT MET). Pre-registered a 48-prompt fault
+  characterization that reports detection rates and cannot change D8.
+
 ## 2026-12-31 — T4 controls diagnosis (descriptive) — *Claude Code (Opus 5.5)*
 
 **Done**

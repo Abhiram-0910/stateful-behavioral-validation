@@ -261,6 +261,28 @@ Pre-registered on 2026-12-31, before any control below is run or scored. Written
   for faults.
 - **No tuning.** No threshold, band, config or case changes after any control result is seen.
 
+### Fault population experiment
+
+Pre-registered on 2027-01-01, after the round-1 controls and their diagnosis
+(`docs/results/controls.md`, `docs/results/controls-diagnosis.md`), before any run below.
+
+- **Round 1 stands.** Faults caught (D8) is NOT MET, and this experiment cannot change that. It is
+  a separate characterization, reported as detection rates. It answers one question: does a
+  slot-payload fault raise the divergence rate across many prompts enough for the rate test to see
+  it? A one-prompt fault cannot reach the threshold (diagnosis, section 1).
+- **Faults.** The same 20 faults per backend as the sweep (K and V, layers 0, 5, 11, 16, 21, FA off
+  and on), at the same byte offsets within their sections. Use only prompts whose cached length
+  covers each offset's cell; drop none after a run.
+- **Prompts.** 48 fresh texts never used before (not T3, not rounds 1-4, not the bit flips), built
+  like the round-4 p5 erase cases. Each fault runs on all 48, and each prompt also runs once
+  without the fault (the twin), per FA setting.
+- **Judging.** The same pipeline as round 4: replay pairs against the round-4 state calibration
+  (`t4-statecal4-p5-<b>`, erase pattern). Bonferroni as sbv computes it over the groups in the run.
+  Per fault and backend, report: prompts where the fault changed the output against the twin,
+  divergent prompts, rate-test p and threshold, band exceedances, and outcome counts.
+- **No tuning.** Offsets, prompts, calibration and thresholds are fixed now. Codex stays off these
+  files (fault injection).
+
 ## Acceptance criteria
 
 - [ ] Negative controls: repeats zero `ANOMALOUS`; held-out false-positive rates per band and
