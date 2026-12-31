@@ -2,6 +2,23 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-31 — T4 round 4 and T8 round 2 results — *Claude Code (Opus 5.5)*
+
+**Done**
+- Ran the 8 round-4 configs on Abhiram's laptop, CPU then CUDA, from a clean worktree at
+  `0ada72a`. All 8 exited 0 with 0 error records; CPU took 13:22 and CUDA 5:19. An earlier
+  start was stopped at 524 records when the laptop closed. It is archived and not used.
+- Scored round 4 with one `sbv verdict` and 8 `--heldout` runs at `6a1bdd8`: every run passes
+  D24, pooled 97/8489 (upper 1.35%), `Round 4 PASS`. See `docs/results/round4.md`.
+- Ran T8 round 2 (`scripts/run_regressions.sh --round2`) at `6a1bdd8`: exit 0 in 3:16:55,
+  pooled fixed held-out 5/360 (upper 2.90%). Added the summary and the lead's D8 line to
+  `docs/regression-verdicts.md`.
+- Wrote the outputs as printed, except that `/home/<user>/` is written as `~/`, because
+  AGENTS.md forbids paths with a personal username.
+
+**Open**
+- Controls (fault sweep, bit flips, T3 repeats) are planned, not run.
+
 ## 2026-12-30 — T8 round 2: #14 withdrawn — *Claude (lead, chat)*
 
 - #14 leaves round 2 before any run: its 2024 replies can't be parsed by sbv's client. It's

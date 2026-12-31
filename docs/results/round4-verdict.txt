@@ -1,0 +1,380 @@
+D24 (docs/decisions.md): "From round 3 on, the negative-control criterion is the measured held-out false-positive rate with its exact 95% (Clopper–Pearson) upper bound, which must be at most 5%. The point estimate is always reported."
+Apply D24 per run and across all runs pooled. Count each pair once if either band flags it.
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cpu
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cpu fitting excluded text IDs=20 pairs=41
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cpu held-out excluded text IDs=27 pairs=47
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=11 pairs=11
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=10 pairs=10
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=18 pairs=18
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=12 pairs=12
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=14 pairs=14
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/227 (0.00%, 95% upper 1.3110%)
+  delta_mu 1/135 (0.74%, 95% upper 3.4656%)
+  either band 1/233 (0.43%, 95% upper 2.0197%)
+  7 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/218 (0.00%, 95% upper 1.3648%)
+  delta_mu 1/141 (0.71%, 95% upper 3.3201%)
+  either band 1/222 (0.45%, 95% upper 2.1189%)
+  18 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/225 (0.00%, 95% upper 1.3226%)
+  delta_mu 0/179 (0.00%, 95% upper 1.6597%)
+  either band 0/232 (0.00%, 95% upper 1.2830%)
+  8 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/220 (0.00%, 95% upper 1.3525%)
+  delta_mu 0/162 (0.00%, 95% upper 1.8322%)
+  either band 0/226 (0.00%, 95% upper 1.3168%)
+  14 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cpu 2/913 (0.22%, 95% upper 0.6880%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda fitting excluded text IDs=22 pairs=39
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda held-out excluded text IDs=22 pairs=42
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=17 pairs=17
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=13 pairs=13
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=14 pairs=14
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 1/232 (0.43%, 95% upper 2.0283%)
+  delta_mu 2/64 (3.12%, 95% upper 9.5122%)
+  either band 3/234 (1.28%, 95% upper 3.2800%)
+  6 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 1/221 (0.45%, 95% upper 2.1284%)
+  delta_mu 0/115 (0.00%, 95% upper 2.5713%)
+  either band 1/223 (0.45%, 95% upper 2.1095%)
+  17 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 1/231 (0.43%, 95% upper 2.0371%)
+  delta_mu 5/114 (4.39%, 95% upper 9.0004%)
+  either band 6/235 (2.55%, 95% upper 4.9768%)
+  5 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/221 (0.00%, 95% upper 1.3464%)
+  delta_mu 5/114 (4.39%, 95% upper 9.0004%)
+  either band 5/226 (2.21%, 95% upper 4.5952%)
+  14 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda 15/918 (1.63%, 95% upper 2.5049%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cpu
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cpu fitting excluded text IDs=32 pairs=48
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cpu held-out excluded text IDs=30 pairs=46
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=13 pairs=13
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=11 pairs=11
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=10 pairs=10
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=11 pairs=11
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=11 pairs=11
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=15 pairs=15
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=14 pairs=14
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=9 pairs=9
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1
+  delta 0/216 (0.00%, 95% upper 1.3773%)
+  delta_mu 2/179 (1.12%, 95% upper 3.4752%)
+  either band 2/229 (0.87%, 95% upper 2.7236%)
+  11 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 2/220 (0.91%, 95% upper 2.8339%)
+  delta_mu 0/159 (0.00%, 95% upper 1.8665%)
+  either band 2/229 (0.87%, 95% upper 2.7236%)
+  11 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1
+  delta 1/213 (0.47%, 95% upper 2.2077%)
+  delta_mu 5/165 (3.03%, 95% upper 6.2656%)
+  either band 6/225 (2.67%, 95% upper 5.1951%)
+  15 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/225 (0.00%, 95% upper 1.3226%)
+  delta_mu 2/172 (1.16%, 95% upper 3.6149%)
+  either band 2/231 (0.87%, 95% upper 2.7002%)
+  9 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cpu 12/914 (1.31%, 95% upper 2.1185%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda fitting excluded text IDs=20 pairs=34
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda held-out excluded text IDs=27 pairs=46
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=13 pairs=13
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=9 pairs=9
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=10 pairs=10
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1
+  delta 2/221 (0.90%, 95% upper 2.8212%)
+  delta_mu 0/107 (0.00%, 95% upper 2.7609%)
+  either band 2/226 (0.88%, 95% upper 2.7594%)
+  14 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 1/228 (0.44%, 95% upper 2.0636%)
+  delta_mu 2/122 (1.64%, 95% upper 5.0704%)
+  either band 3/232 (1.29%, 95% upper 3.3080%)
+  8 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1
+  delta 0/221 (0.00%, 95% upper 1.3464%)
+  delta_mu 0/125 (0.00%, 95% upper 2.3681%)
+  either band 0/226 (0.00%, 95% upper 1.3168%)
+  14 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 1/227 (0.44%, 95% upper 2.0727%)
+  delta_mu 0/131 (0.00%, 95% upper 2.2609%)
+  either band 1/230 (0.43%, 95% upper 2.0458%)
+  10 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda 6/914 (0.66%, 95% upper 1.2915%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cpu
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cpu fitting excluded text IDs=23 pairs=60
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cpu held-out excluded text IDs=24 pairs=73
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=5 pairs=5
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=4 pairs=4
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=6 pairs=6
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=3 pairs=3
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=5 pairs=5
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=9 pairs=9
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=4 pairs=4
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=8 pairs=8
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=11 pairs=11
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=7 pairs=7
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/112 (0.00%, 95% upper 2.6393%)
+  delta_mu 1/86 (1.16%, 95% upper 5.3975%)
+  either band 1/115 (0.87%, 95% upper 4.0586%)
+  5 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 4/111 (3.60%, 95% upper 8.0564%)
+  delta_mu 0/93 (0.00%, 95% upper 3.1699%)
+  either band 4/114 (3.51%, 95% upper 7.8492%)
+  6 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/111 (0.00%, 95% upper 2.6628%)
+  delta_mu 2/86 (2.33%, 95% upper 7.1400%)
+  either band 2/113 (1.77%, 95% upper 5.4665%)
+  7 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 1/115 (0.87%, 95% upper 4.0586%)
+  delta_mu 3/71 (4.23%, 95% upper 10.5598%)
+  either band 4/117 (3.42%, 95% upper 7.6525%)
+  3 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 1/109 (0.92%, 95% upper 4.2781%)
+  delta_mu 1/74 (1.35%, 95% upper 6.2507%)
+  either band 2/111 (1.80%, 95% upper 5.5631%)
+  9 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 1/109 (0.92%, 95% upper 4.2781%)
+  delta_mu 0/82 (0.00%, 95% upper 3.5874%)
+  either band 1/112 (0.89%, 95% upper 4.1655%)
+  8 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 1/115 (0.87%, 95% upper 4.0586%)
+  delta_mu 0/62 (0.00%, 95% upper 4.7170%)
+  either band 1/116 (0.86%, 95% upper 4.0241%)
+  4 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 1/112 (0.89%, 95% upper 4.1655%)
+  delta_mu 0/77 (0.00%, 95% upper 3.8159%)
+  either band 1/112 (0.89%, 95% upper 4.1655%)
+  8 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/108 (0.00%, 95% upper 2.7357%)
+  delta_mu 3/81 (3.70%, 95% upper 9.2947%)
+  either band 3/112 (2.68%, 95% upper 6.7772%)
+  8 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/117 (0.00%, 95% upper 2.5280%)
+  delta_mu 1/74 (1.35%, 95% upper 6.2507%)
+  either band 1/119 (0.84%, 95% upper 3.9243%)
+  1 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/110 (0.00%, 95% upper 2.6866%)
+  delta_mu 1/83 (1.20%, 95% upper 5.5882%)
+  either band 1/113 (0.88%, 95% upper 4.1292%)
+  7 ineligible held-out records
+cpu replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=none, fit=off, flash_attn=on, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 1/110 (0.91%, 95% upper 4.2399%)
+  delta_mu 1/81 (1.23%, 95% upper 5.7230%)
+  either band 2/113 (1.77%, 95% upper 5.4665%)
+  7 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cpu 23/1367 (1.68%, 95% upper 2.3753%) target <= 5% PASS
+rate test 12 groups (Bonferroni alpha=0.000833333)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda fitting excluded text IDs=19 pairs=53
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda held-out excluded text IDs=17 pairs=53
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=9 pairs=9
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=4 pairs=4
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=3 pairs=3
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=9 pairs=9
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/117 (0.00%, 95% upper 2.5280%)
+  delta_mu 0/53 (0.00%, 95% upper 5.4955%)
+  either band 0/119 (0.00%, 95% upper 2.4860%)
+  1 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 1/112 (0.89%, 95% upper 4.1655%)
+  delta_mu 1/57 (1.75%, 95% upper 8.0542%)
+  either band 2/114 (1.75%, 95% upper 5.4195%)
+  6 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/112 (0.00%, 95% upper 2.6393%)
+  delta_mu 0/57 (0.00%, 95% upper 5.1199%)
+  either band 0/114 (0.00%, 95% upper 2.5936%)
+  6 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 0/118 (0.00%, 95% upper 2.5068%)
+  delta_mu 4/54 (7.41%, 95% upper 16.1545%)
+  either band 4/119 (3.36%, 95% upper 7.5266%)
+  1 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/114 (0.00%, 95% upper 2.5936%)
+  delta_mu 1/62 (1.61%, 95% upper 7.4242%)
+  either band 1/115 (0.87%, 95% upper 4.0586%)
+  5 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 3/114 (2.63%, 95% upper 6.6608%)
+  delta_mu 1/59 (1.69%, 95% upper 7.7898%)
+  either band 4/115 (3.48%, 95% upper 7.7825%)
+  5 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 3/118 (2.54%, 95% upper 6.4396%)
+  delta_mu 2/66 (3.03%, 95% upper 9.2333%)
+  either band 5/119 (4.20%, 95% upper 8.6311%)
+  1 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 0/114 (0.00%, 95% upper 2.5936%)
+  delta_mu 0/62 (0.00%, 95% upper 4.7170%)
+  either band 0/115 (0.00%, 95% upper 2.5713%)
+  5 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/112 (0.00%, 95% upper 2.6393%)
+  delta_mu 1/77 (1.30%, 95% upper 6.0131%)
+  either band 1/113 (0.88%, 95% upper 4.1292%)
+  7 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1
+  delta 1/117 (0.85%, 95% upper 3.9903%)
+  delta_mu 1/70 (1.43%, 95% upper 6.5984%)
+  either band 2/118 (1.69%, 95% upper 5.2391%)
+  2 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2
+  delta 1/114 (0.88%, 95% upper 4.0936%)
+  delta_mu 1/65 (1.54%, 95% upper 7.0914%)
+  either band 2/115 (1.74%, 95% upper 5.3732%)
+  5 ineligible held-out records
+cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1
+  delta 0/109 (0.00%, 95% upper 2.7110%)
+  delta_mu 0/72 (0.00%, 95% upper 4.0754%)
+  either band 0/111 (0.00%, 95% upper 2.6628%)
+  9 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda 21/1387 (1.51%, 95% upper 2.1730%) target <= 5% PASS
+rate test 12 groups (Bonferroni alpha=0.000833333)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cpu
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cpu fitting excluded text IDs=34 pairs=42
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cpu held-out excluded text IDs=34 pairs=51
+  cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=22 pairs=22
+  cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=25 pairs=25
+  cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=19 pairs=19
+  cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=24 pairs=24
+cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1
+  delta 4/265 (1.51%, 95% upper 3.4207%)
+  delta_mu 0/92 (0.00%, 95% upper 3.2038%)
+  either band 4/269 (1.49%, 95% upper 3.3703%)
+  1 ineligible held-out records
+cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2
+  delta 0/244 (0.00%, 95% upper 1.2203%)
+  delta_mu 4/159 (2.52%, 95% upper 5.6641%)
+  either band 4/245 (1.63%, 95% upper 3.6970%)
+  25 ineligible held-out records
+cpu replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1
+  delta 3/261 (1.15%, 95% upper 2.9438%)
+  delta_mu 0/99 (0.00%, 95% upper 2.9807%)
+  either band 3/269 (1.12%, 95% upper 2.8570%)
+  1 ineligible held-out records
+cpu replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=none, fit=off, flash_attn=off, gpu_layers=0, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2
+  delta 0/244 (0.00%, 95% upper 1.2203%)
+  delta_mu 0/179 (0.00%, 95% upper 1.6597%)
+  either band 0/246 (0.00%, 95% upper 1.2104%)
+  24 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cpu 11/1029 (1.07%, 95% upper 1.7632%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+held-out ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda fitting excluded text IDs=20 pairs=28
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda held-out excluded text IDs=23 pairs=33
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=12 pairs=12
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=19 pairs=19
+cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1
+  delta 0/266 (0.00%, 95% upper 1.1199%)
+  delta_mu 1/43 (2.33%, 95% upper 10.5634%)
+  either band 1/269 (0.37%, 95% upper 1.7513%)
+  1 ineligible held-out records
+cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2
+  delta 2/257 (0.78%, 95% upper 2.4293%)
+  delta_mu 2/116 (1.72%, 95% upper 5.3278%)
+  either band 4/258 (1.55%, 95% upper 3.5126%)
+  12 ineligible held-out records
+cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1
+  delta 0/263 (0.00%, 95% upper 1.1326%)
+  delta_mu 1/53 (1.89%, 95% upper 8.6407%)
+  either band 1/269 (0.37%, 95% upper 1.7513%)
+  1 ineligible held-out records
+cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2
+  delta 1/251 (0.40%, 95% upper 1.8759%)
+  delta_mu 0/143 (0.00%, 95% upper 2.0731%)
+  either band 1/251 (0.40%, 95% upper 1.8759%)
+  19 ineligible held-out records
+run ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda 7/1047 (0.67%, 95% upper 1.2521%) target <= 5% PASS
+rate test 4 groups (Bonferroni alpha=0.0025)
+pooled 97/8489 (1.14%, 95% upper 1.3513%) target <= 5% PASS
+Round 4 PASS (every run and pooled upper bound <= 5%)

@@ -127,3 +127,40 @@ uv run sbv verdict \
 ```
 
 D8 candidate count: deferred to project lead.
+
+## Round 2 (paper run, Abhiram's laptop)
+
+Pre-registered rule: `docs/tasks/T8-regression-evaluation.md`, "Round 2". Command, from a clean
+worktree at `git_head`: `bash scripts/run_regressions.sh --round2 runs/t8-round2`. The verbatim
+summary is in [`results/t8-round2-summary.txt`](results/t8-round2-summary.txt). Its only change
+from the printed text: the home-directory prefix `/home/<user>/` is written as `~/`.
+
+- **Wall time:** 3:16:55, exit 0.
+- **git_head:** `6a1bdd8202b7460ac904a147a7f05320dd87e0d1` (manifest `mode` `round2`).
+- **Clean tree:** the manifest has no dirty field; git status was empty before and after the run.
+- **Repro entries:** 18, of which 16 are `ok` and 2 are `skipped_unreproduced_in_t6` (#1 TinyLlama
+  fixed and buggy, `n_swa=0`).
+- **Pooled D24 (fixed held-out):** `pooled 5/360 (1.39%, 95% upper 2.8980%) target <= 5% PASS`.
+
+Every arm, as printed. "Buggy p" comes from the buggy arm's rate test and "Fixed p" from the
+fixed side's held-out rate test. Both sides use the same `k` and threshold (`0.01/k`).
+
+| Candidate | Variant | Arm | Buggy p | k | Threshold | SIGNIFICANT | Fixed p | SIGNIFICANT |
+|---|---|---|---|---|---|---|---|---|
+| #10 | default | `stateful_vs_state_free` (BUG) | 3.10101e-14 | 1 | 0.01 | yes | 1 | no |
+| #10 | bos-prompts | `stateful_vs_state_free` (BUG) | 0.000779619 | 1 | 0.01 | yes | 0.267165 | no |
+| #5 | default | `a_vs_c` (BUG) | 5.67846e-13 | 2 | 0.005 | yes | 1 | no |
+| #5 | default | `b_vs_c` (CTRL) | 0.452117 | 2 | 0.005 | no | 0.452117 | no |
+| #3 | default | `a_vs_c` (BUG) | 3.10101e-14 | 2 | 0.005 | yes | 1 | no |
+| #3 | default | `b_vs_c` (CTRL) | 0.113509 | 2 | 0.005 | no | 0.113509 | no |
+| #6 | default | `a_vs_c` (BUG) | 3.10101e-14 | 3 | 0.00333333 | yes | 1 | no |
+| #6 | default | `b_vs_c` (BUG) | 3.10101e-14 | 3 | 0.00333333 | yes | 1 | no |
+| #6 | default | `control_no_shift_2stream_vs_1stream` (CTRL) | 1 | 3 | 0.00333333 | no | 1 | no |
+| #1 | gemma3 | `a_vs_c` (BUG) | 7.75251e-13 | 2 | 0.005 | yes | 1 | no |
+| #1 | gemma3 | `b_vs_c` (CTRL) | 1 | 2 | 0.005 | no | 1 | no |
+| #9 | attempt1-scale1 | `a_vs_c` (BUG) | 0.877592 | 2 | 0.005 | no | 0.877592 | no |
+| #9 | attempt1-scale1 | `b_vs_c` (CTRL) | 1 | 2 | 0.005 | no | 0.5 | no |
+| #9 | attempt2-scale64 | `a_vs_c` (BUG) | 4.24025e-06 | 2 | 0.005 | yes | 0.190065 | no |
+| #9 | attempt2-scale64 | `b_vs_c` (CTRL) | 1 | 2 | 0.005 | no | 0.118762 | no |
+
+D8 regression count (pre-registered rule, docs/tasks/T8-regression-evaluation.md, Round 2): 6 regressions meet it: #10 (both variants), #5, #3, #6 (both bug arms), #1 (Gemma 3), #9 (attempt 2 only: synthetic LoRA at scale 64 with ignore-eos; attempt 1 not detected, as in T6), over 5 kinds of state (parallel slots, slot save/restore, context shift, KV-cache reuse across turns, prompt / prefix cache). Not counted: #14 (withdrawn before any run), #13 (pending its own batch), #1 TinyLlama (never reproduced). Negative controls pass (T4 round 4; T8 pooled 5/360, upper 2.90%). Full D8 also needs the fault and repeat controls, which have not run yet.
