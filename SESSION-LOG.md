@@ -2,6 +2,21 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-31 — T4 controls diagnosis (descriptive) — *Claude Code (Opus 5.5)*
+
+**Done**
+- Wrote `docs/results/controls-diagnosis.md` from the stored control records and verdict rows.
+  Nothing was run, and nothing in rules, bands, configs or code changed.
+- Fault sweep: 25 misses are EXPECTED inside the maximum bands, and 9 are CONSISTENT (the
+  faulted output matches the replay; the healthy twin is what diverges). Each fault is a
+  one-prompt group, whose smallest p (≥ 0.0043) can never reach the 0.000476 threshold.
+- Bit flips: the judged divergence rate (50–81%) is not above the calibration's r0 (79% CPU, 71%
+  CUDA); d and mu stay inside the bands except 2 CUDA k = 64 prompts.
+- Repeats: all 3 distinct cross pairs were already ANOMALOUS in the round-3 records; no round-2
+  per-pair records exist.
+- T3 payload: the fault hits cell 12, which T3 reuses (`cache_n` 13) and T3r does not
+  (`cache_n` 6).
+
 ## 2026-12-31 — T4 controls run and scored — *Claude Code (Opus 5.5)*
 
 **Done**
