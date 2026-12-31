@@ -1,0 +1,60 @@
+# T4 positive control on CPU: the no-fault twin of t4-fault-sweep-cpu.toml. Its one case is
+# the sweep's case without the corrupt step (same texts, n_predict 1 setup turn, save, erase,
+# restore), on the same [run], [engine], [model] and [server] (copied unchanged), so with the same
+# two configurations (FA off and on).
+# Effective (docs/tasks/T4-verdicts.md, "Controls on the round-4 pipeline"): a fault is effective
+# when the last turn of its stateful record differs from this case's last turn for the same
+# configuration, in a generated token or a recorded top-10 log-probability. A refused restore is
+# counted as refused. The same twin also serves the T3 p5-fault-partial case (same steps and
+# server). Written before any control run; never changed after a result.
+
+[run]
+seed = 42
+n_predict = 64
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cpu"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = ["off", "on"]
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = 0
+device = "none"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "fault-none"
+steps = [
+  { do = "complete", text = "The three primary colours are", n_predict = 1, reply = " red, yellow and blue. Painters have mixed these three pigments for centuries to make almost every other colour on the palette." },
+  { do = "save" },
+  { do = "erase" },
+  { do = "restore" },
+  { do = "complete", text = " Mixing two of them gives" },
+]
