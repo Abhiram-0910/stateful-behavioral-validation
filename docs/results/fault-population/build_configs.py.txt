@@ -1,0 +1,190 @@
+"""Builds configs/t4-fault-population-{cpu,cuda}.toml (T4 fault population experiment).
+
+Reads public-domain U.S. government booklets (Project Gutenberg, the round-4 book list) from
+BOOKS, tokenizes with the pinned CPU llama-server at TOKENIZE, and writes the two configs.
+Run once, before any run of the experiment.
+"""
+import json
+import random
+import re
+import sys
+import tomllib
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(sys.argv[1])
+BOOKS = Path(sys.argv[2])
+TOKENIZE = "http://127.0.0.1:39877/tokenize"
+SEED = 20270101
+LAYERS = (0, 5, 11, 16, 21)
+DATA_BYTE = 1737  # high byte of f16 element 868, as in t4-fault-sweep-<b>.toml
+OWN = "t4-fault-population-"
+
+
+def tokens(text, bos):
+    body = json.dumps({"content": text, "add_special": bos, "parse_special": False}).encode()
+    with urllib.request.urlopen(urllib.request.Request(TOKENIZE, body)) as r:
+        return json.load(r)["tokens"]
+
+
+def config_texts():
+    out = set()
+    for path in sorted((ROOT / "configs").glob("*.toml")):
+        if path.name.startswith(OWN):
+            continue
+        for case in tomllib.loads(path.read_text()).get("cases", []):
+            for step in case.get("steps", case.get("turns", [])):
+                for field in ("text", "reply"):
+                    if isinstance(step.get(field), str):
+                        out.add(step[field])
+    return out
+
+
+def shingles(text, k=5):
+    w = re.findall(r"[a-z0-9']+", text.lower())
+    return {tuple(w[i:i + k]) for i in range(len(w) - k + 1)}
+
+
+USED = config_texts()
+USED_SH = set().union(*(shingles(t) for t in USED))
+
+
+def paragraphs(path):
+    raw = path.read_text(encoding="utf-8", errors="replace").replace("\r", "")
+    start, end = raw.find("*** START OF"), raw.find("*** END OF")
+    body = raw[raw.find("\n", start) + 1:end] if start >= 0 and end > start else raw
+    for para in re.split(r"\n\s*\n", body):
+        text = " ".join(para.split())
+        words = text.split()
+        if len(words) < 60 or not re.fullmatch(r"[A-Za-z0-9 ,.;:'\"()\-]+", text):
+            continue
+        if sum(c.isdigit() for c in text) > 4 or not text[0].isupper() or text.isupper():
+            continue
+        yield text
+
+
+def take(words, i, lo, hi, target, bos, lead):
+    """Shortest-to-target run of words from i whose token count is within [lo, hi]."""
+    best = None
+    for j in range(i + 1, min(len(words), i + 40) + 1):
+        seg = lead + " ".join(words[i:j])
+        n = len(tokens(seg, bos))
+        if n > hi:
+            break
+        if n >= lo and (best is None or abs(n - target) < abs(best[1] - target)):
+            best = (j, n, seg)
+    return best
+
+
+def passage(text):
+    sentences = re.split(r"(?<=[.;]) (?=[A-Z])", text)
+    for s0 in range(len(sentences)):
+        words = " ".join(sentences[s0:]).split()
+        a = take(words, 0, 4, 8, 6, True, "")
+        if not a:
+            continue
+        b = take(words, a[0], 30, 34, 32, False, " ")
+        if not b:
+            continue
+        c = take(words, b[0], 6, 10, 8, False, " ")
+        if not c:
+            continue
+        t0, reply, t1 = a[2], b[2], c[2]
+        full = tokens(t0 + reply + t1, True)
+        if full[: a[1]] != tokens(t0, True):
+            continue  # the turn-1 prompt must start with the cached turn-0 cells
+        if {t0, reply, t1} & USED or shingles(t0 + reply + t1) & USED_SH:
+            return None
+        return t0, reply, t1, a[1], len(tokens(reply, False)), len(tokens(t1, False))
+    return None
+
+
+rng = random.Random(SEED)
+books = sorted(BOOKS.glob("pg*.txt"), key=lambda p: int(p.stem[2:]))
+picked, per_book = [], {}
+candidates = [(b.stem[2:], p) for b in books for p in paragraphs(b)]
+rng.shuffle(candidates)
+for cap in (1, 2):
+    for book, para in candidates:
+        if len(picked) == 48:
+            break
+        if per_book.get(book, 0) >= cap or any(para == q for _, q, _ in picked):
+            continue
+        got = passage(para)
+        if got:
+            picked.append((book, para, got))
+            per_book[book] = per_book.get(book, 0) + 1
+assert len(picked) == 48, len(picked)
+assert len({g[0] for _, _, g in picked}) == 48 and all(g[3] >= 4 for _, _, g in picked)
+
+
+def q(s):
+    return json.dumps(s, ensure_ascii=False)
+
+
+def cases():
+    out = []
+    for i, (book, _, (t0, reply, t1, n, nr, n1)) in enumerate(picked, 1):
+        size = 12 + 512 * n
+        out.append(f"# prompt {i:02d}: Gutenberg {book}; tokens turn 0 {n} (BOS), reply {nr}, turn 1 {n1}; "
+                   f"section {size} bytes")
+        faults = [(100 + l, -(44 - l) * size + 12 + DATA_BYTE) for l in LAYERS]
+        faults += [(200 + l, -(22 - l) * size + 12 + DATA_BYTE) for l in LAYERS]
+        for code, offset in [*faults, (900, None)]:
+            steps = [f'  {{ do = "complete", text = {q(t0)}, n_predict = 1, reply = {q(reply)} }},',
+                     '  { do = "save" },']
+            if offset is not None:
+                steps.append(f'  {{ do = "corrupt", offset = {offset}, xor = 255 }},')
+            steps += ['  { do = "erase" },', '  { do = "restore" },',
+                      f'  {{ do = "complete", text = {q(t1)} }},']
+            out.append(f'[[cases]]\nid = "p{code}-n{n}-{i:02d}"\nsteps = [\n' + "\n".join(steps) + "\n]\n")
+    return "\n".join(out)
+
+
+HEAD = """# T4 fault population experiment on {B} (docs/tasks/T4-verdicts.md, "Fault population
+# experiment", PR #33). Written before any run; never changed after a result.
+#
+# Faults: the 20 faults of t4-fault-sweep-{b}.toml, the same 10 cases (K and V, layers 0, 5, 11,
+# 16, 21) times the two configurations (FA off and on). Each fault is at the sweep's byte within
+# its section: section header (12 bytes) + data byte 1737, the high byte of f16 element 868, so
+# cell 3 of K and of V with FA on, and element 868 of transposed V with FA off (cell 868 mod n).
+# Slot layout as in the sweep (src/llama-kv-cache.cpp:2550-2645 at the pinned commit): a header,
+# then 22 K and 22 V sections of 12 + 512 n bytes each with nothing after them, for n saved cells.
+# Offsets are from the end of the file: K layer l at -(44 - l) * (12 + 512 n) + 1749, V layer l at
+# -(22 - l) * (12 + 512 n) + 1749. n is the turn-0 token count (n_predict 1 saves the prompt
+# only), and it is in the case id.
+# Coverage: every prompt has n >= 4, so byte 1737 lies inside a section's data (512 n >= 2048) and
+# every fault's cell is below n. The turn-1 prompt starts with the n turn-0 tokens (checked with
+# /tokenize), so the next turn reuses all n cells, as in all 480 round-4 sc4-p5p records.
+# No prompt is dropped after a run.
+#
+# Prompts: 48 fresh passages of the round-4 sources (public-domain U.S. government booklets,
+# Project Gutenberg; the book of each prompt is noted at its cases), built like the round-4
+# sc4-p5p cases: turn 0 of 4-8 tokens with n_predict 1 and BOS, a written reply of 30-34 tokens,
+# turn 1 of 6-10 tokens (/tokenize of the pinned CPU build). No text and no five-word sequence of
+# any prompt occurs in any other file in configs/ (T3, T1, rounds 1-4, the bit flips, the sweep).
+# Each prompt runs once per fault and once without it (the twin, p900), in both configurations.
+#
+# Case ids: p<code>-n<n>-<prompt>. sbv names a replay group's probe after a "p<digits>-" id prefix,
+# so each code is one probe: p1LL = K fault at layer LL, p2LL = V fault at layer LL, p900 = twin.
+# Every fault and the twin thus form one group of 48 prompts per configuration (22 replay groups),
+# and the rate test sees all 48. Faults set no expect (refused and accepted restores are both
+# results), as in the sweep; the twin is the same case without its corrupt step.
+#
+# Scoring: sbv verdict RUN --calibration t4-statecal4-p5-{b} (replay pairs: round-4 state
+# calibration, erase pattern, turn 1, n_predict 64) --calibration t4-calib-p1-{b} (the FA off/on
+# cross pairs that every two-configuration run has; sbv requires a calibration for them, as in
+# the controls). Bonferroni is sbv's own, over the tested groups in the run: 22 replay groups plus
+# the turn-1 P3 cross group, so 0.01 / 23 if all are tested.
+#
+# Size: 48 prompts x 11 cases x 2 configurations = 1056 stateful records + 1056 replays.
+# Estimate from the sweep (40 records: CPU 1:29, CUDA 0:49): CPU about 79 min, CUDA about 43 min.
+
+"""
+for b in ("cpu", "cuda"):
+    sweep = (ROOT / f"configs/t4-fault-sweep-{b}.toml").read_text()
+    shared = sweep[sweep.index("[run]"):sweep.index("[[cases]]")]
+    text = HEAD.format(B=b.upper(), b=b) + shared + cases()
+    (ROOT / f"configs/{OWN}{b}.toml").write_text(text)
+print("prompts", len(picked), "n distribution", sorted({g[3] for _, _, g in picked}),
+      {n: sum(g[3] == n for _, _, g in picked) for n in range(4, 9)}, "books", len(per_book))
