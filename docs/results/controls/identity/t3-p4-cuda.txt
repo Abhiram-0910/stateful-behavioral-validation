@@ -1,0 +1,8 @@
+$ sbv report runs/t3-p4-cuda-a --compare runs/t3-p4-cuda-b
+A: ~/NewProjects/stateful-behavioral-validation/runs/t3-p4-cuda-a
+B: ~/NewProjects/stateful-behavioral-validation/runs/t3-p4-cuda-b
+differences:
+  none
+tokens:
+  identical 2656/2656 tokens in 52 pair(s); logprobs and top-k identical on those tokens
+exit=0

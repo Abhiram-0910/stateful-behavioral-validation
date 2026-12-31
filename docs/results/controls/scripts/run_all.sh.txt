@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Runs the T4 control configs one after another from the clean sbv-main worktree.
+set -u
+cd ~/NewProjects/sbv-main || exit 2
+for v in $(env | grep -E '^(LLAMA|GGML)_' | cut -d= -f1); do unset "$v"; done
+log="$HOME/sbv-controls-logs"
+configs=(t4-fault-sweep-cpu t4-fault-baseline-cpu t4-fault-sweep-cuda t4-fault-baseline-cuda)
+for b in cpu cuda; do for k in orig k1 k8 k64; do configs+=("t4-bitflip-$k-$b"); done; done
+for c in "${configs[@]}"; do
+  echo "start $c $(date -Is) head=$(git rev-parse HEAD) dirty=$(git status --porcelain | wc -l)" >> "$log/summary.txt"
+  /usr/bin/time -v -o "$log/$c.time" .venv/bin/sbv run "configs/$c.toml" > "$log/$c.out" 2> "$log/$c.err"
+  rc=$?
+  echo "end $c $(date -Is) exit=$rc" >> "$log/summary.txt"
+done
+echo "all done $(date -Is)" >> "$log/summary.txt"

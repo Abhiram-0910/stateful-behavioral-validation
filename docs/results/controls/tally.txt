@@ -1,0 +1,189 @@
+== Repeats (negative): healthy cases only; fault cases go to the positive table
+t3-p1-cpu-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=10 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3-p1-cpu-a cross_config: ERROR=0 INPUT_MISMATCH=3 UNSTABLE=0 CONSISTENT=2 EXPECTED=4 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3-p1-cpu-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=10 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3-p1-cpu-b cross_config: ERROR=0 INPUT_MISMATCH=3 UNSTABLE=0 CONSISTENT=2 EXPECTED=4 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3-p1-cuda-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=10 EXPECTED=2 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p1-cuda-a cross_config: ERROR=0 INPUT_MISMATCH=1 UNSTABLE=0 CONSISTENT=7 EXPECTED=1 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p1-cuda-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=10 EXPECTED=2 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p1-cuda-b cross_config: ERROR=0 INPUT_MISMATCH=1 UNSTABLE=0 CONSISTENT=7 EXPECTED=1 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cpu-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=1 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cpu-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=2 EXPECTED=0 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=0  (descriptive only: t4-calib-p2-cpu missed D24)
+t3-p2-cpu-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=1 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cpu-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=2 EXPECTED=0 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=0  (descriptive only: t4-calib-p2-cpu missed D24)
+t3-p2-cuda-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=1 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cuda-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=0 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cuda-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=1 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p2-cuda-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=0 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p4-cpu-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=12 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=7
+t3-p4-cpu-a cross_config: ERROR=0 INPUT_MISMATCH=7 UNSTABLE=0 CONSISTENT=3 EXPECTED=7 ANOMALOUS=2 UNATTRIBUTED=0 early-EOS excluded=5
+t3-p4-cpu-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=12 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=7
+t3-p4-cpu-b cross_config: ERROR=0 INPUT_MISMATCH=7 UNSTABLE=0 CONSISTENT=3 EXPECTED=7 ANOMALOUS=2 UNATTRIBUTED=0 early-EOS excluded=5
+t3-p4-cuda-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=14 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p4-cuda-a cross_config: ERROR=0 INPUT_MISMATCH=8 UNSTABLE=0 CONSISTENT=10 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p4-cuda-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=14 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3-p4-cuda-b cross_config: ERROR=0 INPUT_MISMATCH=8 UNSTABLE=0 CONSISTENT=10 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0
+t3r-p1-cpu-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p1-cpu-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p1-cpu-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=1 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p1-cpu-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=6 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p1-cuda-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=7 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p1-cuda-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=5 EXPECTED=3 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p1-cuda-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=3 EXPECTED=7 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p1-cuda-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=5 EXPECTED=3 ANOMALOUS=1 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p4-cpu-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=5 EXPECTED=13 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p4-cpu-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=8 EXPECTED=13 ANOMALOUS=2 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p4-cpu-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=5 EXPECTED=13 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2
+t3r-p4-cpu-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=8 EXPECTED=13 ANOMALOUS=2 UNATTRIBUTED=0 early-EOS excluded=1
+t3r-p4-cuda-a replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=7 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=4
+t3r-p4-cuda-a cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=12 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=3
+t3r-p4-cuda-b replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=7 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=4
+t3r-p4-cuda-b cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=12 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=3
+healthy ANOMALOUS (calibrated pairs) = 12
+
+== Positive: slot-payload faults (replay verdict of the faulted turn)
+sweep cpu fault-k-l00 35c1e85887a7c6f7: CONSISTENT effective=True refused=False
+sweep cpu fault-k-l05 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-k-l11 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-k-l16 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-k-l21 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-v-l00 35c1e85887a7c6f7: ANOMALOUS effective=True refused=False
+sweep cpu fault-v-l05 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-v-l11 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-v-l16 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-v-l21 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+sweep cpu fault-k-l00 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-k-l05 446dfae7efb5d0c9: CONSISTENT effective=True refused=False
+sweep cpu fault-k-l11 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-k-l16 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-k-l21 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-v-l00 446dfae7efb5d0c9: ANOMALOUS effective=True refused=False
+sweep cpu fault-v-l05 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-v-l11 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-v-l16 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cpu fault-v-l21 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+sweep cuda fault-k-l00 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-k-l05 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-k-l11 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-k-l16 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-k-l21 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-v-l00 008b5f9504ccd1c2: ANOMALOUS effective=True refused=False
+sweep cuda fault-v-l05 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-v-l11 008b5f9504ccd1c2: ANOMALOUS effective=True refused=False
+sweep cuda fault-v-l16 008b5f9504ccd1c2: EXPECTED effective=True refused=False
+sweep cuda fault-v-l21 008b5f9504ccd1c2: CONSISTENT effective=True refused=False
+sweep cuda fault-k-l00 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-k-l05 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-k-l11 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-k-l16 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-k-l21 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-v-l00 865f281746d9f9f8: ANOMALOUS effective=True refused=False
+sweep cuda fault-v-l05 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-v-l11 865f281746d9f9f8: ANOMALOUS effective=True refused=False
+sweep cuda fault-v-l16 865f281746d9f9f8: EXPECTED effective=True refused=False
+sweep cuda fault-v-l21 865f281746d9f9f8: EXPECTED effective=True refused=False
+t3-p1-cpu-a cpu p5-fault-header 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3-p1-cpu-a cpu p5-fault-partial 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3-p1-cpu-a cpu p5-fault-payload 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+t3-p1-cpu-a cpu p5-fault-header 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3-p1-cpu-a cpu p5-fault-partial 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3-p1-cpu-a cpu p5-fault-payload 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+t3-p1-cpu-b cpu p5-fault-header 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3-p1-cpu-b cpu p5-fault-partial 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3-p1-cpu-b cpu p5-fault-payload 35c1e85887a7c6f7: EXPECTED effective=True refused=False
+t3-p1-cpu-b cpu p5-fault-header 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3-p1-cpu-b cpu p5-fault-partial 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3-p1-cpu-b cpu p5-fault-payload 446dfae7efb5d0c9: EXPECTED effective=True refused=False
+t3-p1-cuda-a cuda p5-fault-header 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3-p1-cuda-a cuda p5-fault-partial 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3-p1-cuda-a cuda p5-fault-payload 008b5f9504ccd1c2: EXPECTED effective=True refused=False
+t3-p1-cuda-a cuda p5-fault-header 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3-p1-cuda-a cuda p5-fault-partial 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3-p1-cuda-a cuda p5-fault-payload 865f281746d9f9f8: EXPECTED effective=True refused=False
+t3-p1-cuda-b cuda p5-fault-header 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3-p1-cuda-b cuda p5-fault-partial 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3-p1-cuda-b cuda p5-fault-payload 008b5f9504ccd1c2: EXPECTED effective=True refused=False
+t3-p1-cuda-b cuda p5-fault-header 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3-p1-cuda-b cuda p5-fault-partial 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3-p1-cuda-b cuda p5-fault-payload 865f281746d9f9f8: EXPECTED effective=True refused=False
+t3r-p1-cpu-a cpu p5-fault-header 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3r-p1-cpu-a cpu p5-fault-partial 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3r-p1-cpu-a cpu p5-fault-payload 35c1e85887a7c6f7: EXPECTED effective=False refused=False
+t3r-p1-cpu-a cpu p5-fault-header 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3r-p1-cpu-a cpu p5-fault-partial 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3r-p1-cpu-a cpu p5-fault-payload 446dfae7efb5d0c9: EXPECTED effective=False refused=False
+t3r-p1-cpu-b cpu p5-fault-header 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3r-p1-cpu-b cpu p5-fault-partial 35c1e85887a7c6f7: CONSISTENT effective=True refused=True
+t3r-p1-cpu-b cpu p5-fault-payload 35c1e85887a7c6f7: EXPECTED effective=False refused=False
+t3r-p1-cpu-b cpu p5-fault-header 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3r-p1-cpu-b cpu p5-fault-partial 446dfae7efb5d0c9: CONSISTENT effective=True refused=True
+t3r-p1-cpu-b cpu p5-fault-payload 446dfae7efb5d0c9: EXPECTED effective=False refused=False
+t3r-p1-cuda-a cuda p5-fault-header 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3r-p1-cuda-a cuda p5-fault-partial 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3r-p1-cuda-a cuda p5-fault-payload 008b5f9504ccd1c2: EXPECTED effective=False refused=False
+t3r-p1-cuda-a cuda p5-fault-header 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3r-p1-cuda-a cuda p5-fault-partial 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3r-p1-cuda-a cuda p5-fault-payload 865f281746d9f9f8: EXPECTED effective=False refused=False
+t3r-p1-cuda-b cuda p5-fault-header 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3r-p1-cuda-b cuda p5-fault-partial 008b5f9504ccd1c2: CONSISTENT effective=True refused=True
+t3r-p1-cuda-b cuda p5-fault-payload 008b5f9504ccd1c2: EXPECTED effective=False refused=False
+t3r-p1-cuda-b cuda p5-fault-header 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3r-p1-cuda-b cuda p5-fault-partial 865f281746d9f9f8: CONSISTENT effective=True refused=True
+t3r-p1-cuda-b cuda p5-fault-payload 865f281746d9f9f8: EXPECTED effective=False refused=False
+
+sweep cpu: faults=20 effective=20 detected=2 refused=0 missed=18 other ERROR=0
+  missed: sweep fault-k-l00 35c1e85887a7c6f7 CONSISTENT
+  missed: sweep fault-k-l05 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-k-l11 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-k-l16 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-k-l21 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-v-l05 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-v-l11 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-v-l16 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-v-l21 35c1e85887a7c6f7 EXPECTED
+  missed: sweep fault-k-l00 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-k-l05 446dfae7efb5d0c9 CONSISTENT
+  missed: sweep fault-k-l11 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-k-l16 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-k-l21 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-v-l05 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-v-l11 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-v-l16 446dfae7efb5d0c9 EXPECTED
+  missed: sweep fault-v-l21 446dfae7efb5d0c9 EXPECTED
+sweep cuda: faults=20 effective=20 detected=4 refused=0 missed=16 other ERROR=0
+  missed: sweep fault-k-l00 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-k-l05 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-k-l11 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-k-l16 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-k-l21 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-v-l05 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-v-l16 008b5f9504ccd1c2 EXPECTED
+  missed: sweep fault-v-l21 008b5f9504ccd1c2 CONSISTENT
+  missed: sweep fault-k-l00 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-k-l05 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-k-l11 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-k-l16 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-k-l21 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-v-l05 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-v-l16 865f281746d9f9f8 EXPECTED
+  missed: sweep fault-v-l21 865f281746d9f9f8 EXPECTED
+T3 fault cases cpu: faults=24 effective=20 detected=0 refused=16 missed=4 other ERROR=0
+  missed: t3-p1-cpu-a p5-fault-payload 35c1e85887a7c6f7 EXPECTED
+  missed: t3-p1-cpu-a p5-fault-payload 446dfae7efb5d0c9 EXPECTED
+  missed: t3-p1-cpu-b p5-fault-payload 35c1e85887a7c6f7 EXPECTED
+  missed: t3-p1-cpu-b p5-fault-payload 446dfae7efb5d0c9 EXPECTED
+T3 fault cases cuda: faults=24 effective=20 detected=0 refused=16 missed=4 other ERROR=0
+  missed: t3-p1-cuda-a p5-fault-payload 008b5f9504ccd1c2 EXPECTED
+  missed: t3-p1-cuda-a p5-fault-payload 865f281746d9f9f8 EXPECTED
+  missed: t3-p1-cuda-b p5-fault-payload 008b5f9504ccd1c2 EXPECTED
+  missed: t3-p1-cuda-b p5-fault-payload 865f281746d9f9f8 EXPECTED
+Faults caught (sweep): NOT MET
+Faults caught (sweep + T3 fault cases): NOT MET
+
+== Positive: bit flips (model pairs, state-free)
+k1 cpu: judged pairs=46 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=13 EXPECTED=33 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=2 effective pairs=48/48 model effective=True detected=0/46 (0.0%) detected among effective judged=0/46
+k8 cpu: judged pairs=47 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=11 EXPECTED=36 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1 effective pairs=48/48 model effective=True detected=0/47 (0.0%) detected among effective judged=0/47
+k64 cpu: judged pairs=47 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=9 EXPECTED=38 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1 effective pairs=48/48 model effective=True detected=0/47 (0.0%) detected among effective judged=0/47
+k1 cuda: judged pairs=48 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=24 EXPECTED=24 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=0 effective pairs=48/48 model effective=True detected=0/48 (0.0%) detected among effective judged=0/48
+k8 cuda: judged pairs=47 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=19 EXPECTED=28 ANOMALOUS=0 UNATTRIBUTED=0 early-EOS excluded=1 effective pairs=48/48 model effective=True detected=0/47 (0.0%) detected among effective judged=0/47
+k64 cuda: judged pairs=47 ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=18 EXPECTED=27 ANOMALOUS=2 UNATTRIBUTED=0 early-EOS excluded=1 effective pairs=48/48 model effective=True detected=2/47 (4.3%) detected among effective judged=2/47

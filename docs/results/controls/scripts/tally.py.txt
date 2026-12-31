@@ -1,0 +1,150 @@
+"""Tallies the T4 controls from the scored copies (docs/tasks/T4-verdicts.md, round-4 controls)."""
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+S = Path.home() / "sbv-controls-logs/score"
+N = Path("~/NewProjects/sbv-main/runs")
+OUT = ("ERROR", "INPUT_MISMATCH", "UNSTABLE", "CONSISTENT", "EXPECTED", "ANOMALOUS", "UNATTRIBUTED")
+
+
+def jsonl(path):
+    return [json.loads(line) for line in path.open()]
+
+
+def records(run):
+    return {r["key"]: r for r in jsonl(run / "records.jsonl")}
+
+
+def output(record):
+    if record is None or record["status"] != "ok":
+        return None
+    t = record["turns"][-1]
+    return t.get("generated_token_ids"), t.get("top_logprobs")
+
+
+def refused(record):
+    """The engine rejected a request: an HTTP error record, or a restore it refused (http_status)."""
+    if record is None:
+        return False
+    if record["status"] != "ok" and "http" in json.dumps(record.get("error")).lower():
+        return True
+    return any(e.get("event") == "restore" and e.get("accepted") is False and e.get("http_status")
+               for t in record["turns"] for e in t.get("state_events", ()))
+
+
+def judged(rows):
+    """Early-EOS pairs are excluded, as in the CLI's own summary."""
+    return [r for r in rows if r["reason"] != "early_eos"]
+
+
+def counts(rows):
+    c = Counter(r["outcome"] for r in judged(rows))
+    eos = len(rows) - len(judged(rows))
+    return " ".join(f"{o}={c[o]}" for o in OUT) + f" early-EOS excluded={eos}"
+
+
+def is_fault(key):
+    return ":p5-fault-" in key or ":fault-" in key
+
+
+print("== Repeats (negative): healthy cases only; fault cases go to the positive table")
+anomalous = 0
+for run in sorted(p for p in (S / "repeats").iterdir() if p.is_dir()):
+    rows = [r for r in jsonl(run / "verdicts.jsonl") if not is_fault(r["key_a"])]
+    backend = "cpu" if "-cpu-" in run.name else "cuda"
+    for kind in ("replay", "cross_config"):
+        sub = [r for r in rows if r["kind"] == kind]
+        note = ""
+        if kind == "cross_config" and backend == "cpu" and run.name.startswith(("t3-p2", "t3r-p2")):
+            note = "  (descriptive only: t4-calib-p2-cpu missed D24)"
+        print(f"{run.name} {kind}: {counts(sub)}{note}")
+        if not note:
+            anomalous += sum(r["outcome"] == "ANOMALOUS" for r in judged(sub))
+print(f"healthy ANOMALOUS (calibrated pairs) = {anomalous}")
+
+print("\n== Positive: slot-payload faults (replay verdict of the faulted turn)")
+faults = []  # (source, backend, case, config, outcome, effective, refused)
+
+
+def judge_faults(source, run, backend, baseline_for):
+    recs = records(run)
+    verdicts = {r["key_a"]: r for r in jsonl(run / "verdicts.jsonl") if r["kind"] == "replay"}
+    for key, rec in sorted(recs.items()):
+        if rec.get("kind") != "stateful" or not is_fault(key):
+            continue
+        config, case, _ = key.split(":")
+        base = baseline_for(config, case)
+        v = verdicts.get(key)
+        outcome = v["outcome"] if v else "ERROR"
+        reason = v["reason"] if v else "no verdict"
+        is_refused = refused(rec)
+        effective = is_refused or (output(rec) is not None and output(rec) != output(base))
+        faults.append((source, backend, case, config, outcome, reason, effective, is_refused))
+
+
+for b in ("cpu", "cuda"):
+    base = records(N / f"t4-fault-baseline-{b}")
+    judge_faults("sweep", S / f"faults/t4-fault-sweep-{b}", b,
+                 lambda c, _case, base=base: base.get(f"{c}:fault-none:0"))
+for run in sorted((S / "repeats").glob("t3*-p1-*")):
+    if not run.is_dir():
+        continue
+    b = "cpu" if "-cpu-" in run.name else "cuda"
+    recs = records(run)
+    base = records(N / f"t4-fault-baseline-{b}")
+
+    def baseline_for(c, case, recs=recs, base=base):
+        if case == "p5-fault-partial":
+            return base.get(f"{c}:fault-none:0")
+        return recs.get(f"{c}:p5-erase:0")
+
+    judge_faults(run.name, run, b, baseline_for)
+
+for source, b, case, config, outcome, reason, eff, ref in faults:
+    print(f"{source} {b} {case} {config}: {outcome}{' (' + reason + ')' if reason else ''}"
+          f" effective={eff} refused={ref}")
+
+
+def table(rows, label):
+    for b in ("cpu", "cuda"):
+        sub = [f for f in rows if f[1] == b]
+        eff = [f for f in sub if f[6]]
+        det = [f for f in eff if f[4] in ("ANOMALOUS", "UNSTABLE")]
+        ref = [f for f in eff if f[7]]
+        missed = [f for f in eff if f not in det and f not in ref]
+        other_err = [f for f in sub if f[4] == "ERROR" and not f[7]]
+        print(f"{label} {b}: faults={len(sub)} effective={len(eff)} detected={len(det)} "
+              f"refused={len(ref)} missed={len(missed)} other ERROR={len(other_err)}")
+        for f in missed:
+            print(f"  missed: {f[0]} {f[2]} {f[3]} {f[4]}")
+    return all(f[4] in ("ANOMALOUS", "UNSTABLE") or f[7] for f in rows if f[6])
+
+
+print()
+ok_sweep = table([f for f in faults if f[0] == "sweep"], "sweep")
+ok_t3 = table([f for f in faults if f[0] != "sweep"], "T3 fault cases")
+print(f"Faults caught (sweep): {'MET' if ok_sweep else 'NOT MET'}")
+print(f"Faults caught (sweep + T3 fault cases): {'MET' if ok_sweep and ok_t3 else 'NOT MET'}")
+
+print("\n== Positive: bit flips (model pairs, state-free)")
+for b in ("cpu", "cuda"):
+    orig = records(N / f"t4-bitflip-orig-{b}")
+    for k in ("k1", "k8", "k64"):
+        flip = records(N / f"t4-bitflip-{k}-{b}")
+        rows = [r for r in jsonl(S / f"bitflips/{k}/t4-bitflip-orig-{b}/verdicts.jsonl") if r["kind"] == "model"]
+        all_rows, rows = rows, judged(rows)
+        by_case = {}
+        for key, rec in orig.items():
+            case = key.split(":")[1]
+            other = next(r for kk, r in flip.items() if kk.split(":")[1] == case)
+            by_case[case] = output(rec) != output(other)
+        eff = sum(by_case.values())
+        det = [r for r in rows if r["outcome"] in ("ANOMALOUS", "UNSTABLE")]
+        det_eff = [r for r in det if by_case[r["key_a"].split(":")[1]]]
+        print(f"{k} {b}: judged pairs={len(rows)} {counts(all_rows)} effective pairs={eff}/{len(by_case)} "
+              f"model effective={eff > 0} detected={len(det)}/{len(rows)} "
+              f"({100 * len(det) / len(rows):.1f}%) detected among effective judged="
+              f"{len(det_eff)}/{sum(by_case[r['key_a'].split(':')[1]] for r in rows)}")
+sys.exit(0)

@@ -22,8 +22,10 @@ Full specifications are in `docs/tasks/`.
   - [x] Round 3 state-calibration configs and runs, held-out report and T3r verdicts
         (Claude Code, PR #18). Round 3 does not demonstrate D24 and is not re-scored.
   - [x] Round 4 runs, CPU then CUDA (Claude Code): all 8 exit 0, 0 error records.
-  - [ ] Controls (Claude Code, when asked): fault sweep, bit flips, T3 repeats. Needed for
-        full D8 (T8 round 2 result in `docs/regression-verdicts.md`).
+  - [x] Controls (Claude Code): fault sweep, bit flips, T3 repeats, T1 identity, run and scored
+        (`docs/results/controls.md`). Faults caught: NOT MET (34/40 sweep faults missed);
+        repeats: 12 healthy ANOMALOUS (cross pairs), target zero not met.
+  - [ ] Lead: decide what the control results mean for full D8 and for the detector.
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
   - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.

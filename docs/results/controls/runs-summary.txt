@@ -1,0 +1,25 @@
+start t4-fault-sweep-cpu 2026-12-31T17:28:32+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-fault-sweep-cpu 2026-12-31T17:30:02+00:00 exit=0
+start t4-fault-baseline-cpu 2026-12-31T17:30:02+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-fault-baseline-cpu 2026-12-31T17:30:12+00:00 exit=0
+start t4-fault-sweep-cuda 2026-12-31T17:30:12+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-fault-sweep-cuda 2026-12-31T17:31:01+00:00 exit=0
+start t4-fault-baseline-cuda 2026-12-31T17:31:01+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-fault-baseline-cuda 2026-12-31T17:31:07+00:00 exit=0
+start t4-bitflip-orig-cpu 2026-12-31T17:31:07+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-orig-cpu 2026-12-31T17:33:13+00:00 exit=0
+start t4-bitflip-k1-cpu 2026-12-31T17:33:13+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k1-cpu 2026-12-31T17:35:22+00:00 exit=0
+start t4-bitflip-k8-cpu 2026-12-31T17:35:22+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k8-cpu 2026-12-31T17:37:30+00:00 exit=0
+start t4-bitflip-k64-cpu 2026-12-31T17:37:30+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k64-cpu 2026-12-31T17:39:39+00:00 exit=0
+start t4-bitflip-orig-cuda 2026-12-31T17:39:39+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-orig-cuda 2026-12-31T17:40:36+00:00 exit=0
+start t4-bitflip-k1-cuda 2026-12-31T17:40:36+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k1-cuda 2026-12-31T17:41:32+00:00 exit=0
+start t4-bitflip-k8-cuda 2026-12-31T17:41:32+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k8-cuda 2026-12-31T17:42:28+00:00 exit=0
+start t4-bitflip-k64-cuda 2026-12-31T17:42:28+00:00 head=7c9804c90381c2a50388cf93a270fc956ae2a1f0 dirty=0
+end t4-bitflip-k64-cuda 2026-12-31T17:43:23+00:00 exit=0
+all done 2026-12-31T17:43:23+00:00

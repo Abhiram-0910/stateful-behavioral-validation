@@ -2,6 +2,26 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-31 — T4 controls run and scored — *Claude Code (Opus 5.5)*
+
+**Done**
+- Ran the state-free calibration check (`--heldout` on the 10 `t4-calib-*` runs): pooled
+  569/25211 (upper 2.42%), but `t4-calib-p2-cpu` misses (upper 5.96%), so the P2 CPU cross
+  pairs are descriptive only.
+- Committed the bit-flip configs and a no-fault twin of the fault case at `7c9804c` before any
+  control ran. Then ran the fault sweep, the twin and the bit flips from the clean `../sbv-main`:
+  12 runs, exit 0, 0 error records.
+- Scored the controls on copies. Repeats: 0/236 replay and 12/254 calibrated cross pairs
+  ANOMALOUS (3 distinct first-turn pairs); every `-a`/`-b` pair and both T1 pairs are identical.
+  Fault sweep: 6/40 detected, faults caught not met. T3 header and partial faults: refused (HTTP
+  400). Bit flips: 2/282 detected (k = 64, CUDA). See `docs/results/controls.md`.
+
+**Open**
+- My first sweep scoring command lacked the state-free calibration and stopped with exit 2. It
+  was re-scored with the repeats' calibration set; both outputs are kept.
+- A restore refused by HTTP 400 is counted as refused, although the verdict row is CONSISTENT,
+  not ERROR. The lead should confirm that reading.
+
 ## 2026-12-31 — T4 controls on the round-4 pipeline pre-registered — *Claude (lead, chat)*
 
 - Settled Claude Code's eight flags before any control ran: separate repeat verdicts, fault

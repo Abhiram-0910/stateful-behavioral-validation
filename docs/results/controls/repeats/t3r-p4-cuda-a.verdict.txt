@@ -1,0 +1,587 @@
+$ sbv verdict ~/sbv-controls-logs/score/repeats/t3r-p4-cuda-a --calibration ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda --calibration ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda --calibration ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda --calibration ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cuda --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p2-cuda --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p4-cuda --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p1-cuda --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p4-cuda
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda fitting excluded text IDs=22 pairs=39
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p1-cuda held-out excluded text IDs=22 pairs=42
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=17 pairs=17
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=13 pairs=13
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=14 pairs=14
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda fitting excluded text IDs=20 pairs=28
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p2-cuda held-out excluded text IDs=23 pairs=33
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=12 pairs=12
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 fitting excluded text IDs=14 pairs=14
+  cuda replay n_predict=200 batch_size=128, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=True, ctx_checkpoints=0, ctx_size=512, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=32 steps=complete,complete,complete turn=2 held-out excluded text IDs=19 pairs=19
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda fitting excluded text IDs=19 pairs=53
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p4-cuda held-out excluded text IDs=17 pairs=53
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=9 pairs=9
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=4 pairs=4
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 fitting excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 held-out excluded text IDs=2 pairs=2
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 fitting excluded text IDs=3 pairs=3
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=2 held-out excluded text IDs=5 pairs=5
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=7 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=9 pairs=9
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda fitting excluded text IDs=20 pairs=34
+early EOS ~/NewProjects/sbv-r4/runs/t4-statecal4-p5-cuda held-out excluded text IDs=27 pairs=46
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=13 pairs=13
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=off, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=8 pairs=8
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 fitting excluded text IDs=9 pairs=9
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,erase,restore,complete turn=1 held-out excluded text IDs=14 pairs=14
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 fitting excluded text IDs=6 pairs=6
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,save,restart,restore,complete turn=1 held-out excluded text IDs=10 pairs=10
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cuda fitting excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cuda held-out excluded text IDs=2 pairs=69
+  cuda cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=2 pairs=5
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=off held-out excluded text IDs=1 pairs=3
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off vs flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off vs flash_attn=on held-out excluded text IDs=2 pairs=4
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on held-out excluded text IDs=1 pairs=3
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off held-out excluded text IDs=2 pairs=6
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=3
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on held-out excluded text IDs=1 pairs=5
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p2-cuda fitting excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p2-cuda held-out excluded text IDs=2 pairs=56
+  cuda cross_config n_predict=16 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=2 pairs=8
+  cuda replay n_predict=16 cache_type_k=f16, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 cache_type_k=f16, cache_type_v=f16, flash_attn=off held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=200 cache_type_k=f16, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=200 cache_type_k=f16, cache_type_v=f16, flash_attn=off held-out excluded text IDs=2 pairs=12
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=32 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=2 pairs=2
+  cuda replay n_predict=16 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=16 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=200 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=200 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off held-out excluded text IDs=2 pairs=12
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=32 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=32 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=2 pairs=2
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=16 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=200 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=2 pairs=2
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p4-cuda fitting excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p4-cuda held-out excluded text IDs=1 pairs=92
+  cuda cross_config n_predict=64 cache_type_v=f16 vs cache_type_v=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16 vs cache_type_v=q8_0 held-out excluded text IDs=1 pairs=6
+  cuda cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=1 pairs=6
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16 vs cache_type_k=q8_0, cache_type_v=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16 vs cache_type_k=q8_0, cache_type_v=q8_0 held-out excluded text IDs=1 pairs=4
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0 vs cache_type_k=q8_0, cache_type_v=f16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0 vs cache_type_k=q8_0, cache_type_v=f16 held-out excluded text IDs=1 pairs=3
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=f16, cache_type_v=q8_0, flash_attn=on held-out excluded text IDs=1 pairs=5
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on held-out excluded text IDs=1 pairs=5
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=64 cache_type_k=q8_0, cache_type_v=q8_0, flash_attn=on held-out excluded text IDs=1 pairs=6
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p1-cuda fitting excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p1-cuda held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=off held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off vs flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off vs flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p4-cuda fitting excluded text IDs=0 pairs=0
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-short-p4-cuda held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16 vs cache_type_v=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16 vs cache_type_v=q8_0 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16 vs cache_type_k=q8_0, cache_type_v=q8_0 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16 vs cache_type_k=q8_0, cache_type_v=q8_0 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=512 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0 vs cache_type_k=q8_0, cache_type_v=f16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0 vs cache_type_k=q8_0, cache_type_v=f16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=f16, cache_type_v=q8_0, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=512 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cuda replay n_predict=8 cache_type_k=q8_0, cache_type_v=q8_0, flash_attn=on held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=512 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=64 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=64 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=64 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=16 vs cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_v=f16, ubatch_size=1 vs cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=16 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=1 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=q8_0, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=f16, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cuda cross_config n_predict=8 cache_type_k=f16, cache_type_v=f16, ubatch_size=1 vs cache_type_k=q8_0, cache_type_v=q8_0, ubatch_size=16 held-out excluded text IDs=0 pairs=0
+early EOS ~/sbv-controls-logs/score/repeats/t3r-p4-cuda-a judged excluded text IDs=1 pairs=7
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 judged excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=f16, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 judged excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=f16, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 judged excluded text IDs=1 pairs=1
+  cuda replay n_predict=64 batch_size=2048, cache_idle_slots=False, cache_prompt=True, cache_ram=0, cache_reuse=0, cache_type_k=q8_0, cache_type_v=q8_0, checkpoint_min_step=8192, context_shift=False, ctx_checkpoints=0, ctx_size=2048, device=CUDA0, fit=off, flash_attn=on, gpu_layers=all, kv_unified=False, parallel=1, swa_full=False, threads=8, ubatch_size=512 steps=complete,complete,complete turn=1 judged excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_v=f16 vs cache_type_v=q8_0 judged excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 judged excluded text IDs=1 pairs=1
+  cuda cross_config n_predict=64 cache_type_k=f16, cache_type_v=f16 vs cache_type_k=q8_0, cache_type_v=q8_0 judged excluded text IDs=1 pairs=1
+P1 replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=5 EXPECTED=7 ANOMALOUS=0 UNATTRIBUTED=0
+P5 replay: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=2 EXPECTED=2 ANOMALOUS=0 UNATTRIBUTED=0
+P4 cross_config: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=12 EXPECTED=9 ANOMALOUS=0 UNATTRIBUTED=0
+exit=0

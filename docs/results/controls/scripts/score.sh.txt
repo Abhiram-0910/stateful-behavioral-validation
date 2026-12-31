@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Scores the T4 controls on copies, from the clean sbv-main worktree. Writes only under ~/sbv-controls-logs.
+set -u
+cd ~/NewProjects/sbv-main || exit 2
+R=~/NewProjects/stateful-behavioral-validation/runs
+C4=~/NewProjects/sbv-r4/runs
+N=~/NewProjects/sbv-main/runs
+S=$HOME/sbv-controls-logs/score
+mkdir -p "$S/repeats" "$S/identity" "$S/faults" "$S/bitflips"
+v() { echo "\$ sbv verdict $*"; .venv/bin/sbv verdict "$@" 2>&1; echo "exit=$?"; }
+cal() {
+  local b=$1
+  for p in p1 p2 p4 p5; do printf -- '--calibration\n%s\n' "$C4/t4-statecal4-$p-$b"; done
+  for p in p1 p2 p4 short-p1 short-p4; do printf -- '--calibration\n%s\n' "$R/t4-calib-$p-$b"; done
+}
+# Repeats (negative), on copies.
+for r in t3-p1 t3-p2 t3-p4 t3r-p1 t3r-p4; do for b in cpu cuda; do
+  mapfile -t c < <(cal "$b")
+  for x in a b; do
+    cp -a "$R/$r-$b-$x" "$S/repeats/"
+    v "$S/repeats/$r-$b-$x" "${c[@]}" > "$S/repeats/$r-$b-$x.verdict.txt"
+  done
+done; done
+# Identity, T1 and T3.
+for r in cpu cuda t3-p1-cpu t3-p1-cuda t3-p2-cpu t3-p2-cuda t3-p4-cpu t3-p4-cuda t3r-p1-cpu t3r-p1-cuda t3r-p4-cpu t3r-p4-cuda; do
+  { echo "\$ sbv report runs/$r-a --compare runs/$r-b"; .venv/bin/sbv report "$R/$r-a" --compare "$R/$r-b" 2>&1; echo "exit=$?"; } > "$S/identity/$r.txt"
+done
+# Fault sweep (positive), on copies.
+for b in cpu cuda; do
+  cp -a "$N/t4-fault-sweep-$b" "$S/faults/"
+  v "$S/faults/t4-fault-sweep-$b" --calibration "$C4/t4-statecal4-p5-$b" > "$S/faults/t4-fault-sweep-$b.verdict.txt"
+done
+# Bit flips (positive), one copy of the original per flipped model.
+for b in cpu cuda; do for k in k1 k8 k64; do
+  mkdir -p "$S/bitflips/$k"
+  cp -a "$N/t4-bitflip-orig-$b" "$S/bitflips/$k/"
+  v "$S/bitflips/$k/t4-bitflip-orig-$b" --compare "$N/t4-bitflip-$k-$b" --calibration "$R/t4-calib-p1-$b" > "$S/bitflips/$k-$b.verdict.txt"
+done; done
+echo "score done $(date -Is)"

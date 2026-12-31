@@ -1,0 +1,8 @@
+$ sbv report runs/t3r-p1-cpu-a --compare runs/t3r-p1-cpu-b
+A: ~/NewProjects/stateful-behavioral-validation/runs/t3r-p1-cpu-a
+B: ~/NewProjects/stateful-behavioral-validation/runs/t3r-p1-cpu-b
+differences:
+  none
+tokens:
+  identical 2366/2366 tokens in 50 pair(s); logprobs and top-k identical on those tokens
+exit=0

@@ -1,0 +1,120 @@
+$ sbv verdict ~/sbv-controls-logs/score/bitflips/k64/t4-bitflip-orig-cpu --compare ~/NewProjects/sbv-main/runs/t4-bitflip-k64-cpu --calibration ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cpu
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cpu fitting excluded text IDs=2 pairs=30
+early EOS ~/NewProjects/stateful-behavioral-validation/runs/t4-calib-p1-cpu held-out excluded text IDs=1 pairs=120
+  cpu cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 fitting excluded text IDs=2 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16 vs cache_type_k=q8_0 held-out excluded text IDs=1 pairs=8
+  cpu replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cpu replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=off held-out excluded text IDs=1 pairs=6
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=512 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 flash_attn=off vs flash_attn=on fitting excluded text IDs=2 pairs=2
+  cpu cross_config n_predict=64 flash_attn=off vs flash_attn=on held-out excluded text IDs=1 pairs=8
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off vs cache_type_k=q8_0, flash_attn=on held-out excluded text IDs=1 pairs=4
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=512 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off fitting excluded text IDs=0 pairs=0
+  cpu replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=off held-out excluded text IDs=1 pairs=6
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off fitting excluded text IDs=2 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on vs cache_type_k=q8_0, flash_attn=off held-out excluded text IDs=1 pairs=4
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=64 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=64 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=16 vs cache_type_k=q8_0, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=16 vs flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, ubatch_size=1 vs cache_type_k=q8_0, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=512 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=64 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 flash_attn=off, ubatch_size=1 vs flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=2
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=off, ubatch_size=1 vs cache_type_k=q8_0, flash_attn=on, ubatch_size=16 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=512 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=64 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 fitting excluded text IDs=0 pairs=0
+  cpu cross_config n_predict=64 cache_type_k=f16, flash_attn=on, ubatch_size=16 vs cache_type_k=q8_0, flash_attn=off, ubatch_size=1 held-out excluded text IDs=1 pairs=1
+  cpu replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on fitting excluded text IDs=2 pairs=6
+  cpu replay n_predict=64 cache_type_k=f16, cache_type_v=f16, flash_attn=on held-out excluded text IDs=1 pairs=6
+  cpu replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on fitting excluded text IDs=0 pairs=0
+  cpu replay n_predict=64 cache_type_k=q8_0, cache_type_v=f16, flash_attn=on held-out excluded text IDs=1 pairs=6
+early EOS ~/sbv-controls-logs/score/bitflips/k64/t4-bitflip-orig-cpu judged excluded text IDs=1 pairs=1
+  Group(probe='bit-flip', kind='model', configs=('e8b5dfe12d37f02b', 'b98787c0f58b8878'), n_predict=64, step_pattern=(), turn_index=None) judged excluded text IDs=1 pairs=1
+bit-flip model: ERROR=0 INPUT_MISMATCH=0 UNSTABLE=0 CONSISTENT=9 EXPECTED=38 ANOMALOUS=0 UNATTRIBUTED=0
+Pooled ubatch_size contrasts count a calibration prompt as divergent if any contrast diverges.
+exit=0

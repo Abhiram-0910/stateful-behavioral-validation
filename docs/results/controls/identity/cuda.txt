@@ -1,0 +1,8 @@
+$ sbv report runs/cuda-a --compare runs/cuda-b
+A: ~/NewProjects/stateful-behavioral-validation/runs/cuda-a
+B: ~/NewProjects/stateful-behavioral-validation/runs/cuda-b
+differences:
+  none
+tokens:
+  identical 1840/1840 tokens in 32 pair(s); logprobs and top-k identical on those tokens
+exit=0
