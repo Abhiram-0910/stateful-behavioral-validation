@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-31 — T4 controls on the round-4 pipeline pre-registered — *Claude (lead, chat)*
+
+- Settled Claude Code's eight flags before any control ran: separate repeat verdicts, fault
+  cases moved to positives, T1 runs by compare only, a state-free calibration check first, and
+  "faults caught" defined for D8.
+
 ## 2026-12-31 — T4 round 4 and T8 round 2 results — *Claude Code (Opus 5.5)*
 
 **Done**
