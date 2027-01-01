@@ -65,13 +65,28 @@ utc_now() {
   date -u +"%Y-%m-%dT%H:%M:%SZ"
 }
 
+git_dirty_json() {
+  local checkout="$1"
+  PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 - "$checkout" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+from sbv.provenance import git_state
+
+_, dirty = git_state(Path(sys.argv[1]))
+print(json.dumps(dirty))
+PY
+}
+
 init_manifest() {
   local started_at="$1"
   local git_head="$2"
   local mode="$3"
+  local dirty_start_json="${4:-}"
   local req_json
   req_json="$(printf '%s\n' "${REQUESTED_CANDIDATES[@]}" | python3 -c 'import json, sys; print(json.dumps([line.strip() for line in sys.stdin if line.strip()]))')"
-  python3 - "$MANIFEST_PATH" "$started_at" "$git_head" "$req_json" "$mode" <<'PY'
+  python3 - "$MANIFEST_PATH" "$started_at" "$git_head" "$req_json" "$mode" "$dirty_start_json" <<'PY'
 import json
 import os
 import sys
@@ -82,6 +97,7 @@ started_at = sys.argv[2]
 git_head = sys.argv[3]
 requested = json.loads(sys.argv[4])
 mode = sys.argv[5]
+dirty_start_raw = sys.argv[6]
 
 doc = {
     "started_at": started_at,
@@ -92,6 +108,10 @@ doc = {
 }
 if mode == "round2":
     doc["mode"] = "round2"
+    dirty_start = json.loads(dirty_start_raw) if dirty_start_raw else "unverified"
+    doc["sbv_git_dirty_start"] = dirty_start
+    doc["sbv_git_dirty_end"] = None
+    doc["sbv_git_dirty"] = dirty_start
 tmp = manifest_path.with_suffix(".json.tmp")
 tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
 os.replace(tmp, manifest_path)
@@ -118,7 +138,8 @@ PY
 
 finalize_manifest() {
   local ended_at="$1"
-  python3 - "$MANIFEST_PATH" "$ended_at" <<'PY'
+  local dirty_end_json="${2:-}"
+  python3 - "$MANIFEST_PATH" "$ended_at" "$dirty_end_json" <<'PY'
 import json
 import os
 import sys
@@ -126,8 +147,19 @@ from pathlib import Path
 
 manifest_path = Path(sys.argv[1])
 ended_at = sys.argv[2]
+dirty_end_raw = sys.argv[3]
 doc = json.loads(manifest_path.read_text(encoding="utf-8"))
 doc["ended_at"] = ended_at
+if doc.get("mode") == "round2":
+    dirty_start = doc.get("sbv_git_dirty_start", "unverified")
+    dirty_end = json.loads(dirty_end_raw) if dirty_end_raw else "unverified"
+    doc["sbv_git_dirty_end"] = dirty_end
+    if dirty_start is True or dirty_end is True:
+        doc["sbv_git_dirty"] = True
+    elif dirty_start is False:
+        doc["sbv_git_dirty"] = dirty_end
+    else:
+        doc["sbv_git_dirty"] = dirty_start
 tmp = manifest_path.with_suffix(".json.tmp")
 tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
 os.replace(tmp, manifest_path)
@@ -932,16 +964,22 @@ PY
 
 GIT_HEAD="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo "unknown")"
 MODE_NAME="t6"
+SBV_GIT_DIRTY_START=""
 if [[ "$ROUND2_MODE" -eq 1 ]]; then
   MODE_NAME="round2"
+  SBV_GIT_DIRTY_START="$(git_dirty_json "$ROOT")"
 fi
-init_manifest "$(utc_now)" "$GIT_HEAD" "$MODE_NAME"
+init_manifest "$(utc_now)" "$GIT_HEAD" "$MODE_NAME" "$SBV_GIT_DIRTY_START"
 
 for cand in "${REQUESTED_CANDIDATES[@]}"; do
   run_candidate "$cand"
 done
 
-finalize_manifest "$(utc_now)"
+SBV_GIT_DIRTY_END=""
+if [[ "$ROUND2_MODE" -eq 1 ]]; then
+  SBV_GIT_DIRTY_END="$(git_dirty_json "$ROOT")"
+fi
+finalize_manifest "$(utc_now)" "$SBV_GIT_DIRTY_END"
 
 if [[ "$ROUND2_MODE" -eq 1 ]]; then
   run_round2_postprocess

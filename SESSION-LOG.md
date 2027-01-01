@@ -2,6 +2,12 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-01 — Record `sbv_git_dirty` start/end flags in round-2 manifest — *Antigravity*
+
+**Done**
+- Added `git_dirty_json` (reusing `sbv.provenance.git_state` verbatim: `False` when clean, `True` when tracked/untracked changes exist, `"unverified"` when git/checkout cannot be verified) and wired top-level `sbv_git_dirty_start`, `sbv_git_dirty_end`, and `sbv_git_dirty` into round-2 `manifest.json` in [`scripts/run_regressions.sh`](scripts/run_regressions.sh) (`sbv_git_dirty` is `False` iff both start and end are verified `False`). Default T6 manifests remain unchanged.
+- Added 4 unit tests in [`tests/unit/test_round2_manifest_dirty.py`](tests/unit/test_round2_manifest_dirty.py) covering clean, dirty tracked/untracked, mid-run start/end transitions, non-repo `"unverified"`, and unchanged T6 mode.
+
 ## 2026-12-31 — T4 fault population experiment — *Claude Code (Opus 5.5)*
 
 **Done**
