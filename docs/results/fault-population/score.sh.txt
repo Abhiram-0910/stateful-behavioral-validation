@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Scores the fault population runs on copies, from the clean sbv-main worktree.
+set -u
+cd ~/NewProjects/sbv-main || exit 2
+R=~/NewProjects/stateful-behavioral-validation/runs
+C4=~/NewProjects/sbv-r4/runs
+S=$HOME/sbv-fp-logs/score
+mkdir -p "$S"
+for b in cpu cuda; do
+  cp -a "runs/t4-fault-population-$b" "$S/"
+  { echo "\$ sbv verdict $S/t4-fault-population-$b --calibration $C4/t4-statecal4-p5-$b --calibration $R/t4-calib-p1-$b"
+    .venv/bin/sbv verdict "$S/t4-fault-population-$b" --calibration "$C4/t4-statecal4-p5-$b" --calibration "$R/t4-calib-p1-$b" 2>&1
+    echo "exit=$?"; } > "$S/t4-fault-population-$b.verdict.txt"
+done
+echo "score done $(date -Is)"

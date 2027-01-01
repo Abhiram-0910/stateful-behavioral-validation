@@ -1,0 +1,66 @@
+"""Per-fault tally of the fault population experiment from records and verdict rows."""
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+S = Path.home() / "sbv-fp-logs/score"
+FA = {"446dfae7efb5d0c9": "off", "35c1e85887a7c6f7": "on", "865f281746d9f9f8": "off", "008b5f9504ccd1c2": "on"}
+OUT = ("ERROR", "INPUT_MISMATCH", "UNSTABLE", "CONSISTENT", "EXPECTED", "ANOMALOUS", "UNATTRIBUTED")
+
+
+def jsonl(p):
+    return [json.loads(x) for x in p.open()]
+
+
+def label(code):
+    return "twin" if code == 900 else f"{'K' if code < 200 else 'V'} l{code % 100}"
+
+
+for b in ("cpu", "cuda"):
+    run = S / f"t4-fault-population-{b}"
+    recs = {r["key"]: r for r in jsonl(run / "records.jsonl")}
+    rows = [r for r in jsonl(run / "verdicts.jsonl")]
+    replay = [r for r in rows if r["kind"] == "replay"]
+    tested = {(tuple(r["configs"]), r["probe"], r["kind"], r["n_predict"], r["turn_index"]) for r in rows if r["p_value"] is not None}
+    threshold = 0.01 / len(tested)
+    groups = defaultdict(list)
+    for r in replay:
+        cfg, case, _ = r["key_a"].split(":")
+        groups[(int(case.split("-")[0][1:]), cfg)].append(r)
+    print(f"== {b.upper()}: {len(tested)} tested groups, Bonferroni threshold 0.01/{len(tested)} = {threshold:.4g}")
+    print("| Fault | FA | Prompts | Changed vs twin (tokens or log-probs) | Tokens changed vs twin | Refused | Judged | Early EOS | Divergent judged | Rate-test p | p <= threshold | d > delta | mu > delta_mu | Either band | " + " | ".join(OUT) + " |")
+    print("|" + "---|" * (14 + len(OUT)))
+    summary = {}
+    for (code, cfg), rs in sorted(groups.items(), key=lambda x: (x[0][0] == 900, x[0][0], FA[x[0][1]])):
+        changed = tok = refused = 0
+        for r in rs:
+            case = r["key_a"].split(":")[1]
+            twin = recs[f"{cfg}:p900-{case.split('-', 1)[1]}:0"]
+            rec = recs[r["key_a"]]
+            s, t = rec["turns"][-1], twin["turns"][-1]
+            if any(e.get("event") == "restore" and e.get("accepted") is False for tt in rec["turns"] for e in tt.get("state_events", ())):
+                refused += 1
+            if (s.get("generated_token_ids"), s.get("top_logprobs")) != (t.get("generated_token_ids"), t.get("top_logprobs")):
+                changed += 1
+            if s.get("generated_token_ids") != t.get("generated_token_ids"):
+                tok += 1
+        judged = [r for r in rs if r["reason"] != "early_eos"]
+        div = sum(r["t_star"] is not None for r in judged)
+        ps = {r["p_value"] for r in judged if r["p_value"] is not None}
+        p = min(ps) if ps else None
+        exd = sum(r["d"] is not None and r["delta"] is not None and r["d"] > r["delta"] for r in judged)
+        mu = lambda r: max(r["mu_a"], r["mu_b"]) if r["mu_a"] is not None and r["mu_b"] is not None else None
+        exm = sum(mu(r) is not None and r["delta_mu"] is not None and mu(r) > r["delta_mu"] for r in judged)
+        eith = sum((r["d"] is not None and r["delta"] is not None and r["d"] > r["delta"]) or (mu(r) is not None and r["delta_mu"] is not None and mu(r) > r["delta_mu"]) for r in judged)
+        oc = Counter(r["outcome"] for r in judged)
+        fires = p is not None and p <= threshold
+        print(f"| {label(code)} | {FA[cfg]} | {len(rs)} | {changed} | {tok} | {refused} | {len(judged)} | {len(rs) - len(judged)} | {div} | {'–' if p is None else f'{p:.4g}'} | {'yes' if fires else 'no'} | {exd} | {exm} | {eith} | " + " | ".join(str(oc[o]) for o in OUT) + " |")
+        if len(ps) > 1:
+            print(f"  note: {len(ps)} distinct p values in this group")
+        if code != 900:
+            summary[(code, cfg)] = (fires, oc["ANOMALOUS"] + oc["UNSTABLE"], len(judged), changed)
+    det = sum(v[1] for v in summary.values()); judged_all = sum(v[2] for v in summary.values())
+    print(f"SUMMARY {b.upper()}: rate test fires for {sum(v[0] for v in summary.values())}/20 faults; "
+          f"ANOMALOUS or UNSTABLE in {det}/{judged_all} judged fault pairs; "
+          f"faults that changed the output on all 48 prompts: {sum(v[3] == 48 for v in summary.values())}/20")
+    print()

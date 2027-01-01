@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Runs the fault population configs, CPU then CUDA, from the clean sbv-main worktree.
+set -u
+cd ~/NewProjects/sbv-main || exit 2
+for v in $(env | grep -E '^(LLAMA|GGML)_' | cut -d= -f1); do unset "$v"; done
+log="$HOME/sbv-fp-logs"
+for b in cpu cuda; do
+  c=t4-fault-population-$b
+  echo "start $c $(date -Is) head=$(git rev-parse HEAD) dirty=$(git status --porcelain | wc -l)" >> "$log/summary.txt"
+  /usr/bin/time -v -o "$log/$c.time" .venv/bin/sbv run "configs/$c.toml" > "$log/$c.out" 2> "$log/$c.err"
+  rc=$?
+  echo "end $c $(date -Is) exit=$rc" >> "$log/summary.txt"
+done
+echo "all done $(date -Is)" >> "$log/summary.txt"

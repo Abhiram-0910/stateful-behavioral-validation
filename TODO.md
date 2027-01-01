@@ -26,6 +26,8 @@ Full specifications are in `docs/tasks/`.
         (`docs/results/controls.md`). Faults caught: NOT MET (34/40 sweep faults missed);
         repeats: 12 healthy ANOMALOUS (cross pairs), target zero not met.
   - [ ] Lead: decide what the control results mean for full D8 and for the detector.
+  - [x] Fault population experiment (Claude Code): rate test fires for CPU 3/20 and CUDA 5/20
+        faults, V only (`docs/results/fault-population.md`).
   - [x] Codex step 1: pure verdict and calibration functions with synthetic tests.
   - [x] Codex step 2: wire `sbv verdict` to T3 records and model comparisons.
   - [ ] Run the verdict CLI on the full probe data once matching calibration runs are available.

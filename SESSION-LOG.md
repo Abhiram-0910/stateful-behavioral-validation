@@ -2,6 +2,23 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2026-12-31 — T4 fault population experiment — *Claude Code (Opus 5.5)*
+
+**Done**
+- Wrote and pushed `configs/t4-fault-population-{cpu,cuda}.toml` at `913d677` before any run:
+  - the sweep's 20 faults per backend on 48 fresh prompts, plus a no-fault twin per prompt;
+  - a test for the offsets, twins and freshness.
+- Ran CPU (1:14:19) and then CUDA (40:00) from the clean `../sbv-main`: 2112/2112 records each,
+  0 errors.
+- Scored both with the round-4 pipeline (`statecal4-p5`; `t4-calib-p1` for the FA cross pairs).
+  Bonferroni threshold: 0.01/23.
+- Rate test fires for CPU 3/20 faults and CUDA 5/20, all of them V faults at layers 0–11. No K
+  fault is seen on either backend. See `docs/results/fault-population.md`.
+
+**Open**
+- The lead decides what these characterization results mean. Round 1 (faults caught NOT MET)
+  stands.
+
 ## 2027-01-01 — T4 fault population experiment pre-registered — *Claude (lead, chat)*
 
 - Round-1 controls stand (faults caught NOT MET). Pre-registered a 48-prompt fault
