@@ -4,8 +4,18 @@
 conversation states, then reports output divergence that floating-point noise does not
 explain. It needs no full-precision reference model and never modifies the engine.
 
-**Status:** early development. The package currently has only its command-line skeleton;
-there are no results yet.
+**Status:** Paper experiments are complete on one laptop (CPU and CUDA, pinned llama.cpp
+`v1.1.1` plus historical T8 commits). **D8 in full is not met** because injected faults were
+missed:
+
+- **Round 4 state calibration (negative control, D24):** `pooled 97/8489 (1.14%, 95% upper 1.3513%) target <= 5% PASS` ([`docs/results/round4.md`](docs/results/round4.md)).
+- **T8 Round 2 historical regressions:** **7 regressions counted** (`#10`, `#5`, `#3`, `#6`, `#1` Gemma 3, `#9` attempt 2, and `#13`) over 5 kinds of state; pooled fixed held-out `5/408 (1.23%, 95% upper 2.5593%) target <= 5% PASS` ([`docs/regression-verdicts.md`](docs/regression-verdicts.md), [`docs/results/t8-round2-summary.txt`](docs/results/t8-round2-summary.txt), [`docs/results/t8-round2-c13-summary.txt`](docs/results/t8-round2-c13-summary.txt)).
+- **T4 controls (missed targets):** `t4-calib-p2-cpu` missed D24 (`4.85%`, 95% upper `5.9592%`); repeats had `12/254` `ANOMALOUS` on calibrated `cross_config` pairs (`0/236` on replay); fault sweep caught `6/40`; T3 payload faults caught `0/8` effective (`32/48` refused); bit flips caught `2/282` ([`docs/results/controls.md`](docs/results/controls.md), [`docs/results/controls-diagnosis.md`](docs/results/controls-diagnosis.md)).
+- **T4 fault population:** Rate test fired on `3/20` faults on CPU and `5/20` on CUDA (`0/10` K faults on either backend) ([`docs/results/fault-population.md`](docs/results/fault-population.md)).
+- **Determinism map (D11):** Descriptive analysis across M1–M5 completed with 0 missing cells ([`docs/results/determinism-map.md`](docs/results/determinism-map.md)).
+
+See [`docs/reproduce.md`](docs/reproduce.md) for the full suite, requirements, hashes, exact
+commands, and known limits.
 
 ## Method
 
@@ -35,8 +45,12 @@ Build the pinned engine (CPU shown; `cuda` and `vulkan` need their own SDKs):
 scripts/build_at_commit.sh v1.1.1 cpu
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [AGENTS.md](AGENTS.md) for the
-contribution rules.
+Note: run the regression runner through `uv run bash scripts/run_regressions.sh ...` until
+Rohan's environment fix is merged; outside `uv`, system Python lacks `sbv`
+([`docs/regression-verdicts.md`](docs/regression-verdicts.md)).
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, [AGENTS.md](AGENTS.md) for the
+contribution rules, and [docs/reproduce.md](docs/reproduce.md) for reproduction steps.
 
 ## License
 
