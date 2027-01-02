@@ -2,6 +2,18 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — T5 parts B and C merged — *Claude (lead), Claude Code, Shiva*
+
+**Done**
+- Quick suite (Claude Code, PR #37). The pinned commit against itself gives PASS in 679 s, with the
+  same counts and records as the longer first version. Not tested: two different commits, or a
+  real FAIL.
+- Reproduction guide and README status (Shiva, PR #40). The lead checked every commit, hash, link and
+  number, then added the hardware, the recorded T1 and T3 run commands and the quick suite.
+
+**Next** — paper sections IV and V (part D), drafted outside the repository; then Codex checks their
+numbers against the result files.
+
 ## 2027-01-02 — Regression #13 and the determinism map — *Claude (lead), Codex*
 
 **Done**

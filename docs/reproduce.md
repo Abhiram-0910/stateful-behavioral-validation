@@ -8,9 +8,10 @@ behind every number in [`results/`](results/) and
 ## 1. Requirements
 
 - **OS and machine:** Linux or WSL Ubuntu ([`../README.md`](../README.md)). All paper numbers
-  come from one laptop (D16 in [`decisions.md`](decisions.md)). Exact CPU model, system RAM,
-  and disk usage are `unverified` (not recorded in a committed doc). GPU VRAM on the
-  development laptop is 6 GB ([`models.md`](models.md)).
+  come from one laptop (D16 in [`decisions.md`](decisions.md)): Intel Core i5-13450HX, 16 GB RAM
+  with about 9.7 GB available to WSL, NVIDIA GeForce RTX 4050 Laptop with 6 GB of VRAM, CUDA
+  13.3, Ubuntu 26.04 under WSL2 (as stated by the team, 2027-01-02). Disk usage is `unverified`;
+  the round-4 runs alone take about 3.2 GB.
 - **Tools:** Python 3.11 managed by `uv`, Bash, and `shellcheck` ([`../AGENTS.md`](../AGENTS.md)).
   Vulkan is not used in WSL (D19 in [`decisions.md`](decisions.md)).
 - **Setup commands** (copied from [`../AGENTS.md`](../AGENTS.md)):
@@ -64,8 +65,8 @@ has a row below. Commands name their source file and are marked `checked` or `no
 
 | Experiment | Purpose | Rule | Configs | Exact run command (source, status) | Exact scoring command (source, status) | Result file(s) | Backend | Wall time |
 |---|---|---|---|---|---|---|---|---|
-| T1 identity | Repeatability check on stateless prompts | [`tasks/T1-core-harness.md`](tasks/T1-core-harness.md) | `configs/t1-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `.venv/bin/sbv report "$R/$r-a" --compare "$R/$r-b"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/identity/`](results/controls/identity/) | CPU, CUDA | `unverified` |
-| T3 and T3r repeats | Negative control on stateful probes (identity & repeats) | [`tasks/T3-stateful-probes.md`](tasks/T3-stateful-probes.md) | `configs/t3-p{1,2,4}-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `.venv/bin/sbv verdict "$S/repeats/$r-$b-$x" "${c[@]}"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/repeats/`](results/controls/repeats/), [`results/controls/tally.txt`](results/controls/tally.txt) | CPU, CUDA | `unverified` |
+| T1 identity | Repeatability check on stateless prompts | [`tasks/T1-core-harness.md`](tasks/T1-core-harness.md) | `configs/t1-{cpu,cuda}.toml` | `.venv/bin/sbv run configs/t1-cpu.toml --out runs/cpu-a`, then `--out runs/cpu-b`; the same with `t1-cuda.toml` and `cuda-a`, `cuda-b` ([`tasks/T1-plan.md`](tasks/T1-plan.md), `not checked`) | `.venv/bin/sbv report "$R/$r-a" --compare "$R/$r-b"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/identity/`](results/controls/identity/) | CPU, CUDA | `unverified` |
+| T3 and T3r repeats | Negative control on stateful probes (identity & repeats) | [`tasks/T3-stateful-probes.md`](tasks/T3-stateful-probes.md) | `configs/t3-p{1,2,4}-{cpu,cuda}.toml` | `for p in p1 p2 p4; do for b in cpu cuda; do uv run sbv run configs/t3-$p-$b.toml --out runs/t3-$p-$b-a; done; done` ([`tasks/T3-plan.md`](tasks/T3-plan.md), `not checked`); the repeats end in `-b` | `.venv/bin/sbv verdict "$S/repeats/$r-$b-$x" "${c[@]}"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/repeats/`](results/controls/repeats/), [`results/controls/tally.txt`](results/controls/tally.txt) | CPU, CUDA | `unverified` |
 | State-free calibrations | Noise bands for cross-config and model pairs | [`tasks/T4-verdicts.md`](tasks/T4-verdicts.md#calibration-claude-code) | `configs/t4-calib-{p1,p2,p4,short-p1,short-p4}-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `sbv verdict --heldout <run>` repeated for all 10 `t4-calib-*` runs ([`results/controls.md`](results/controls.md), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/calcheck.txt`](results/controls/calcheck.txt) | CPU, CUDA | `unverified` |
 | Round 4 state calibration | Negative control (D24) on replay pairs | [`tasks/T4-verdicts.md`](tasks/T4-verdicts.md#round-4) | `configs/t4-statecal4-{p1,p2,p4,p5}-{cpu,cuda}.toml` | `unverified` (exact run invocation not recorded in `round4.md`) | `uv run sbv verdict --heldout <run>` repeated for 8 runs, order p1, p5, p4, p2, CPU before CUDA ([`results/round4.md`](results/round4.md), `not checked`) | [`results/round4.md`](results/round4.md), [`results/round4-verdict.txt`](results/round4-verdict.txt) | CPU, CUDA | CPU: p1 `2:19:01`, p5 `2:27:10`, p4 `3:36:21`, p2 `4:59:27`; CUDA: p1 `54:31`, p5 `1:20:12`, p4 `1:32:13`, p2 `1:32:26` |
 | T8 round 2 (`#10`, `#5`, `#3`, `#6`, `#1` Gemma 3, `#9`) | Historical regressions under pre-registered Round 2 rule | [`tasks/T8-regression-evaluation.md`](tasks/T8-regression-evaluation.md#round-2) | `regressions/{1,3,5,6,9,10}/calib_prompts.jsonl` | `uv run bash scripts/run_regressions.sh --round2 runs/t8-round2` (adapted with `uv run` from [`regression-verdicts.md`](regression-verdicts.md), `not checked`; crashes without `uv run` until Rohan's fix merges) | Built into `--round2` (`to_pairs` + `sbv verdict` + `--heldout`); audit: `python3 scripts/audit_round2.py ~/NewProjects/sbv-main/runs/t8-round2` ([`results/t8-round2-audit.txt`](results/t8-round2-audit.txt), `not checked`) | [`results/t8-round2-summary.txt`](results/t8-round2-summary.txt), [`results/t8-round2-audit.txt`](results/t8-round2-audit.txt), [`regression-verdicts.md`](regression-verdicts.md) | CPU | `3:16:55` |
@@ -83,6 +84,13 @@ has a row below. Commands name their source file and are marked `checked` or `no
 - **Pooled fixed held-out D24 across all 17 calibrations (15 from the main batch + 2 from `#13`):** `5/408` (`1.23%`, 95% upper `2.5593%`, `target <= 5% PASS`). Source: [`regression-verdicts.md`](regression-verdicts.md).
 - **Evidence audits:** `CLEAN: 0 findings` for both batches ([`results/t8-round2-audit.txt`](results/t8-round2-audit.txt), [`results/t8-round2-c13-audit.txt`](results/t8-round2-c13-audit.txt)).
 - **D8 in full is still not met**, because injected faults were missed ([`results/controls.md`](results/controls.md), [`results/fault-population.md`](results/fault-population.md)).
+
+### Quick suite
+
+`scripts/quick_suite.sh <out-dir> <candidate-commit> [reference-commit]` compares two engine commits on
+CPU in about 11 minutes on the paper's laptop (one measured run, 679 s). It is a tool for
+maintainers (D7), produces no paper number, and has not been shown to catch a historical
+regression. Design and gate: [`tasks/T5-suites-and-paper.md`](tasks/T5-suites-and-paper.md), part B.
 
 ### Verification commands (from [`../AGENTS.md`](../AGENTS.md))
 
