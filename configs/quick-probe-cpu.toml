@@ -1,0 +1,860 @@
+# Quick suite (T5 part B, D7), candidate side: the 48 held-out cases per pattern of
+# quick-ref-cpu.toml, copied unchanged. Everything above the cases is the same as well.
+# scripts/quick_suite.sh copies this file and writes the candidate commit into [engine].
+
+[run]
+seed = 42
+n_predict = 16
+n_probs = 10
+repeats = 1
+add_special = true
+parse_special = false
+startup_timeout_s = 180
+request_timeout_s = 300
+stop_timeout_s = 10
+
+[engine]
+commit = "1579b02545274244eb159d204218d8dfab37baf0"
+backend = "cpu"
+
+[model]
+name = "tinyllama-1.1b-chat"
+quant = "Q4_K_M"
+
+[server]
+flash_attn = "off"
+parallel = 1
+fit = "off"
+kv_unified = false
+cache_ram = 0
+cache_prompt = true
+cache_idle_slots = false
+context_shift = false
+cache_reuse = 0
+checkpoint_min_step = 8192
+swa_full = false
+ctx_checkpoints = 0
+ctx_size = 2048
+gpu_layers = 0
+device = "none"
+threads = 8
+batch_size = 2048
+ubatch_size = 512
+cache_type_k = "f16"
+cache_type_v = "f16"
+
+[[cases]]
+id = "p1-001"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three spices.</s>\n<|assistant|>\n", n_predict = 8, reply = "Cumin, paprika and cinnamon. Cumin is earthy, paprika adds colour and heat, and cinnamon suits sweet dishes." },
+  { do = "complete", text = "</s>\n<|user|>\nName three herbs.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-005"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three ball games.</s>\n<|assistant|>\n", n_predict = 8, reply = "Football, tennis and cricket. Football is played with the feet, tennis with a racket, and cricket with a flat bat and a hard ball." },
+  { do = "complete", text = "</s>\n<|user|>\nName three water sports.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-011"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three organs.</s>\n<|assistant|>\n", n_predict = 8, reply = "The heart, the lungs and the liver. The heart pumps blood, the lungs take in air, and the liver cleans the blood." },
+  { do = "complete", text = "</s>\n<|user|>\nName three bones.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-014"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three farm animals.</s>\n<|assistant|>\n", n_predict = 8, reply = "Cows, sheep and pigs. Cows give milk, sheep are kept for wool and meat, and pigs will eat almost anything they find." },
+  { do = "complete", text = "</s>\n<|user|>\nName three crops.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-017"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three insects.</s>\n<|assistant|>\n", n_predict = 8, reply = "Bees, ants and beetles. Bees carry pollen between flowers, ants live in large colonies, and beetles have hard wing cases." },
+  { do = "complete", text = "</s>\n<|user|>\nName three spiders.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-018"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three subjects.</s>\n<|assistant|>\n", n_predict = 8, reply = "Maths, history and biology. Maths deals with numbers and shapes, history looks at the past, and biology studies living things." },
+  { do = "complete", text = "</s>\n<|user|>\nName three languages.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-020"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three board games.</s>\n<|assistant|>\n", n_predict = 8, reply = "Chess, draughts and backgammon. Chess is pure strategy, draughts is simpler but tricky, and backgammon uses dice." },
+  { do = "complete", text = "</s>\n<|user|>\nName three card games.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-021"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three rivers.</s>\n<|assistant|>\n", n_predict = 8, reply = "The Nile, the Amazon and the Danube. The Nile flows through Egypt, the Amazon carries the most water, and the Danube crosses Europe." },
+  { do = "complete", text = "</s>\n<|user|>\nName three lakes.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-023"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three bridges.</s>\n<|assistant|>\n", n_predict = 8, reply = "The Golden Gate, Tower Bridge and the Rialto. The Golden Gate spans a strait, Tower Bridge lifts, and the Rialto crosses a canal." },
+  { do = "complete", text = "</s>\n<|user|>\nName three towers.</s>\n<|assistant|>\n", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-025"
+steps = [
+  { do = "complete", text = "The young baker opened her small shop at five every morning.", n_predict = 8, reply = " She lit the ovens first, then mixed the dough for the day's loaves while the street outside was still dark and very quiet." },
+  { do = "complete", text = " One winter morning, she found a small boy asleep in the doorway, wrapped in an old grey coat.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-028"
+steps = [
+  { do = "complete", text = "The gardener had planted every tree on the hill behind the house.", n_predict = 8, reply = " She remembered the year each one went in, and she still watered the youngest ones by hand from a pair of old tin cans." },
+  { do = "complete", text = " One summer night, a strong wind blew down the oldest oak, and it fell right across the path.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-029"
+steps = [
+  { do = "complete", text = "The postman knew the name of every dog on his round.", n_predict = 8, reply = " He carried biscuits in his left pocket and letters in his right, and he had not been bitten once in twenty years of work." },
+  { do = "complete", text = " One rainy Tuesday, he found a letter addressed to a house that had been empty for many years.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-030"
+steps = [
+  { do = "complete", text = "The librarian had worked in the same library for thirty years.", n_predict = 8, reply = " She knew where every book belonged, and she could find a missing title much faster than the new computer on the front desk in the hall." },
+  { do = "complete", text = " One Monday morning, she found a book on the trolley that the library had never owned before.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-031"
+steps = [
+  { do = "complete", text = "The old shepherd counted his sheep twice every single evening.", n_predict = 8, reply = " He walked the fields with his old dog at his side, and he knew each ewe by the shape of her face and the sound of her call." },
+  { do = "complete", text = " One misty evening, he counted ninety-nine sheep, but he had let a hundred out that morning.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-032"
+steps = [
+  { do = "complete", text = "The captain had sailed the small ship along the coast for years.", n_predict = 8, reply = " She knew every harbour light by its colour and rhythm, and she could steer through thick fog by the bells on the buoys." },
+  { do = "complete", text = " One night, the radio crackled with a call from a fishing boat that was hours late for the harbour.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-034"
+steps = [
+  { do = "complete", text = "The old miner still walked up to the mine every Sunday.", n_predict = 8, reply = " He sat on the same flat stone by the entrance and told anyone who passed about the seams of coal deep under the hill." },
+  { do = "complete", text = " One Sunday, a young woman with a notebook sat beside him and asked about the great flood of nineteen fifty.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-036"
+steps = [
+  { do = "complete", text = "The potter worked at her wheel from dawn until dusk.", n_predict = 8, reply = " Her hands knew exactly how much water the clay needed, and she could raise a tall vase from a lump of clay in minutes." },
+  { do = "complete", text = " One evening, she opened the kiln and found that every pot had turned a deep blue she had never seen.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-038"
+steps = [
+  { do = "complete", text = "The farmer grew apples in the valley like his grandfather.", n_predict = 8, reply = " Each autumn the whole family came to help with the harvest, and the barn filled with the smell of fruit and wooden crates." },
+  { do = "complete", text = " One autumn, a tree in the far corner grew pears instead of apples, though nobody had grafted it.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-040"
+steps = [
+  { do = "complete", text = "The mapmaker spent his life drawing the coast of one island.", n_predict = 8, reply = " He walked every bay and headland with a compass and a notebook, and he redrew the map each year as the sea changed the shore." },
+  { do = "complete", text = " One spring, he found a small cove on the north side that was not on any of his old maps.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-042"
+steps = [
+  { do = "complete", text = "The diver had searched the old harbour for many summers.", n_predict = 8, reply = " She knew where the water was clear and where the mud rose in clouds, and she always dived with a partner and a long rope." },
+  { do = "complete", text = " One calm morning, her torch found the shape of a ship's bell half buried in the sand below.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-044"
+steps = [
+  { do = "complete", text = "The ranger lived alone in a cabin at the edge of the pines.", n_predict = 8, reply = " Each morning she walked the trails, cleared fallen branches and counted the deer that came down at dawn to drink at the stream." },
+  { do = "complete", text = " One day, she found a line of small footprints in the fresh snow leading away into the deep dark forest.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-046"
+steps = [
+  { do = "complete", text = "The old engineer checked the long railway bridge every spring after the floods.", n_predict = 8, reply = " He walked across it slowly, tapping each beam with a hammer and listening for the dull sound that meant the wood had rotted." },
+  { do = "complete", text = " One spring, he found that a beam he had marked as weak the year before had already been replaced by someone.", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-050"
+steps = [
+  { do = "complete", text = "A rainbow has seven colours", n_predict = 8, reply = ": red, orange, yellow, green, blue, indigo and violet, from the outside of the arc to the inside." },
+  { do = "complete", text = " The colour on the inside is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-051"
+steps = [
+  { do = "complete", text = "Water boils at", n_predict = 8, reply = " one hundred degrees Celsius at sea level. On a high mountain the air pressure is lower, so water boils at a lower temperature." },
+  { do = "complete", text = " At the top of a mountain,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-052"
+steps = [
+  { do = "complete", text = "An adult human has", n_predict = 8, reply = " two hundred and six bones. A newborn baby has more than that, because some of the bones fuse together later." },
+  { do = "complete", text = " The smallest bone in the body", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-055"
+steps = [
+  { do = "complete", text = "A modern piano has", n_predict = 8, reply = " eighty-eight keys, fifty-two white and thirty-six black. Each key moves a small hammer that strikes the strings." },
+  { do = "complete", text = " The lowest note on a piano is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-056"
+steps = [
+  { do = "complete", text = "Leaves change colour", n_predict = 8, reply = " in autumn because the trees stop making green chlorophyll. The yellow and orange colours that were hidden then become visible." },
+  { do = "complete", text = " The red colours in some leaves", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-060"
+steps = [
+  { do = "complete", text = "The largest hot desert is", n_predict = 8, reply = " the Sahara, which stretches across most of North Africa. It is about as large as the whole of the United States of America." },
+  { do = "complete", text = " At night in the desert, the", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-064"
+steps = [
+  { do = "complete", text = "Every snowflake has six", n_predict = 8, reply = " sides because of the way water molecules join together when they freeze. The exact pattern depends on the temperature and the moisture in the air." },
+  { do = "complete", text = " The largest snowflakes ever seen", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-065"
+steps = [
+  { do = "complete", text = "The Amazon rainforest covers", n_predict = 8, reply = " much of northern South America. It is home to millions of kinds of insects, plants and animals, many found nowhere else." },
+  { do = "complete", text = " The river that runs through it", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-067"
+steps = [
+  { do = "complete", text = "Sea water is salty because", n_predict = 8, reply = " rivers carry tiny amounts of salt from rocks into the sea. When the water evaporates in the sun, the salt stays behind and builds up." },
+  { do = "complete", text = " If all the salt were removed,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-068"
+steps = [
+  { do = "complete", text = "Bamboo grows very fast", n_predict = 8, reply = " and some kinds can grow almost a metre in a single day. It is also strong enough to be used for building houses and bridges in many countries." },
+  { do = "complete", text = " Giant pandas eat bamboo for", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-069"
+steps = [
+  { do = "complete", text = "Thunder is the sound of", n_predict = 8, reply = " lightning heating the air very quickly. The air expands so fast that it makes a loud boom that can be heard for miles." },
+  { do = "complete", text = " To work out how far away it", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-070"
+steps = [
+  { do = "complete", text = "A camel can go weeks", n_predict = 8, reply = " without water in the desert. It stores fat in its hump, which it can use for energy when there is very little food to be found." },
+  { do = "complete", text = " When a camel finds water,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-071"
+steps = [
+  { do = "complete", text = "A volcano erupts when", n_predict = 8, reply = " melted rock from deep inside the Earth rises to the surface. The rock is called magma underground and lava above it." },
+  { do = "complete", text = " When the lava cools, it turns", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-073"
+steps = [
+  { do = "complete", text = "To make bread, you need", n_predict = 8, reply = " flour, water, salt and yeast. The yeast feeds on the sugars in the flour and makes gas, which makes the dough rise." },
+  { do = "complete", text = " After the dough has risen, it", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-074"
+steps = [
+  { do = "complete", text = "The tides are caused by", n_predict = 8, reply = " the pull of the moon on the oceans. As the Earth turns, most coasts have two high tides and two low tides every day." },
+  { do = "complete", text = " The highest tides of all happen", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-075"
+steps = [
+  { do = "complete", text = "An ant can carry objects", n_predict = 8, reply = " many times heavier than its own body. Ants live in large colonies with a queen, and the workers share all the jobs of the nest." },
+  { do = "complete", text = " When an ant finds food, it", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-077"
+steps = [
+  { do = "complete", text = "Penguins are birds that", n_predict = 8, reply = " cannot fly, but they are excellent swimmers. They use their wings as flippers and dive deep under the water to catch fish." },
+  { do = "complete", text = " Emperor penguins keep their eggs", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-079"
+steps = [
+  { do = "complete", text = "Sound travels through air at", n_predict = 8, reply = " about three hundred and forty metres every second. It moves faster through water and faster still through solid materials like steel or even stone." },
+  { do = "complete", text = " In space there is no sound,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-080"
+steps = [
+  { do = "complete", text = "Tea is made from the", n_predict = 8, reply = " leaves of a plant that grows on hillsides in warm, wet places. The leaves are picked by hand, dried and rolled." },
+  { do = "complete", text = " Green tea and black tea come", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-081"
+steps = [
+  { do = "complete", text = "An eagle can see", n_predict = 8, reply = " a rabbit from more than a kilometre away. Its eyes are much sharper than ours, and it dives at great speed to catch its prey." },
+  { do = "complete", text = " Eagles build their nests high", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-084"
+steps = [
+  { do = "complete", text = "Rain forms when water", n_predict = 8, reply = " vapour in a cloud cools and turns into tiny droplets. The droplets join together until they are too heavy and fall." },
+  { do = "complete", text = " When the air near the ground is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-086"
+steps = [
+  { do = "complete", text = "A year on Earth lasts", n_predict = 8, reply = " about three hundred and sixty-five and a quarter days. That extra quarter is why February has an extra day every fourth year." },
+  { do = "complete", text = " A year with that extra day is", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-091"
+steps = [
+  { do = "complete", text = "A butterfly starts as", n_predict = 8, reply = " an egg laid on a leaf. The egg hatches into a caterpillar, which eats and grows before it wraps itself in a hard case." },
+  { do = "complete", text = " When the butterfly comes out,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-092"
+steps = [
+  { do = "complete", text = "Paper is usually made from", n_predict = 8, reply = " wood that is chopped into small pieces and mixed with water. The pulp is spread thin, pressed flat and dried into large sheets." },
+  { do = "complete", text = " Before paper was invented, people", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-095"
+steps = [
+  { do = "complete", text = "A cactus can live in", n_predict = 8, reply = " the desert because it stores water in its thick stem. Its sharp spines protect it from hungry animals and shade it from the hot sun." },
+  { do = "complete", text = " Some cactus flowers open only", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p1-098"
+steps = [
+  { do = "complete", text = "A kite stays in the air", n_predict = 8, reply = " because the wind pushes against its tilted surface. The string holds the kite at the right angle, so the push lifts it." },
+  { do = "complete", text = " On a day with no wind at all,", expect = ["prompt_cache"] },
+]
+
+[[cases]]
+id = "p5-001"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three spices.</s>\n<|assistant|>\n", n_predict = 8, reply = "Cumin, paprika and cinnamon. Cumin is earthy, paprika adds colour and heat, and cinnamon suits sweet dishes." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three herbs.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-002"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three trees.</s>\n<|assistant|>\n", n_predict = 8, reply = "Oak, birch and pine. The oak lives for centuries, the birch has pale peeling bark, and the pine keeps its needles all winter." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three flowers.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-005"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three ball games.</s>\n<|assistant|>\n", n_predict = 8, reply = "Football, tennis and cricket. Football is played with the feet, tennis with a racket, and cricket with a flat bat and a hard ball." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three water sports.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-007"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three hand tools.</s>\n<|assistant|>\n", n_predict = 8, reply = "A hammer, a saw and a screwdriver. The hammer drives nails, the saw cuts wood, and the screwdriver turns screws." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three garden tools.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-009"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three metals.</s>\n<|assistant|>\n", n_predict = 8, reply = "Iron, copper and gold. Iron is used in steel, copper carries electricity well, and gold does not rust or lose its shine." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three fabrics.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-011"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three organs.</s>\n<|assistant|>\n", n_predict = 8, reply = "The heart, the lungs and the liver. The heart pumps blood, the lungs take in air, and the liver cleans the blood." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three bones.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-013"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three painters.</s>\n<|assistant|>\n", n_predict = 8, reply = "Monet, Rembrandt and Kahlo. Monet painted light on water, Rembrandt painted deep shadows, and Kahlo painted herself." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three sculptors.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-015"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three rooms.</s>\n<|assistant|>\n", n_predict = 8, reply = "The kitchen, the bedroom and the bathroom. The kitchen is for cooking, the bedroom for sleep, and the bathroom for baths." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three chairs.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-021"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three rivers.</s>\n<|assistant|>\n", n_predict = 8, reply = "The Nile, the Amazon and the Danube. The Nile flows through Egypt, the Amazon carries the most water, and the Danube crosses Europe." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three lakes.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-022"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three birds.</s>\n<|assistant|>\n", n_predict = 8, reply = "The robin, eagle and penguin. The robin sings in winter, the eagle hunts from above, and the penguin swims." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three owls.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-023"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three bridges.</s>\n<|assistant|>\n", n_predict = 8, reply = "The Golden Gate, Tower Bridge and the Rialto. The Golden Gate spans a strait, Tower Bridge lifts, and the Rialto crosses a canal." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three towers.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-024"
+steps = [
+  { do = "complete", text = "<|system|>\nYou are a concise assistant.</s>\n<|user|>\nName three inventions.</s>\n<|assistant|>\n", n_predict = 8, reply = "The wheel, the printing press and the telephone. The wheel made carts possible, the press spread books, and the telephone carried voices." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = "</s>\n<|user|>\nName three machines.</s>\n<|assistant|>\n", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-025"
+steps = [
+  { do = "complete", text = "The young baker opened her small shop at five every morning.", n_predict = 8, reply = " She lit the ovens first, then mixed the dough for the day's loaves while the street outside was still dark and very quiet." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One winter morning, she found a small boy asleep in the doorway, wrapped in an old grey coat.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-027"
+steps = [
+  { do = "complete", text = "The old clockmaker repaired every clock in the village.", n_predict = 8, reply = " His workshop was full of ticking, and he could tell which clock was running slow just by listening to the room for a minute." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One afternoon, a girl brought in a pocket watch that stopped at the same minute every single day.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-028"
+steps = [
+  { do = "complete", text = "The gardener had planted every tree on the hill behind the house.", n_predict = 8, reply = " She remembered the year each one went in, and she still watered the youngest ones by hand from a pair of old tin cans." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One summer night, a strong wind blew down the oldest oak, and it fell right across the path.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-030"
+steps = [
+  { do = "complete", text = "The librarian had worked in the same library for thirty years.", n_predict = 8, reply = " She knew where every book belonged, and she could find a missing title much faster than the new computer on the front desk in the hall." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One Monday morning, she found a book on the trolley that the library had never owned before.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-032"
+steps = [
+  { do = "complete", text = "The captain had sailed the small ship along the coast for years.", n_predict = 8, reply = " She knew every harbour light by its colour and rhythm, and she could steer through thick fog by the bells on the buoys." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One night, the radio crackled with a call from a fishing boat that was hours late for the harbour.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-033"
+steps = [
+  { do = "complete", text = "The young teacher arrived at the village school an hour early.", n_predict = 8, reply = " She opened the windows, swept the floor and wrote the day's lessons on the blackboard in her neat and careful handwriting." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One cold morning, she found that someone had already written a very long question on the board in large white chalk letters.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-035"
+steps = [
+  { do = "complete", text = "The pilot had flown the mail plane between the islands for years.", n_predict = 8, reply = " She knew where the winds were strongest over the sea and which landing strips turned to deep mud after heavy rain in the winter months." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One morning, a storm was coming, but a doctor on the farthest island urgently needed the medicine before dark.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-036"
+steps = [
+  { do = "complete", text = "The potter worked at her wheel from dawn until dusk.", n_predict = 8, reply = " Her hands knew exactly how much water the clay needed, and she could raise a tall vase from a lump of clay in minutes." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One evening, she opened the kiln and found that every pot had turned a deep blue she had never seen.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-040"
+steps = [
+  { do = "complete", text = "The mapmaker spent his life drawing the coast of one island.", n_predict = 8, reply = " He walked every bay and headland with a compass and a notebook, and he redrew the map each year as the sea changed the shore." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One spring, he found a small cove on the north side that was not on any of his old maps.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-041"
+steps = [
+  { do = "complete", text = "The singer performed in the same theatre every Saturday.", n_predict = 8, reply = " The audience knew her songs by heart, and many of them came every week and sat in the same seats near the front of the hall." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One Saturday, a man in the back row stood up during the last song and sang the harmony perfectly.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-043"
+steps = [
+  { do = "complete", text = "The carpenter built every chair from a single tree.", n_predict = 8, reply = " He chose the wood himself in the forest, let it dry for two full years, and cut each piece by hand with the same old tools." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One morning, an old woman came in and asked him to repair a chair that he was sure he had made long ago.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-044"
+steps = [
+  { do = "complete", text = "The ranger lived alone in a cabin at the edge of the pines.", n_predict = 8, reply = " Each morning she walked the trails, cleared fallen branches and counted the deer that came down at dawn to drink at the stream." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One day, she found a line of small footprints in the fresh snow leading away into the deep dark forest.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-045"
+steps = [
+  { do = "complete", text = "The translator spent her days turning old letters into English.", n_predict = 8, reply = " She worked slowly with a magnifying glass and three dictionaries, and she kept a long list of words she had never seen in any book before." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One afternoon, a letter arrived from a distant archive with a note asking her to translate it by the next Friday.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-047"
+steps = [
+  { do = "complete", text = "The astronomer climbed to the observatory every clear night.", n_predict = 8, reply = " She opened the dome, cooled the telescope, and wrote down the brightness of the same twelve stars in a large blue notebook." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One night, one of the twelve stars was far brighter than it had been on any night before.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-048"
+steps = [
+  { do = "complete", text = "The beekeeper kept twenty hives in her garden.", n_predict = 8, reply = " She talked to the bees as she worked, and she believed they were calmer when they knew what she was going to do next." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " One morning, she found that every bee from the oldest hive had moved into an empty wooden box standing nearby.", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-051"
+steps = [
+  { do = "complete", text = "Water boils at", n_predict = 8, reply = " one hundred degrees Celsius at sea level. On a high mountain the air pressure is lower, so water boils at a lower temperature." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " At the top of a mountain,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-053"
+steps = [
+  { do = "complete", text = "The moon circles the Earth", n_predict = 8, reply = " about once a month. As it moves, we see different amounts of its sunlit side, which is why it seems to change shape." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the whole sunlit side faces", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-054"
+steps = [
+  { do = "complete", text = "Honey bees make honey", n_predict = 8, reply = " from the nectar they collect from flowers. They carry it back to the hive, where they dry it by fanning it with their wings." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " A single bee in its life makes", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-055"
+steps = [
+  { do = "complete", text = "A modern piano has", n_predict = 8, reply = " eighty-eight keys, fifty-two white and thirty-six black. Each key moves a small hammer that strikes the strings." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The lowest note on a piano is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-060"
+steps = [
+  { do = "complete", text = "The largest hot desert is", n_predict = 8, reply = " the Sahara, which stretches across most of North Africa. It is about as large as the whole of the United States of America." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " At night in the desert, the", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-063"
+steps = [
+  { do = "complete", text = "A chess game starts with", n_predict = 8, reply = " sixteen pieces on each side: eight pawns, two rooks, two knights, two bishops, a queen and a king." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The only piece that can jump is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-064"
+steps = [
+  { do = "complete", text = "Every snowflake has six", n_predict = 8, reply = " sides because of the way water molecules join together when they freeze. The exact pattern depends on the temperature and the moisture in the air." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The largest snowflakes ever seen", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-066"
+steps = [
+  { do = "complete", text = "The blue whale is", n_predict = 8, reply = " the largest animal that has ever lived. It can grow to about thirty metres long, and its heart is as heavy as a small car." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Even so, it eats", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-067"
+steps = [
+  { do = "complete", text = "Sea water is salty because", n_predict = 8, reply = " rivers carry tiny amounts of salt from rocks into the sea. When the water evaporates in the sun, the salt stays behind and builds up." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " If all the salt were removed,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-068"
+steps = [
+  { do = "complete", text = "Bamboo grows very fast", n_predict = 8, reply = " and some kinds can grow almost a metre in a single day. It is also strong enough to be used for building houses and bridges in many countries." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Giant pandas eat bamboo for", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-070"
+steps = [
+  { do = "complete", text = "A camel can go weeks", n_predict = 8, reply = " without water in the desert. It stores fat in its hump, which it can use for energy when there is very little food to be found." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When a camel finds water,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-072"
+steps = [
+  { do = "complete", text = "An owl can turn its", n_predict = 8, reply = " head almost all the way round, because it cannot move its eyes. Its hearing is so sharp that it can hunt in the dark." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The feathers on its wings", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-079"
+steps = [
+  { do = "complete", text = "Sound travels through air at", n_predict = 8, reply = " about three hundred and forty metres every second. It moves faster through water and faster still through solid materials like steel or even stone." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " In space there is no sound,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-080"
+steps = [
+  { do = "complete", text = "Tea is made from the", n_predict = 8, reply = " leaves of a plant that grows on hillsides in warm, wet places. The leaves are picked by hand, dried and rolled." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Green tea and black tea come", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-081"
+steps = [
+  { do = "complete", text = "An eagle can see", n_predict = 8, reply = " a rabbit from more than a kilometre away. Its eyes are much sharper than ours, and it dives at great speed to catch its prey." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " Eagles build their nests high", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-084"
+steps = [
+  { do = "complete", text = "Rain forms when water", n_predict = 8, reply = " vapour in a cloud cools and turns into tiny droplets. The droplets join together until they are too heavy and fall." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " When the air near the ground is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-085"
+steps = [
+  { do = "complete", text = "Silk is made by", n_predict = 8, reply = " small caterpillars called silkworms, which spin cocoons of fine thread. Each cocoon unwinds into one long thread." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To make enough silk for one dress,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-086"
+steps = [
+  { do = "complete", text = "A year on Earth lasts", n_predict = 8, reply = " about three hundred and sixty-five and a quarter days. That extra quarter is why February has an extra day every fourth year." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " A year with that extra day is", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-088"
+steps = [
+  { do = "complete", text = "Iron rusts when it", n_predict = 8, reply = " is left in damp air for a long time. The iron reacts with water and oxygen and turns into a flaky red-brown material." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " To stop iron from rusting,", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-089"
+steps = [
+  { do = "complete", text = "A coral reef is", n_predict = 8, reply = " built by tiny animals that make hard skeletons of limestone. Over thousands of years these skeletons pile up into huge reefs." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " The largest coral reef in the world", expect = ["restore"] },
+]
+
+[[cases]]
+id = "p5-090"
+steps = [
+  { do = "complete", text = "Wind is moving air", n_predict = 8, reply = " that blows from places where the pressure is high to places where it is low. The sun heats the ground unevenly, which starts the air moving." },
+  { do = "save" },
+  { do = "restart" },
+  { do = "restore" },
+  { do = "complete", text = " On a sunny day near the sea,", expect = ["restore"] },
+]
