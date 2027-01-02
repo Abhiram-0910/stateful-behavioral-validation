@@ -1,0 +1,21 @@
+$ python3 scripts/audit_round2.py ~/NewProjects/sbv-main/runs/t8-round2
+audit t8-round2: git_head 6a1bdd8202b7460ac904a147a7f05320dd87e0d1
+#10 [default] fixed: 48 records, 192 completions, 0 findings
+#10 [default] buggy: 24 records, 96 completions, 0 findings
+#10 [bos-prompts] fixed: 48 records, 192 completions, 0 findings
+#10 [bos-prompts] buggy: 24 records, 96 completions, 0 findings
+#5 [default] fixed: 48 records, 144 completions, 0 findings
+#5 [default] buggy: 24 records, 72 completions, 0 findings
+#3 [default] fixed: 48 records, 144 completions, 0 findings
+#3 [default] buggy: 24 records, 72 completions, 0 findings
+#6 [default] fixed: 48 records, 240 completions, 0 findings
+#6 [default] buggy: 24 records, 120 completions, 0 findings
+#1 [tinyllama] fixed: skipped, not run
+#1 [tinyllama] buggy: skipped, not run
+#1 [gemma3] fixed: 48 records, 144 completions, 0 findings
+#1 [gemma3] buggy: 24 records, 72 completions, 0 findings
+#9 [attempt1-scale1] fixed: 48 records, 384 completions, 0 findings
+#9 [attempt1-scale1] buggy: 24 records, 192 completions, 0 findings
+#9 [attempt2-scale64] fixed: 48 records, 384 completions, 0 findings
+#9 [attempt2-scale64] buggy: 24 records, 192 completions, 0 findings
+CLEAN: 0 findings

@@ -164,3 +164,42 @@ fixed side's held-out rate test. Both sides use the same `k` and threshold (`0.0
 | #9 | attempt2-scale64 | `b_vs_c` (CTRL) | 1 | 2 | 0.005 | no | 0.118762 | no |
 
 D8 regression count (pre-registered rule, docs/tasks/T8-regression-evaluation.md, Round 2): 6 regressions meet it: #10 (both variants), #5, #3, #6 (both bug arms), #1 (Gemma 3), #9 (attempt 2 only: synthetic LoRA at scale 64 with ignore-eos; attempt 1 not detected, as in T6), over 5 kinds of state (parallel slots, slot save/restore, context shift, KV-cache reuse across turns, prompt / prefix cache). Not counted: #14 (withdrawn before any run), #13 (pending its own batch), #1 TinyLlama (never reproduced). Negative controls pass (T4 round 4; T8 pooled 5/360, upper 2.90%). Full D8 also needs the fault and repeat controls, which have not run yet.
+
+## Round 2, candidate #13 (paper run, Abhiram's laptop, 2027-01-02)
+
+Same pre-registered rule as the batch above, which already included #13 (2026-12-30). It ran as its
+own batch because its runner support was merged later. Command, from a clean worktree at `git_head`:
+`uv run bash scripts/run_regressions.sh --round2 runs/t8-round2-c13 13`. Summary:
+[`results/t8-round2-c13-summary.txt`](results/t8-round2-c13-summary.txt), with the home directory
+written as `~/`.
+
+- **Wall time:** 2:30, exit 0. **Repro entries:** 2, both `ok`.
+- **git_head:** `b20def60ed362111ea5f9efbd00b7cf2c96fe475`. The manifest records a clean tree at the
+  start and at the end (`sbv_git_dirty` false).
+- **Evidence audit:** CLEAN for this batch
+  ([`results/t8-round2-c13-audit.txt`](results/t8-round2-c13-audit.txt)) and for the batch above
+  ([`results/t8-round2-audit.txt`](results/t8-round2-audit.txt)): no non-finite value, no missing
+  index list, and every model and LoRA hash as declared.
+- **Earlier start that produced nothing:** the same command without `uv run` stopped at once, because
+  the system Python has no `sbv` package. No engine started and no file was written, so this is the
+  only #13 round-2 run.
+
+| Candidate | Variant | Arm | Buggy divergent | Buggy p | k | Threshold | SIGNIFICANT | Fixed p | SIGNIFICANT |
+|---|---|---|---|---|---|---|---|---|---|
+| #13 | attempt2 | `step2_vs_state_free_scale0` (BUG) | 24/24 | 3.10101e-14 | 2 | 0.005 | yes | 1 | no |
+| #13 | attempt2 | `control_scale0_vs_state_free_scale0` (CTRL) | 0/24 | 1 | 2 | 0.005 | no | 1 | no |
+
+On the fixed commit, 0 of 24 held-out pairs were outside a band in each arm.
+
+**#13 meets the D8 regression rule.** Its state is the slot prompt cache across a LoRA scale change.
+
+**Pooled D24 over every candidate's fixed held-out half**, as the rule defines it (15 calibrations
+above and these 2): `pooled 5/408 (1.23%, 95% upper 2.5593%) target <= 5% PASS`. The `MISS` in the #13
+summary comes from its sample size: 0/24 and 0/48 cannot reach an upper bound of 5%, as the rule
+notes. The `Round 4 MISS` line that `--heldout` also prints applies round 4's per-run gate, which is
+not part of the T8 rule.
+
+**Final D8 regression count: 7.** #10, #5, #3, #6, #1 (Gemma 3), #9 (attempt 2) and #13, over the same
+5 kinds of state (#13 is counted under prompt cache). This replaces the count of 6 above, where #13
+was pending. **D8 in full is still not met**, because injected faults were missed
+([`results/controls.md`](results/controls.md)).

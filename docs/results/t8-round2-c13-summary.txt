@@ -1,0 +1,9 @@
+=== T8 Round 2 summary -> ~/NewProjects/sbv-main/runs/t8-round2-c13 ===
+Repro entries: 2 | totals: {'ok': 2}
+
+Per-candidate / variant / arm:
+  #13 [attempt2] control_scale0_vs_state_free_scale0 (CTRL) | buggy[exit=0] div=0/24 CONSISTENT=24 missing_evidence=0 p=1 k=2 thresh=0.005 SIGNIFICANT=no | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS missing_evidence=0 p=1 k=2 thresh=0.005 SIGNIFICANT=no
+  #13 [attempt2] step2_vs_state_free_scale0 (BUG) | buggy[exit=0] div=24/24 ANOMALOUS=24 missing_evidence=0 p=3.10101e-14 k=2 thresh=0.005 SIGNIFICANT=yes | fixed heldout: 0/24 (0.00%, 95% upper 11.7346%) target <= 5% MISS missing_evidence=0 p=1 k=2 thresh=0.005 SIGNIFICANT=no
+
+Pooled D24 (exit=0): pooled 0/48 (0.00%, 95% upper 6.0503%) target <= 5% MISS
+Held-out log: ~/NewProjects/sbv-main/runs/t8-round2-c13/verdicts/heldout.log

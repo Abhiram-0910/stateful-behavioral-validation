@@ -34,7 +34,18 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _MODELS_TSV = _REPO_ROOT / "scripts" / "models.tsv"
 _ENGINES_DIR = _REPO_ROOT / "engines"
 _BACKEND = "cpu"
-_NON_REPLAY_COMPARISONS = {9: ("lora_effect_scale0_vs_active",)}
+_NON_REPLAY_COMPARISONS = {
+    9: ("lora_effect_scale0_vs_active",),
+    13: ("lora_effect_scale0_vs_scale1",),
+}
+# Replay comparisons a record holds that are not planned arms; listed only for these candidates.
+_UNPLANNED_COMPARISONS = {
+    13: (
+        "control_step4_vs_state_free_scale1",
+        "step3_vs_state_free_scale1",
+        "step5b_vs_state_free_scale1",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -790,6 +801,187 @@ def _extract_c9(rec: Mapping[str, Any]) -> list[ArmData]:
     return arms
 
 
+_C13_COMPARISONS = frozenset(
+    {
+        "control_scale0_vs_state_free_scale0",
+        *_NON_REPLAY_COMPARISONS[13],
+        *_UNPLANNED_COMPARISONS[13],
+    }
+)
+
+
+def _c13_lora_scale(body: object, what: str) -> float:
+    """The scale one recorded POST /lora-adapters body sets on adapter 0."""
+    if not isinstance(body, list) or len(body) != 1:
+        raise ValueError(f"{what}: expected one LoRA adapter entry")
+    adapter = _require_mapping(body[0], f"{what}.body[0]")
+    raw_scale = adapter.get("scale")
+    if adapter.get("id") != 0 or not isinstance(raw_scale, (int, float)):
+        raise ValueError(f"{what}: expected adapter id 0 with a numeric scale")
+    if isinstance(raw_scale, bool):
+        raise ValueError(f"{what}: expected adapter id 0 with a numeric scale")
+    return float(raw_scale)
+
+
+def _c13_completions(
+    rec: Mapping[str, Any],
+    trace_key: str,
+    pattern: Sequence[tuple[bool, float]],
+    prompt_tokens: list[int],
+) -> list[dict[str, Any]]:
+    """The first len(pattern) /completion bodies of one recorded request trace, checked.
+
+    pattern[i] is (cache_prompt, LoRA scale last set by /lora-adapters) for completion i, as
+    attempt 2 sends them. A trace that differs raises: the record is not the declared arm.
+    """
+    what = f"c13.requests.{trace_key}"
+    trace = _require_mapping(rec.get("requests"), "c13.requests").get(trace_key)
+    if not isinstance(trace, list):
+        raise ValueError(f"missing request trace list {what}")
+    scale: float | None = None
+    bodies: list[dict[str, Any]] = []
+    for pos, raw in enumerate(trace):
+        if len(bodies) == len(pattern):
+            break
+        entry = _require_mapping(raw, f"{what}[{pos}]")
+        path = entry.get("path")
+        body = entry.get("body")
+        if path == "/lora-adapters":
+            scale = _c13_lora_scale(body, f"{what}[{pos}]")
+            continue
+        if path != "/completion":
+            raise ValueError(f"{what}[{pos}]: unexpected request path {path!r}")
+        req = _require_mapping(body, f"{what}[{pos}].body")
+        want_cache, want_scale = pattern[len(bodies)]
+        if req.get("cache_prompt") is not want_cache or scale != want_scale or "lora" in req:
+            raise ValueError(
+                f"{what}[{pos}]: expected cache_prompt={want_cache} at LoRA scale {want_scale} "
+                f"with no per-request lora, got cache_prompt={req.get('cache_prompt')!r} "
+                f"at scale {scale!r}"
+            )
+        if req.get("prompt") != prompt_tokens:
+            raise ValueError(f"{what}[{pos}]: prompt is not the record's prompt_token_ids")
+        bodies.append(dict(req))
+    if len(bodies) != len(pattern):
+        raise ValueError(f"{what}: expected at least {len(pattern)} /completion requests")
+    return bodies
+
+
+_C13_INDEX_LISTS = ("null_indexes", "ambiguous_indexes", "non_finite_indexes")
+
+
+def _c13_absent_index_lists(comp_obj: object) -> tuple[str, ...]:
+    """Index lists absent or null on a raw #13 completion; an empty list is valid evidence.
+
+    Checked on the raw object because SideData turns an absent non_finite_indexes into ().
+    """
+    comp = comp_obj if isinstance(comp_obj, Mapping) else {}
+    return tuple(name for name in _C13_INDEX_LISTS if comp.get(name) is None)
+
+
+def _extract_c13(rec: Mapping[str, Any]) -> list[ArmData]:
+    """#13 attempt 2 (--prompts): bug arm step 2 and the scale-0 healthy control, k = 2."""
+    if rec.get("attempt") != 2:
+        raise ValueError("c13: only attempt-2 --prompts records are supported")
+    tok_req = _require_mapping(rec.get("tokenize_request"), "c13.tokenize_request")
+    if tok_req.get("add_special") is not True:
+        raise ValueError("c13: tokenize_request.add_special must be true")
+    comparisons = _require_mapping(rec.get("comparisons"), "c13.comparisons")
+    if set(comparisons) != _C13_COMPARISONS:
+        raise ValueError(f"c13: unexpected comparisons {sorted(comparisons)}")
+    prompt_tokens = _require_int_list(rec.get("prompt_token_ids"), "c13.prompt_token_ids")
+    inelig = _ineligible_list(rec)
+    seq = _require_mapping(rec.get("margin_sequence"), "c13.margin_sequence")
+    state_free = _require_mapping(rec.get("state_free"), "c13.state_free")
+
+    # Step 1a (scale 0, no cache), 1b (scale 1, no cache), then step 2 (scale 0, cache).
+    seq_bodies = _c13_completions(
+        rec, "margin_sequence", ((False, 0.0), (False, 1.0), (True, 0.0)), prompt_tokens
+    )
+    sf_body = _c13_completions(rec, "state_free_scale0", ((False, 0.0),), prompt_tokens)[0]
+    ctrl_bodies = _c13_completions(
+        rec, "control_scale0", ((False, 0.0), (True, 0.0)), prompt_tokens
+    )
+    step2_req, _ = _clean_request(seq_bodies[2], what="c13.requests.margin_sequence[step 2]")
+    sf_req, _ = _clean_request(sf_body, what="c13.requests.state_free_scale0")
+    ctrl_req, _ = _clean_request(ctrl_bodies[1], what="c13.requests.control_scale0[cached]")
+
+    # Only an argv template (port 0, "<slot_dir>") is recorded, so no side claims a real argv.
+    replay = _side_from_completion(
+        state_free.get("scale0"),
+        SideContext("state_free_scale0", sf_req, prompt_tokens, [], inelig),
+    )
+    step2 = _side_from_completion(
+        seq.get("2_scale0_cache"),
+        SideContext("step2_scale0_cache", step2_req, prompt_tokens, [], inelig),
+    )
+    control = _side_from_completion(
+        rec.get("control_scale0"),
+        SideContext("control_scale0", ctrl_req, prompt_tokens, [], inelig),
+    )
+    n_pred = int(sf_req["n_predict"])
+    server = _base_server_settings(
+        parallel=1, cache_ram=0, cache_prompt=True, ctx_size=2048, batch_size=1024
+    )
+    lora_sha = _require_str(rec, "lora_sha256", "c13")
+    notes = (
+        "LoRA scale changes (POST /lora-adapters before each step) cannot be expressed in the "
+        "step list; the source record's request trace holds them",
+        "per-request cache_prompt (false on the earlier steps, true on the compared turn) "
+        "cannot be expressed in the step list",
+        "every step re-sends the same prompt token ids, not the conversation so far",
+        f"server flags --lora (sha256 {lora_sha}), --n-predict 64, --temp 0.0 and --seed 42 "
+        "are outside ServerSettings; server_args are empty because only an argv template "
+        "is recorded",
+    )
+
+    def _step(text: str, body: Mapping[str, Any]) -> dict[str, Any]:
+        return {"do": "complete", "text": text, "n_predict": _require_int(body, "n_predict", text)}
+
+    sf_gaps = _c13_absent_index_lists(state_free.get("scale0"))
+    arms: list[ArmData] = []
+    for arm_name, steps, stateful, st_gaps in (
+        (
+            "step2_vs_state_free_scale0",
+            (
+                _step("1a_scale0_nocache", seq_bodies[0]),
+                _step("1b_scale1_nocache", seq_bodies[1]),
+                _step("2_scale0_cache", seq_bodies[2]),
+            ),
+            step2,
+            _c13_absent_index_lists(seq.get("2_scale0_cache")),
+        ),
+        (
+            "control_scale0_vs_state_free_scale0",
+            (
+                _step("control_scale0_nocache", ctrl_bodies[0]),
+                _step("control_scale0_cache", ctrl_bodies[1]),
+            ),
+            control,
+            _c13_absent_index_lists(rec.get("control_scale0")),
+        ),
+    ):
+        seed, n_probs, missing = _arm_evidence(stateful, replay)
+        gaps = set(st_gaps) | set(sf_gaps)
+        missing += tuple(name for name in _C13_INDEX_LISTS if name in gaps)
+        arms.append(
+            ArmData(
+                arm=arm_name,
+                server=server,
+                steps_toml=steps,
+                turn_index=len(steps) - 1,
+                n_predict=n_pred,
+                normalizations=notes,
+                stateful=stateful,
+                replay=replay,
+                seed=seed,
+                n_probs=n_probs,
+                missing_evidence=missing,
+            )
+        )
+    return arms
+
+
 def _ineligible_list(rec: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     raw = rec.get("ineligible_sides")
     if raw is None:
@@ -806,6 +998,7 @@ _EXTRACTORS = {
     6: _extract_c6,
     1: _extract_c1,
     9: _extract_c9,
+    13: _extract_c13,
 }
 
 
@@ -1085,6 +1278,13 @@ def _append_pair_records(
     return st_err, rp_err
 
 
+def _unplanned_meta(candidate: int) -> dict[str, list[str]]:
+    """The skipped_unplanned_comparisons key, only for candidates that have one."""
+    if candidate not in _UNPLANNED_COMPARISONS:
+        return {}
+    return {"skipped_unplanned_comparisons": list(_UNPLANNED_COMPARISONS[candidate])}
+
+
 def _missing_arm_meta(
     first: InputUnit,
     arm_name: str,
@@ -1113,6 +1313,7 @@ def _missing_arm_meta(
         "missing_evidence_pairs": missing_details,
         "normalizations": norm_set,
         "skipped_non_replay_comparisons": list(_NON_REPLAY_COMPARISONS.get(first.candidate, ())),
+        **_unplanned_meta(first.candidate),
         "source_path": _repo_rel(first.record_path.parent),
     }
 
@@ -1281,6 +1482,7 @@ def _write_arm_runstore(
         "missing_evidence_pairs": missing_details,
         "normalizations": norm_set,
         "skipped_non_replay_comparisons": list(_NON_REPLAY_COMPARISONS.get(first.candidate, ())),
+        **_unplanned_meta(first.candidate),
         "source_path": _repo_rel(first.record_path.parent),
     }
 

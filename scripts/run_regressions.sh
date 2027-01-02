@@ -8,13 +8,17 @@
 set -euo pipefail
 
 readonly DEFAULT_CANDIDATES=(10 5 3 6 1 9)
+# T8 round 2 only (attempt 2 with --prompts); plain T6 mode rejects them.
+readonly ROUND2_ONLY_CANDIDATES=(13)
+# LoRA model (name, quant) for the next run_row calls; empty for every other candidate.
+ROW_LORA=()
 
 usage() {
   cat >&2 <<EOF
 usage:
   $0 <out-dir> [candidate ...]
   $0 --round2 <out-dir> [candidate ...]
-valid candidates: ${DEFAULT_CANDIDATES[*]}
+valid candidates: ${DEFAULT_CANDIDATES[*]} (with --round2 also: ${ROUND2_ONLY_CANDIDATES[*]})
 EOF
 }
 
@@ -51,11 +55,19 @@ readonly RUNS_PER_ROW
 
 if [[ $# -eq 0 ]]; then
   REQUESTED_CANDIDATES=("${DEFAULT_CANDIDATES[@]}")
+  if [[ "$ROUND2_MODE" -eq 1 ]]; then
+    REQUESTED_CANDIDATES+=("${ROUND2_ONLY_CANDIDATES[@]}")
+  fi
 else
   REQUESTED_CANDIDATES=()
   for cand in "$@"; do
     case "$cand" in
       10|5|3|6|1|9) REQUESTED_CANDIDATES+=("$cand") ;;
+      13)
+        [[ "$ROUND2_MODE" -eq 1 ]] ||
+          die_usage "candidate 13 runs only with --round2 (T8 round 2, attempt 2 with --prompts); T6 mode has ${DEFAULT_CANDIDATES[*]}"
+        REQUESTED_CANDIDATES+=("$cand")
+        ;;
       *) die_usage "unknown candidate ID '$cand'" ;;
     esac
   done
@@ -262,6 +274,24 @@ run_row() {
     return 0
   fi
 
+  local lora_name="" lora_quant="" lora_file="" lora_rel=""
+  local lora_download_cmd="" lora_download_exit=0
+  if [[ ${#ROW_LORA[@]} -gt 0 ]]; then
+    lora_name="${ROW_LORA[0]}"
+    lora_quant="${ROW_LORA[1]}"
+    lora_file="$(lookup_model_file "$lora_name" "$lora_quant" || true)"
+    if [[ -z "$lora_file" ]]; then
+      status="skipped_missing_model_row"
+      exit_code=1
+      err_msg="LoRA model '${lora_name}' '${lora_quant}' is missing from scripts/models.tsv"
+      echo "error: candidate #${candidate} (${variant}, ${side}): ${err_msg}; skipping this row and continuing" >&2
+      record_skipped_entry "$candidate" "$variant" "$side" "$commit" "$model_name" "$model_quant" \
+        "$status" "$exit_code" "$err_msg" "$out_base"
+      return 0
+    fi
+    lora_rel="models/${lora_file}"
+  fi
+
   local model_rel="models/${model_file}"
   if [[ ! -f "$ROOT/$model_rel" ]]; then
     download_cmd="${ROOT}/scripts/download_models.sh ${model_name} ${model_quant}"
@@ -270,6 +300,16 @@ run_row() {
       status="failed"
       exit_code="$download_exit"
       err_msg="download_models.sh failed for ${model_name} ${model_quant} (exit ${download_exit})"
+    fi
+  fi
+
+  if [[ "$status" == "ok" && -n "$lora_rel" && ! -f "$ROOT/$lora_rel" ]]; then
+    lora_download_cmd="${ROOT}/scripts/download_models.sh ${lora_name} ${lora_quant}"
+    "$ROOT/scripts/download_models.sh" "$lora_name" "$lora_quant" || lora_download_exit=$?
+    if [[ "$lora_download_exit" -ne 0 ]]; then
+      status="failed"
+      exit_code="$lora_download_exit"
+      err_msg="download_models.sh failed for ${lora_name} ${lora_quant} (exit ${lora_download_exit})"
     fi
   fi
 
@@ -291,6 +331,9 @@ run_row() {
     --runs "$RUNS_PER_ROW"
     "${extra_args[@]}"
   )
+  if [[ -n "$lora_rel" ]]; then
+    cmd_argv+=(--lora "$lora_rel")
+  fi
 
   if [[ "$status" == "ok" ]]; then
     echo "==> Running candidate #${candidate} [${variant}] (${side}: ${sha12}) ..."
@@ -310,7 +353,8 @@ run_row() {
   entry_json="$(python3 - "$candidate" "$variant" "$side" "$commit" "$model_name" "$model_quant" \
     "$model_file" "$build_cmd" "$build_exit" "$download_cmd" "$download_exit" "$argv_json" \
     "$status" "$exit_code" "$err_msg" "$started_at" "$ended_at" "$out_base" "$out_dir_sub" \
-    "$stem" "$RUNS_PER_ROW" "$ROUND2_MODE" <<'PY'
+    "$stem" "$RUNS_PER_ROW" "$ROUND2_MODE" "$lora_name" "$lora_quant" "$lora_file" \
+    "$lora_download_cmd" "$lora_download_exit" <<'PY'
 import json
 import shlex
 import sys
@@ -320,7 +364,7 @@ from pathlib import Path
     candidate, variant, side, commit, model_name, model_quant, model_file,
     build_cmd, build_exit_s, dl_cmd, dl_exit_s, argv_json, status,
     exit_code_s, err_msg, started_at, ended_at, out_base, out_dir_sub,
-    stem, runs_s, round2_s,
+    stem, runs_s, round2_s, lora_name, lora_quant, lora_file, lora_dl_cmd, lora_dl_exit_s,
 ) = sys.argv[1:]
 
 is_round2 = round2_s == "1"
@@ -358,6 +402,12 @@ entry = {
     "output_files": output_files,
     "runs": int(runs_s),
 }
+if lora_name:
+    entry["lora_name"] = lora_name
+    entry["lora_quant"] = lora_quant
+    entry["lora_file"] = lora_file
+    entry["lora_download_command"] = lora_dl_cmd or None
+    entry["lora_download_exit_code"] = int(lora_dl_exit_s) if lora_dl_cmd else None
 print(json.dumps(entry))
 PY
 )"
@@ -423,6 +473,14 @@ run_candidate() {
         local fixed="52975342ff6b85127ff31930d39e36725fd08809"
         run_round2_variant 9 "attempt1-scale1" "$buggy" "$fixed" "tinyllama-1.1b-chat" "Q4_K_M" "regressions/9/calib_prompts.jsonl"
         run_round2_variant 9 "attempt2-scale64" "$buggy" "$fixed" "tinyllama-1.1b-chat" "Q4_K_M" "regressions/9/calib_prompts.jsonl" --lora-scale 64.0 --ignore-eos
+        ;;
+      13)
+        # Commits from docs/regressions-new.md (#13 attempt 2): bad 5a4afd80779b, fix 58a4a6b49ccc.
+        local buggy="5a4afd80779ba51166b59986e61a0bfbb9e1a4c6"
+        local fixed="58a4a6b49ccc5a8915da562e8f384760c817d8d9"
+        ROW_LORA=("stories15m-moe-lora-shakespeare" "F16")
+        run_round2_variant 13 "attempt2" "$buggy" "$fixed" "stories15m-moe" "F16" "regressions/13/calib_prompts.jsonl" --attempt 2
+        ROW_LORA=()
         ;;
       *)
         die_usage "unknown candidate ID '$cand'"
@@ -508,6 +566,7 @@ BUG_ARMS: dict[tuple[str, str], set[str]] = {
     ("1", "gemma3"): {"a_vs_c"},
     ("9", "attempt1-scale1"): {"a_vs_c"},
     ("9", "attempt2-scale64"): {"a_vs_c"},
+    ("13", "attempt2"): {"step2_vs_state_free_scale0"},
 }
 
 EXPECTED_VARIANT_ARMS: dict[tuple[str, str], tuple[str, ...]] = {
@@ -519,6 +578,7 @@ EXPECTED_VARIANT_ARMS: dict[tuple[str, str], tuple[str, ...]] = {
     ("1", "gemma3"): ("a_vs_c", "b_vs_c"),
     ("9", "attempt1-scale1"): ("a_vs_c", "b_vs_c"),
     ("9", "attempt2-scale64"): ("a_vs_c", "b_vs_c"),
+    ("13", "attempt2"): ("step2_vs_state_free_scale0", "control_scale0_vs_state_free_scale0"),
 }
 
 

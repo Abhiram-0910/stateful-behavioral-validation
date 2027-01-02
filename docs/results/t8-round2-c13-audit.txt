@@ -1,0 +1,5 @@
+$ python3 scripts/audit_round2.py runs/t8-round2-c13
+audit t8-round2-c13: git_head b20def60ed362111ea5f9efbd00b7cf2c96fe475
+#13 [attempt2] fixed: 48 records, 480 completions, 0 findings
+#13 [attempt2] buggy: 24 records, 240 completions, 0 findings
+CLEAN: 0 findings

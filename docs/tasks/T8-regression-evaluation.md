@@ -99,5 +99,17 @@ Pre-registered on 2026-12-19, before any round-2 data exists. Written by the lea
   ids, byte strings, log-probs or `stop_type`, so `sbv.client.parse_completion` cannot read its
   replies. A translation layer would need interned ids and derived fields that sbv cannot check.
   #14 is reported only as reproduced under the T6 rule and is not counted for D8.
+- **Evidence audit (added 2027-01-02, before any #13 round-2 run).** A review of PR #15 showed that
+  the round-2 summary does not print a non-finite value on the fixed side, and that the runner does
+  not check the hash of a model file that is already on disk. No rule and no scoring code changes.
+  `scripts/audit_round2.py OUT_DIR` lists every missing index list, every non-finite value and every
+  hash mismatch in the raw records. It runs on the #13 batch and, unchanged, on the finished batch of
+  the other six. Before the #13 run, `scripts/download_models.sh` checks both model files.
+  - A non-finite value on a held-out fixed pair, in a position the verdict uses (the shared prefix or
+    the first divergence, `docs/tasks/T4-verdicts.md`), makes that fixed arm ANOMALOUS, as the rule
+    above already says. The candidate then does not count.
+  - A non-finite value after the first divergence is outside the comparison. It is reported and
+    decides nothing.
+  - A record with a wrong model or LoRA hash is invalid, and its batch is run again.
 - **No changes after data.** No prompt, flag, arm or rule changes once any round-2 run has
   started.
