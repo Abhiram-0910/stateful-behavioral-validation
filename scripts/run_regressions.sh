@@ -79,7 +79,9 @@ utc_now() {
 
 git_dirty_json() {
   local checkout="$1"
-  PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" python3 - "$checkout" <<'PY'
+  # sbv is importable only in the project environment, so run through uv as the verdict step
+  # does; uv's own messages go to stderr and stdout stays the one JSON value callers capture.
+  (cd "$ROOT" && PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" uv run python - "$checkout") <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -295,8 +297,8 @@ run_row() {
   local model_rel="models/${model_file}"
   if [[ ! -f "$ROOT/$model_rel" ]]; then
     download_cmd="${ROOT}/scripts/download_models.sh ${model_name} ${model_quant}"
-    if ! "$ROOT/scripts/download_models.sh" "$model_name" "$model_quant"; then
-      download_exit=$?
+    "$ROOT/scripts/download_models.sh" "$model_name" "$model_quant" || download_exit=$?
+    if [[ "$download_exit" -ne 0 ]]; then
       status="failed"
       exit_code="$download_exit"
       err_msg="download_models.sh failed for ${model_name} ${model_quant} (exit ${download_exit})"
@@ -315,8 +317,8 @@ run_row() {
 
   if [[ "$status" == "ok" && ! -x "$ROOT/$server_bin" ]]; then
     build_cmd="${ROOT}/scripts/build_at_commit.sh ${commit} cpu"
-    if ! "$ROOT/scripts/build_at_commit.sh" "$commit" cpu; then
-      build_exit=$?
+    "$ROOT/scripts/build_at_commit.sh" "$commit" cpu || build_exit=$?
+    if [[ "$build_exit" -ne 0 ]]; then
       status="failed"
       exit_code="$build_exit"
       err_msg="build_at_commit.sh failed for ${commit} cpu (exit ${build_exit})"
@@ -337,8 +339,8 @@ run_row() {
 
   if [[ "$status" == "ok" ]]; then
     echo "==> Running candidate #${candidate} [${variant}] (${side}: ${sha12}) ..."
-    if ! (cd "$ROOT" && "${cmd_argv[@]}"); then
-      exit_code=$?
+    (cd "$ROOT" && "${cmd_argv[@]}") || exit_code=$?
+    if [[ "$exit_code" -ne 0 ]]; then
       status="failed"
       err_msg="repro command exited with status ${exit_code}"
       echo "error: candidate #${candidate} (${variant}, ${side}) failed with exit ${exit_code}" >&2

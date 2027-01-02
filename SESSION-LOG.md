@@ -2,6 +2,22 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — Runner: git check through uv, real exit codes — *Claude Code (Opus 5.5)*
+
+**Done**
+- `scripts/run_regressions.sh`, `git_dirty_json`: ran bare `python3` and imported `sbv`, so
+  `--round2` crashed outside the venv ("No package metadata was found for sbv"). It now runs
+  `uv run python` from `$ROOT`, as `run_round2_postprocess` does; stdout is still one JSON value.
+- `run_row`: `$?` after `if ! cmd; then` is always 0, so a failed model download, build or repro
+  was recorded with exit code 0. Each now uses `cmd || var=$?`, as the LoRA download already
+  did, so `exit_code`, the error message and `download_exit_code` / `build_exit_code` carry the
+  real code; the row is marked failed and the runner goes on to the next row.
+- New `tests/unit/test_runner_python_and_exit_codes.py` (stubbed uv, build and download; no
+  engine, no model): round 2 with a `python3` that cannot import `sbv` writes all three
+  `sbv_git_dirty` fields; download (exit 7), build (exit 5) and repro (exit 9) failures are
+  recorded and later rows still run. All four failed before their fix and pass after it.
+- No command, flag, prompt or scoring changed.
+
 ## 2027-01-02 — T5 parts B and C merged — *Claude (lead), Claude Code, Shiva*
 
 **Done**
