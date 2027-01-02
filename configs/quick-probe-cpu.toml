@@ -1,5 +1,5 @@
-# Quick suite (T5 part B, D7), candidate side: the 48 held-out cases per pattern of
-# quick-ref-cpu.toml, copied unchanged. Everything above the cases is the same as well.
+# Quick suite (T5 part B, D7), candidate side: 48 cases per pattern, none of them in
+# quick-ref-cpu.toml, which explains the texts and ids. The settings are the same in both files.
 # scripts/quick_suite.sh copies this file and writes the candidate commit into [engine].
 
 [run]

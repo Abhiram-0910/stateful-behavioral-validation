@@ -51,20 +51,29 @@ def _turns(case: Case) -> list[Complete]:
 # The configs
 
 
-def test_reference_has_48_fitting_and_48_held_out_texts_per_pattern() -> None:
-    halves = Counter((_pattern(case), is_fitting_prompt(case.id)) for case in REF.cases)
-    assert halves == {(pattern, half): 48 for pattern in STEPS for half in (True, False)}
-    for pattern in STEPS:
-        prompts = {
-            tuple((turn.text, turn.reply) for turn in _turns(case))
-            for case in REF.cases
-            if _pattern(case) == pattern
-        }
-        assert len(prompts) == 96
+def _texts(experiment: Experiment, pattern: str) -> set[tuple[tuple[str, str | None], ...]]:
+    return {
+        tuple((turn.text, turn.reply) for turn in _turns(case))
+        for case in experiment.cases
+        if _pattern(case) == pattern
+    }
 
 
-def test_candidate_runs_exactly_the_held_out_cases() -> None:
-    assert PROBE.cases == tuple(case for case in REF.cases if not is_fitting_prompt(case.id))
+@pytest.mark.parametrize(("experiment", "fitting"), [(REF, True), (PROBE, False)])
+def test_reference_is_48_fitting_and_candidate_48_held_out_texts_per_pattern(
+    experiment: Experiment, fitting: bool
+) -> None:
+    halves = Counter((_pattern(case), is_fitting_prompt(case.id)) for case in experiment.cases)
+    assert halves == {(pattern, fitting): 48 for pattern in STEPS}
+    assert [len(_texts(experiment, pattern)) for pattern in STEPS] == [48, 48]
+
+
+@pytest.mark.parametrize("pattern", STEPS)
+def test_no_text_is_on_both_sides_of_a_pattern(pattern: str) -> None:
+    assert not _texts(REF, pattern) & _texts(PROBE, pattern)
+
+
+def test_both_sides_have_the_same_settings() -> None:
     assert (PROBE.run, PROBE.engine, PROBE.model) == (REF.run, REF.engine, REF.model)
     assert PROBE.configs == REF.configs
 
@@ -79,7 +88,7 @@ def test_settings_are_round_4s_with_flash_attention_off_and_16_tokens() -> None:
 
 
 def test_each_case_judges_turn_1_after_a_scripted_reply() -> None:
-    for case in REF.cases:
+    for case in (*REF.cases, *PROBE.cases):
         assert tuple(step.do for step in case.steps) == STEPS[_pattern(case)]
         first, judged = _turns(case)
         assert first.reply
@@ -107,13 +116,13 @@ def _turn(index: int, prompt: int, *, replayed: bool = False, diverges: bool = F
 
 
 def _records(experiment: Experiment, divergent: dict[str, int]) -> dict[str, Record]:
-    """Healthy records. In each half of a pattern, the first `divergent` texts diverge."""
-    seen: Counter[tuple[str, bool]] = Counter()
+    """Healthy records. The first `divergent` texts of each pattern diverge."""
+    seen: Counter[str] = Counter()
     records: dict[str, Record] = {}
     for prompt, case in enumerate(experiment.cases):
-        half = _pattern(case), is_fitting_prompt(case.id)
-        diverges = seen[half] < divergent[_pattern(case)]
-        seen[half] += 1
+        pattern = _pattern(case)
+        diverges = seen[pattern] < divergent[pattern]
+        seen[pattern] += 1
         key = f"{experiment.configs[0].id}:{case.id}:0"
         shared = {
             "config_id": experiment.configs[0].id,
@@ -235,11 +244,7 @@ def test_rate_test_fails_one_pattern_from_the_smallest_firing_count(
 def _first(records: dict[str, Record], *, replay: bool = False, pattern: str = "p1") -> Record:
     kind = "replay" if replay else "stateful"
     return next(
-        r
-        for r in records.values()
-        if r["kind"] == kind
-        and r["case_id"].startswith(pattern)
-        and not is_fitting_prompt(r["case_id"])
+        r for r in records.values() if r["kind"] == kind and r["case_id"].startswith(pattern)
     )
 
 
