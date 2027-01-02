@@ -1,7 +1,10 @@
 # T4 controls on the round-4 pipeline
 
 The rules are in `docs/tasks/T4-verdicts.md`, "Controls on the round-4 pipeline". They were
-pre-registered in PR #30 (main `bb1f748`) before any control ran. Every output is in
+pre-registered in PR #30 (main `bb1f748`) before any control ran. **Correction (2027-01-02):**
+that holds for the fault sweep, the bit flips and their twins. The T3 and T3r runs scored in sections 2
+and 4 were made on 2026-12-17 and 2026-12-18, before the rule. They are development data, and the T3
+refusals and the accepted payload fault were already logged then. No number changes. Every output is in
 `docs/results/controls/`. The only change in those files: each `/home/<user>/` path is written
 as `~/`. Reversing that substitution gives back each original file byte for byte, except
 `scripts/score.sh.txt`, whose original comment already contained a literal `~/`.

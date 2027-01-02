@@ -2,6 +2,15 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — Paper review and a correction to the controls report — *Claude (lead), Codex, Claude Code*
+
+**Done**
+- Codex and Claude Code checked the paper draft against the repository, read-only.
+- Corrected `docs/results/controls.md`: the T3 and T3r runs in it predate the control rule. Found by
+  Claude Code. No number changes.
+- Merged Rohan's runner fix (PR #43) and removed the notes about it from the guide. Added the CUDA
+  toolkit version and build flag, found by Shiva (PR #42).
+
 ## 2027-01-02 — Runner: git check through uv, real exit codes — *Claude Code (Opus 5.5)*
 
 **Done**

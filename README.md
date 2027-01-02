@@ -45,10 +45,6 @@ Build the pinned engine (CPU shown; `cuda` and `vulkan` need their own SDKs):
 scripts/build_at_commit.sh v1.1.1 cpu
 ```
 
-Note: run the regression runner through `uv run bash scripts/run_regressions.sh ...` until
-Rohan's environment fix is merged; outside `uv`, system Python lacks `sbv`
-([`docs/regression-verdicts.md`](docs/regression-verdicts.md)).
-
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, [AGENTS.md](AGENTS.md) for the
 contribution rules, and [docs/reproduce.md](docs/reproduce.md) for reproduction steps.
 
