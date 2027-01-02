@@ -2,6 +2,22 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — T5 spec and T8 round-2 evidence audit — *Claude (lead)*
+
+**Done**
+- Specified T5 in `docs/tasks/T5-suites-and-paper.md`: determinism map, quick suite, reproduction
+  guide and paper sections. It adds no paper experiment and changes no rule.
+- Added `scripts/audit_round2.py` after Codex's review of PR #15 found that the round-2 summary does
+  not print fixed-side non-finite values and that model files already on disk are not hash-checked.
+  The dated note is in `docs/tasks/T8-regression-evaluation.md`, before any #13 round-2 run.
+- Abhiram ran the audit on the finished round-2 batch: CLEAN, 0 findings
+  (`docs/results/t8-round2-audit.txt`). The six counted regressions stand.
+
+**Known**
+- `run_row` in `scripts/run_regressions.sh` records exit code 0 for a failed download, build or
+  repro, because `$?` follows `if ! cmd` (found by Rohan). The status is still `failed`. To be fixed
+  after the #13 run.
+
 ## 2027-01-02 — Merge `upstream/main` (`1f826d4`, PR #35); #13 index lists strict — *Claude Code (Opus 5.5)*
 
 **Done**

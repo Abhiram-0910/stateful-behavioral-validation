@@ -45,7 +45,7 @@ Full specifications are in `docs/tasks/`.
 
 ## Later
 
-- [ ] T5: full suite, determinism map, regression evaluation, paper results
+- [ ] T5: full suite, determinism map, regression evaluation, paper results (`docs/tasks/T5-suites-and-paper.md`)
 
 ## Bugs
 
