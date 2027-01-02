@@ -14,8 +14,12 @@ missed:
 - **T4 fault population:** Rate test fired on `3/20` faults on CPU and `5/20` on CUDA (`0/10` K faults on either backend) ([`docs/results/fault-population.md`](docs/results/fault-population.md)).
 - **Determinism map (D11):** Descriptive analysis across M1–M5 completed with 0 missing cells ([`docs/results/determinism-map.md`](docs/results/determinism-map.md)).
 
+Recorded hardware on the run laptop: `NVIDIA GeForce RTX 4050 Laptop GPU` (`6140 MiB`), CUDA
+`13.3.73` (`-DCMAKE_CUDA_ARCHITECTURES=89`), `--threads 8`, WSL Ubuntu; CPU model, RAM, disk, and driver version are
+`unverified` ([`docs/reproduce.md#hardware-and-build-environment`](docs/reproduce.md#hardware-and-build-environment)).
+
 See [`docs/reproduce.md`](docs/reproduce.md) for the full suite, requirements, hashes, exact
-commands, and known limits.
+commands (including T1/T3 from `T1-plan.md`/`T3-plan.md`), and known limits.
 
 ## Method
 

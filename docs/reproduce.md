@@ -8,9 +8,8 @@ behind every number in [`results/`](results/) and
 ## 1. Requirements
 
 - **OS and machine:** Linux or WSL Ubuntu ([`../README.md`](../README.md)). All paper numbers
-  come from one laptop (D16 in [`decisions.md`](decisions.md)). Exact CPU model, system RAM,
-  and disk usage are `unverified` (not recorded in a committed doc). GPU VRAM on the
-  development laptop is 6 GB ([`models.md`](models.md)).
+  come from one laptop (D16 in [`decisions.md`](decisions.md)). See
+  [Hardware and build environment](#hardware-and-build-environment) below for every recorded field.
 - **Tools:** Python 3.11 managed by `uv`, Bash, and `shellcheck` ([`../AGENTS.md`](../AGENTS.md)).
   Vulkan is not used in WSL (D19 in [`decisions.md`](decisions.md)).
 - **Setup commands** (copied from [`../AGENTS.md`](../AGENTS.md)):
@@ -20,6 +19,28 @@ behind every number in [`results/`](results/) and
     [`../scripts/build_at_commit.sh`](../scripts/build_at_commit.sh)) — `not checked`
   - `scripts/download_models.sh <name> <quant>` (usage header of
     [`../scripts/download_models.sh`](../scripts/download_models.sh)) — `not checked`
+
+### Hardware and build environment
+
+Populated strictly from recorded repository files and artifacts. Fields not recorded in the repo
+are marked `unverified`.
+
+| Field | Value | Source |
+|---|---|---|
+| Machine scope | One laptop (CPU and CUDA runs; D16) | [`decisions.md`](decisions.md), [`results/round4.md`](results/round4.md) |
+| OS / environment | Linux or WSL Ubuntu (Mesa package string records `ubuntu1~26.04.1`) | [`../README.md`](../README.md), [`../SESSION-LOG.md`](../SESSION-LOG.md) |
+| GPU (CUDA device) | `CUDA0: NVIDIA GeForce RTX 4050 Laptop GPU (6140 MiB, 5072 MiB free)` (`6 GB` VRAM noted in `models.md`) | [`results/determinism-map/cells.csv`](results/determinism-map/cells.csv), [`models.md`](models.md) |
+| CUDA toolkit / arch | Toolkit `13.3.73`, `-DCMAKE_CUDA_ARCHITECTURES=89` | [`../SESSION-LOG.md`](../SESSION-LOG.md), [`results/determinism-map/cells.csv`](results/determinism-map/cells.csv) |
+| CUDA CMake flags | `-DGGML_CUDA=ON -DGGML_VULKAN=OFF -DCMAKE_CUDA_ARCHITECTURES=89` | [`results/determinism-map/cells.csv`](results/determinism-map/cells.csv) |
+| CPU CMake flags / device | `-DGGML_CUDA=OFF -DGGML_VULKAN=OFF`, device `(none)` | [`results/determinism-map/cells.csv`](results/determinism-map/cells.csv) |
+| Engine `--threads` | `8` (all cells in `cells.csv`) | [`results/determinism-map/cells.csv`](results/determinism-map/cells.csv) |
+| Vulkan device (not used, D19) | `llvmpipe (LLVM 22.1.2, 256 bits)`, `PHYSICAL_DEVICE_TYPE_CPU`, API `1.4.354`, Mesa `26.2.4-1ubuntu1~26.04.1` | [`../SESSION-LOG.md`](../SESSION-LOG.md) |
+| CPU model | `unverified` (not recorded in committed repo files) | — |
+| System RAM | `unverified` (not recorded in committed repo files) | — |
+| Disk size / free space | `unverified` (not recorded in committed repo files) | — |
+| NVIDIA driver version | `unverified` (not recorded in committed repo files) | — |
+| Host C++ compiler (`cxx_compiler`) | `unverified` (not recorded in committed repo files) | — |
+| Kernel / exact OS release | `unverified` (not recorded in committed repo files) | — |
 
 ### Engine commits
 
@@ -64,8 +85,8 @@ has a row below. Commands name their source file and are marked `checked` or `no
 
 | Experiment | Purpose | Rule | Configs | Exact run command (source, status) | Exact scoring command (source, status) | Result file(s) | Backend | Wall time |
 |---|---|---|---|---|---|---|---|---|
-| T1 identity | Repeatability check on stateless prompts | [`tasks/T1-core-harness.md`](tasks/T1-core-harness.md) | `configs/t1-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `.venv/bin/sbv report "$R/$r-a" --compare "$R/$r-b"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/identity/`](results/controls/identity/) | CPU, CUDA | `unverified` |
-| T3 and T3r repeats | Negative control on stateful probes (identity & repeats) | [`tasks/T3-stateful-probes.md`](tasks/T3-stateful-probes.md) | `configs/t3-p{1,2,4}-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `.venv/bin/sbv verdict "$S/repeats/$r-$b-$x" "${c[@]}"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/repeats/`](results/controls/repeats/), [`results/controls/tally.txt`](results/controls/tally.txt) | CPU, CUDA | `unverified` |
+| T1 identity | Repeatability check on stateless prompts | [`tasks/T1-core-harness.md`](tasks/T1-core-harness.md) | `configs/t1-{cpu,cuda}.toml` | `.venv/bin/sbv run configs/t1-cpu.toml --out runs/cpu-a` and `.venv/bin/sbv run configs/t1-cpu.toml --out runs/cpu-b` (`same for t1-cuda.toml → runs/cuda-a`, and repeat for CUDA; [`tasks/T1-plan.md`](tasks/T1-plan.md), `not checked`) | `.venv/bin/sbv report "$R/$r-a" --compare "$R/$r-b"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/identity/`](results/controls/identity/) | CPU, CUDA | `unverified` |
+| T3 and T3r repeats | Negative control on stateful probes (identity & repeats) | [`tasks/T3-stateful-probes.md`](tasks/T3-stateful-probes.md) | `configs/t3-p{1,2,4}-{cpu,cuda}.toml` | `for p in p1 p2 p4; do for b in cpu cuda; do uv run sbv run configs/t3-$p-$b.toml --out runs/t3-$p-$b-a; done; done` (second run into `…-b`; [`tasks/T3-plan.md`](tasks/T3-plan.md), `not checked`; T3r run command `unverified`) | `.venv/bin/sbv verdict "$S/repeats/$r-$b-$x" "${c[@]}"` ([`results/controls/scripts/score.sh.txt`](results/controls/scripts/score.sh.txt), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/repeats/`](results/controls/repeats/), [`results/controls/tally.txt`](results/controls/tally.txt) | CPU, CUDA | `unverified` |
 | State-free calibrations | Noise bands for cross-config and model pairs | [`tasks/T4-verdicts.md`](tasks/T4-verdicts.md#calibration-claude-code) | `configs/t4-calib-{p1,p2,p4,short-p1,short-p4}-{cpu,cuda}.toml` | `unverified` (exact original run invocation not recorded in a result doc) | `sbv verdict --heldout <run>` repeated for all 10 `t4-calib-*` runs ([`results/controls.md`](results/controls.md), `not checked`) | [`results/controls.md`](results/controls.md), [`results/controls/calcheck.txt`](results/controls/calcheck.txt) | CPU, CUDA | `unverified` |
 | Round 4 state calibration | Negative control (D24) on replay pairs | [`tasks/T4-verdicts.md`](tasks/T4-verdicts.md#round-4) | `configs/t4-statecal4-{p1,p2,p4,p5}-{cpu,cuda}.toml` | `unverified` (exact run invocation not recorded in `round4.md`) | `uv run sbv verdict --heldout <run>` repeated for 8 runs, order p1, p5, p4, p2, CPU before CUDA ([`results/round4.md`](results/round4.md), `not checked`) | [`results/round4.md`](results/round4.md), [`results/round4-verdict.txt`](results/round4-verdict.txt) | CPU, CUDA | CPU: p1 `2:19:01`, p5 `2:27:10`, p4 `3:36:21`, p2 `4:59:27`; CUDA: p1 `54:31`, p5 `1:20:12`, p4 `1:32:13`, p2 `1:32:26` |
 | T8 round 2 (`#10`, `#5`, `#3`, `#6`, `#1` Gemma 3, `#9`) | Historical regressions under pre-registered Round 2 rule | [`tasks/T8-regression-evaluation.md`](tasks/T8-regression-evaluation.md#round-2) | `regressions/{1,3,5,6,9,10}/calib_prompts.jsonl` | `uv run bash scripts/run_regressions.sh --round2 runs/t8-round2` (adapted with `uv run` from [`regression-verdicts.md`](regression-verdicts.md), `not checked`; crashes without `uv run` until Rohan's fix merges) | Built into `--round2` (`to_pairs` + `sbv verdict` + `--heldout`); audit: `python3 scripts/audit_round2.py ~/NewProjects/sbv-main/runs/t8-round2` ([`results/t8-round2-audit.txt`](results/t8-round2-audit.txt), `not checked`) | [`results/t8-round2-summary.txt`](results/t8-round2-summary.txt), [`results/t8-round2-audit.txt`](results/t8-round2-audit.txt), [`regression-verdicts.md`](regression-verdicts.md) | CPU | `3:16:55` |
