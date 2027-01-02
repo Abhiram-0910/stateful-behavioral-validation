@@ -2,6 +2,39 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — Merge `upstream/main` (`1f826d4`, PR #35); #13 index lists strict — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` at `1f826d4` (PR #35). Only `SESSION-LOG.md` conflicted: every entry
+  from both sides kept, newest first; 0 lines from either side missing. `run_regressions.sh`
+  auto-merged: against the merge base, the merged file differs from ours by exactly PR #35's
+  change and from upstream by exactly our #13 wiring.
+- Lead's decision (Abhiram): k = 2 stays; missing index lists are strict for #13 only.
+  `_extract_c13` now adds `null_indexes`, `ambiguous_indexes` or `non_finite_indexes` to an
+  arm's `missing_evidence` when that list is absent or null on either side, read from the raw
+  completions (`state_free.scale0`, `margin_sequence.2_scale0_cache`, `control_scale0`),
+  because `SideData` turns an absent `non_finite_indexes` into `()`. An empty list is valid; a
+  gap in `state_free.scale0` excludes both arms. Shared helpers and other extractors unchanged.
+- `tests/unit/test_round2_c13.py`: 18 cases (3 fields x step 2 / control / state-free x
+  absent / null) and an empty-list test. Before the extractor change the 18 failed and the
+  empty-list test passed; after it all pass.
+- `docs/regressions-new.md`: the "Evidence" bullet records the rule, decided on 2027-01-02,
+  before any #13 round-2 run.
+- Full check: 857 passed, 12 deselected; `mypy --strict` per `regressions/*.py` file: 0
+  failures. No #13 round-2 run.
+
+## 2027-01-02 — Merge `upstream/main` (`6a37ca0`, PRs #29 to #34) into PR #15 — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` at `6a37ca0`. The only conflict was `SESSION-LOG.md`: every entry
+  from both sides kept, upstream's newer entries first in their own order; 0 lines from
+  either side missing from the merge. `TODO.md` merged without conflict.
+- #13 round-2 wiring unchanged: `git diff 68f2eda HEAD -- regressions
+  scripts/run_regressions.sh` is empty.
+- No code changes and no runs. Full check: 834 passed, 12 deselected; `mypy --strict` on each
+  `regressions/*.py` file: 0 failures; protected-files check passes.
+- PR #15 had no reviews or comments when checked.
+
 ## 2027-01-01 — Record `sbv_git_dirty` start/end flags in round-2 manifest — *Antigravity*
 
 **Done**
@@ -88,10 +121,90 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 **Open**
 - Controls (fault sweep, bit flips, T3 repeats) are planned, not run.
 
+## 2026-12-30 — Merge `upstream/main` (`6a1bdd8`, #14 withdrawn) and record the withdrawal — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` at `6a1bdd8` (PR #28). The only conflict was `SESSION-LOG.md`: every
+  entry from both sides kept, newest first; 0 lines from either side missing from the merge.
+- `docs/regressions-new.md`: dated note under the #14 round-2 token-id decision. #14 was
+  withdrawn from round 2 on 2026-12-30, before any round-2 run, so the token-id decision and
+  the 48 #14 prompts are unused; earlier text, prompts and #14 code kept. The #13 planned-arms
+  section's "on hold" line now points to that note. `TODO.md` #14 line updated.
+- No code changes. #13 stays as wired. Full check: 819 passed, 12 deselected.
+
+**Next**
+- Maintainer approval of the fork CI run; then the #13 round-2 runs (not run here).
+
 ## 2026-12-30 — T8 round 2: #14 withdrawn — *Claude (lead, chat)*
 
 - #14 leaves round 2 before any run: its 2024 replies can't be parsed by sbv's client. It's
   reported as reproduced under the T6 rule only, not counted for D8.
+
+## 2026-12-30 — T8 round 2 wiring for #13 (`to_pairs`, runner, k = 2) — *Claude Code (Opus 5.5)*
+
+**Done**
+- `upstream/main` had not moved past `0344430`; no merge.
+- `docs/regressions-new.md` (own commit, before any #13 round-2 run): the two planned arms of
+  #13 `attempt2`, bug arm `step2_vs_state_free_scale0` and healthy control
+  `control_scale0_vs_state_free_scale0`, so k = 2; the other comparisons are skipped.
+- `regressions/to_pairs.py`: `_extract_c13`. Requests come from the record's request traces
+  (each checked against the declared cache/LoRA-scale pattern and `prompt_token_ids`; a
+  mismatch raises), sides keep the `ineligible_sides` labels, evidence goes through
+  `_arm_evidence`, server is the attempt-2 settings, and the step-list limits (LoRA scale
+  changes, per-request `cache_prompt`, re-sent prompt, extra flags) are normalizations. Other
+  comparisons are listed in `skipped_non_replay_comparisons` / `skipped_unplanned_comparisons`
+  (the latter key only for #13).
+- `scripts/run_regressions.sh`: #13 in `--round2` only (and in its default list), variant
+  `attempt2`, fixed all 48 / buggy `held_out`, `--attempt 2 --lora`; LoRA fetched with
+  `download_models.sh` when missing, a failure recorded like the model's but with the real exit
+  code. T6 mode rejects 13 with a message. `BUG_ARMS` / `EXPECTED_VARIANT_ARMS` have #13.
+- `tests/unit/test_round2_c13.py`: 15 tests, synthetic only (the real #13 repro on a fake
+  server, then `to_pairs`, `sbv verdict` and `--heldout`; the runner with stubbed uv, build and
+  download).
+
+**Found**
+- With stubs, the runner's commands, normalized manifest and round-2 summary for 10, 5, 3, 6,
+  1 and 9 are identical before and after, in both modes.
+- Synthetic full path: buggy bug arm ANOMALOUS 24/24, control CONSISTENT 24/24; fixed held-out
+  0/24 on each arm, pooled 0/48.
+- Pre-existing, not changed: in `run_row`, `exit=$?` inside `if ! cmd; then` is always 0, so a
+  failed model download, build or repro is recorded with exit code 0.
+
+**Next** — the #13 round-2 runs (`scripts/run_regressions.sh --round2 <out> 13`) on Abhiram's
+laptop; #14 waits for his decision on the 2024 replies.
+
+## 2026-12-30 — T8 round 2 for #13 and #14: #14 token-id decision, helpers from `common.py` — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` (`9ef0d50`, PR #27, including PR #17) into `feat/new-regressions`
+  (`8c9fa2d`). `SESSION-LOG.md` keeps every line of both parents. The new entries of both
+  sides are interleaved newest first, by the commit that added each; the older history keeps
+  its order. A line-multiset check found 0 lines of either parent missing, and the merge only
+  adds lines to each (62 / 129).
+- Then merged `upstream/main` again (`0344430`, PR #26, which landed during this session) in
+  `5d695f2`: our entry on top, then PR #26's three entries, the rest unchanged. 0 lines of
+  either parent missing; the merge only adds lines to each (28 / 156).
+- `docs/regressions-new.md`: the lead's #14 token-id decision (one interning table for both
+  builds; prompt identity is the 2024 server's `/tokenize` ids, `add_bos=false`, recorded as
+  returned; limitation; no #14 round-2 run yet), in its own commit. Line 2896 and the
+  `add_bos=false` call were checked in the local sources of `e5ca3937c685` and `7c777fcd5dd4`.
+- `regressions/prompt_runs.py`, `regressions/13/repro.py`, `regressions/14/repro.py` and
+  `tests/unit/test_prompt_runs.py` now import the prompt helpers from `regressions/common.py`
+  (identical to the deleted copies, checked by AST). `regressions/prompts.py` deleted; its
+  mention in the entry below is history.
+
+**Found**
+- Output unchanged: a fake-backed run of #13 and #14 (attempts 1 and 2, and `--prompts` with
+  all, `fitting`, `held_out`, `--limit` and `--runs 2`) gave a byte-identical output tree
+  before and after the switch. After the `0344430` merge, the only differences are the three
+  keys PR #26 adds to `completion_to_dict` (`null_indexes`, `ambiguous_indexes`,
+  `non_finite_indexes`) in the #13 records; every #14 file is byte-identical.
+- All 96 ids in the two `calib_prompts.jsonl` files pass `_sanitize_case_id` in
+  `regressions/to_pairs.py` unchanged, before and after PR #26 made it reject instead of
+  rewrite (with the `p13-` / `p14-` probe-group prefix too); none renamed.
+
+**Next** — the #14 round-2 interning and `/tokenize` wiring, then the T8 round 2 runs of #13
+and #14 on Abhiram's laptop.
 
 ## 2026-12-30 — Merge `upstream/main` (`9ef0d50`) and PR #26 fixes: ambiguous `null_indexes`, `#10` stream alignment, independent fixed `p` — *Antigravity*
 
@@ -131,6 +244,30 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - After Codex's read-only review of PR #17, clarified before any paper run: Bonferroni over
   the arms of a variant, and missing evidence is never non-finite or defaulted.
 
+## 2026-12-30 — T8 round 2 prep for #13 and #14: prompts and `--prompts` — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` (`cc36273`, PR #24) into `feat/new-regressions` (`1b24b81`).
+  `SESSION-LOG.md` keeps every line of both parents, ours on top: a line-multiset check found
+  0 lines of either parent missing, and the merge only adds lines to each (71 / 105). PR #15
+  marked ready for review.
+- `regressions/13/calib_prompts.jsonl` and `regressions/14/calib_prompts.jsonl`: 48 new
+  prompts each (#14 with a `suffix`), 24 `fitting` / 24 `held_out` by the T4 SHA-256 rule,
+  declared in `docs/regressions-new.md` and pushed on their own (`0f7678b`) before any code
+  that reads them. No server, tokenizer or run was started.
+- `--prompts`, `--prompt-group` and `--limit` in `regressions/13/repro.py` and
+  `regressions/14/repro.py`, shaped like `regressions/10/repro.py` on PR #17;
+  `regressions/prompt_runs.py` (shared driver); `regressions/prompts.py` (exact copies of
+  PR #17's helpers, to be replaced by `common.py` once PR #17 merges);
+  `tests/unit/test_prompt_runs.py` (27 tests, fakes only). `common.py` unchanged.
+
+**Found**
+- Without `--prompts` the output is unchanged: a fake-backed run of #13 and #14, attempts 1
+  and 2, gave a byte-identical output tree before and after the change.
+
+**Next** — T8 round 2 runs of #13 and #14 on Abhiram's laptop, with `--attempt 2 --runs 1`
+and the committed prompt files (fixed: all 48; buggy: `--prompt-group held_out`).
+
 ## 2026-12-19 — T8 Round 2 runner mode, `--prompt-group`, and `--probe-group` — *Antigravity*
 
 **Done**
@@ -145,6 +282,35 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Replaced `regressions/1/calib_prompts.jsonl` (`sha256=e1b1e41d21664c23c41fae7a65f70a255a70d5ad696d146b9c5edb6414f09003`) with 48 brand-new `(prompt_p, prompt_u)` pairs (`c1-01r2a`..`c1-48r2...`, no overlap with T6 `#1` defaults) balanced exactly `24` `fitting` / `24` `held_out` under `sbv.verdict.is_fitting_prompt` and `regressions.common.prompt_half_for_id`.
 - Verified solely via `/tokenize` on `engines/f174553e1621/cpu/bin/llama-server` with `models/gemma-3-1b-it-Q4_K_M.gguf` (no generation/completion run, server stopped cleanly): `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=True` (`p[:1] == u[:1] == (2,)` on `48/48`, `len(p)` 19–25, `len(u)` 18–26) and also `48/48` distinct `p_tokens[:2]` (`24/24` fitting, `24/24` held_out) under `add_special=False` (the actual CLI default of `regressions/1/repro.py`, `len(p)` 18–24, `len(u)` 17–25).
 - Pre-registered before any T8 Round 2 run; left all other `calib_prompts.jsonl` files, `src/`, `tests/`, `configs/`, `docs/tasks/`, and `.github/` untouched.
+
+## 2026-12-19 — T7 follow-up: #13 attempt 2, #16 redesign, #17 parked, #18, #14 — *Claude Code (Opus 5.5)*
+
+**Done**
+- Finished the pending merge of `upstream/main` (`492913f`, PR #12): `SESSION-LOG.md` kept both
+  sides verbatim, ours on top; no lines removed from either side.
+- `scripts/models.tsv`: `stories15m-moe` and `stories15m-moe-lora-shakespeare`, revision
+  `b6dd737…` (from the HF API), SHA-256 written from `sha256sum` output.
+- Every verdict side, prompt and rule was committed and pushed before its run: #13 `f1a45ca`,
+  #16 `9b90e13`/`5045133`, #18 `7c407c8`, #14 `b3fb879` and `5815643`.
+- New: `regressions/16/noshift.py`, `regressions/18/repro.py`, `regressions/legacy.py` (2024
+  API, with `tests/unit/test_legacy.py`), `regressions/14/repro.py`, `--attempt 2` in
+  `regressions/13/repro.py`, `docs/regressions-new/help/18-*.txt`. `common.py` unchanged.
+
+**Found** (numbers in `docs/regressions-new.md`)
+- #13 attempt 2 (verdict side = step 2, 3 new prompts): **reproduced**. Each prompt is bad 3/3
+  and fix 0/3; the scale-0 control is 0/3. Upstream's own test is **blocked**: `load_all()`
+  downloads over HTTPS and our builds have no TLS. 6/6 setup errors; no workaround tried.
+- #16 attempt 2 (no-shift reference): **not reproduced**. Bad departs 3/3 at idx 457 (margin
+  4.61) and degenerates; fix also departs 3/3, at idx 468 (0.83 / 0.12).
+- #17 **parked**: not reproduced on 1B; reported on 12B/26B.
+- #18: **not reproduced**. Bad and fix both diverge 3/3 at idx 0 (state-free margin 0.163), with
+  different texts. One-chunk control 0/3, but logprobs differ by up to 0.329.
+- #14 attempt 1 was invalid: the 2024 repetition penalty sees the prompt only with
+  `cache_prompt: true`. Attempt 2, with penalties off: **reproduced**. Bad 3/3 (idx 10), fix 0/3,
+  control and first-request check exact.
+
+**Next** — Abhiram decides on the blocked upstream #13 test (TLS build or harness change). #15,
+#19, #20 are not started.
 
 ## 2026-12-19 — T8 verdicts & held-out calibration report (`docs/regression-verdicts.md`) — *Antigravity*
 
@@ -175,6 +341,41 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Added optional `--prompts FILE` and `--limit N` flags to all 6 regression scripts (`regressions/{10,5,3,6,1,9}/repro.py`), saving non-colliding `<stem>-<prompt_id>.json` + `.log` artifacts and an index manifest at `--out` with full prompt tokens, requests, provenance, and 128-token sides while keeping default (no `--prompts`) behavior unchanged.
 - Created 6 fresh 48-prompt datasets (`regressions/{10,5,3,6,1,9}/calib_prompts.jsonl`), each balanced 24 `fitting` / 24 `held_out` by the T4 SHA-256 rule with zero overlap against T6 prompt constants; verified offline (`--help`, valid load, malformed JSONL rejection, T6 non-overlap) and stopped before committing or running fixed-commit calibration.
 
+## 2026-12-18 — T7 step 5, repro #13, #16 and #17 — *Claude Code (Opus 5.5)*
+
+**Done**
+- Merged `upstream/main` (`f23fdff`, PR #6) into `feat/new-regressions`; `SESSION-LOG.md`
+  conflict resolved keeping every line of both sides, ours on top.
+- `regressions/13/repro.py`: the recipe from upstream's `test_lora.py`, on `common.py`
+  unchanged; margin side with `greedy_params()` and seed 42, state-free baselines, step-4
+  healthy control, and a separate test-exact side. 3 runs each on bad and fix.
+- `regressions/16/repro.py`: context shift on Gemma 3 1B Q8_0 with a commit-compatible argv
+  (10 modern flags dropped; listed in the doc). Turn 2 reuses the kept tokens after one logged
+  shift; state-free replay; healthy control reusing unshifted KV.
+- `regressions/17/repro.py`: the conversation from the script attached to PR #24411, sent as
+  token ids via `/apply-template` and `/tokenize`; attempt 1 `--cache-ram 0`, attempt 2
+  `--cache-ram 8192`, 3 runs each on bad and fix.
+
+**Found**
+- #13 is **not reproduced** on the pre-declared side (step 3): 0/3 bad, 0/3 fix.
+- Step 2 diverges 3/3 on bad (`cache_n` 46, scale-1 KV reused at scale 0) and 0/3 on fix;
+  step 5b likewise. Both are post-hoc, not the verdict. The upstream test fails 5 assertions
+  on bad and passes on fix (3/3 each).
+- #16 is **not reproduced** by the T6 rule: bad 3/3 (idx 0, margins 2.97/2.38) but fix also 3/3
+  (idx 5, margins 0.07/0.24, pre-divergence diff 0.51). Control 0/3 on both. A state-free replay
+  is not equivalent after any context shift, so this method cannot separate the bug from a
+  correct shift. Both sides generate degenerate text.
+- The 2025-03 server reports no `timings.cache_n`; reuse recorded as derived from `prompt_n`.
+- #17 is **not reproduced** in either attempt: 0/3 bad, 0/3 fix, difference `0`. A checkpoint
+  was restored on the final re-send on both commits (`cache_n` 1629 of 1634) and both returned
+  "pineapple". In attempt 2 the RAM cache was enabled but never used (one slot, one
+  conversation, `--no-cache-idle-slots`).
+- None of the three meets the T6 rule. #13 does at steps 2 and 5b, but those were chosen
+  after seeing the data.
+
+**Next** — Rohan decides whether to run a new attempt for #13 with step 2 declared in
+advance, a different design for #16, and a larger or Gemma 4 model for #17; then #14, #18.
+
 ## 2026-12-18 — T8 Steps 1–2 (`scripts/run_regressions.sh` + `runs/t8-rerun`) — *Antigravity*
 
 **Done**
@@ -182,6 +383,47 @@ Newest entry first. Add one entry per session and name the agent that did the wo
 - Tested syntax/argument validation (`bash -n`, `shellcheck`, and unknown candidate rejection exiting non-zero with usage error).
 - Ran `bash scripts/run_regressions.sh runs/t8-rerun` across all candidates (`ok: 16`, `failed: 0`, `skipped_missing_model_row: 2`): all 16 runnable rows matched `docs/regression-results.md` on divergent counts, token indexes/IDs, margins, controls, and `cache_n` (flagging only expected schema/key updates from T6 wrap-up: `#1 [tinyllama]` now reports `a_vs_c` + `b_vs_c` and `#9 [attempt1-scale1]` uses key `lora_effect_scale0_vs_active` instead of `lora_effect_scale0_vs_scale1`); `#1 [gemma3]` buggy and fixed skipped cleanly with stderr notice because `gemma-3-1b-it` `Q4_K_M` is absent from `scripts/models.tsv` on `upstream/main` (pending PR #12).
 - Stopped before T8 Steps 3–4 and before committing/pushing as requested; left all protected files untouched.
+
+## 2026-12-18 — T7 step 4, builds and models — *Claude Code (Opus 5.5)*
+
+**Done**
+- Builds with `SBV_JOBS=2 scripts/build_at_commit.sh <commit> cpu`, one at a time; hashes
+  extracted from `docs/regressions-new.md` by script. All 10 commits of #13, #16, #17, #18
+  and #14 built; none failed. Results and every `build-info.json` are in "Build status".
+- #13 recipe from `tools/server/tests/unit/test_lora.py::test_lora_global_change_clears_slot_cache`
+  at the fix commit, added to the #13 entry.
+- Models downloaded to `models/` and hashed with `sha256sum`: stories15M_MOE F16 and its LoRA,
+  Gemma 3 1B Q8_0; TinyLlama Q4_K_M re-hashed. Table in "Models". `scripts/models.tsv` unchanged.
+
+**Found**
+- The upstream #13 test uses `ggml-org-dev/stories15M_MOE` and no `--lora-init-without-apply`;
+  the doc had `ggml-org/stories15M_MOE`. Both repos report identical LFS hashes.
+- All downloaded hashes match the LFS sha256 that Hugging Face reports.
+- #14 (2024) builds CMake target `server`; the script installs it as `bin/llama-server`. Its
+  `--help` (`docs/regressions-new/help/14-*.txt`) accepts only `--parallel`, `--ctx-size`,
+  `--threads` and `--batch-size` of the flags `AGENTS.md` requires.
+- Shiva's PR #6 is merged upstream (`f23fdff`); this branch is not rebased on it.
+- `gh pr edit` fails with a Projects (classic) GraphQL error; the PR body was set with
+  `gh api -X PATCH .../pulls/15 -F body=@<file>` instead.
+
+**Next** — builds of #15, #19, #20; then repro scripts on top of the merged PR #6.
+
+## 2026-12-18 — T7 steps 1–3, new regression candidates — *Claude Code (Sonnet 5.5)*
+
+**Done**
+- `docs/regressions-new.md`: 8 candidates (#13–#20) and the rejected PRs with reasons, from
+  `gh` searches of merged PRs, closed issues and file history. Nothing built or reproduced.
+- Checked against GitHub: every 40-character hash resolves, each fix is its PR's merge commit,
+  each bad commit is its only parent, and no PR repeats one of #1–#12.
+
+**Found**
+- All 8 fixes are already in `v1.1.1`.
+- No model is confirmed for 7 of the 8; only #13 has a report with a small model.
+- #18 and #20 have no report of wrong text, only the code path. Four candidates are from
+  2024, so their HTTP API differs from the one `sbv` uses.
+
+**Next** — Rohan reviews the list, then a draft PR (T7 says stop here) and builds, starting
+with #13, #14, #16 and #18.
 
 ## 2026-12-30 — PR #23 D18 review fix — *Codex*
 
