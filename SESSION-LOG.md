@@ -2,6 +2,22 @@
 
 Newest entry first. Add one entry per session and name the agent that did the work.
 
+## 2027-01-02 — Regression #13 and the determinism map — *Claude (lead), Codex*
+
+**Done**
+- Abhiram ran #13 once under the T8 round-2 rule at `b20def6`. Its bug arm is ANOMALOUS on the buggy
+  commit (24/24, p 3.1e-14) and not on the fixed one; the control and the audit are clean. The D8
+  regression count is now 7 and pooled D24 is 5/408, upper bound 2.56%
+  (`docs/regression-verdicts.md`). D8 in full is still not met, because of the missed faults.
+- Codex built the determinism map (PR #38). It reproduces the known erase-pattern counts and bands
+  and the 1776/1776 identity. The lead recomputed every rate and interval in `cells.csv` with SciPy:
+  no mismatch. Added a note that P2 cells in M2 and M5 are a selected subset.
+- Quick suite: the reference's 48 unused texts per pattern are dropped (T5 spec, part B).
+
+**Known**
+- Outside the project environment, `scripts/run_regressions.sh` must be started with `uv run bash`:
+  its git check imports `sbv`. Rohan has the fix, together with the exit codes in `run_row`.
+
 ## 2027-01-02 — T5 spec and T8 round-2 evidence audit — *Claude (lead)*
 
 **Done**

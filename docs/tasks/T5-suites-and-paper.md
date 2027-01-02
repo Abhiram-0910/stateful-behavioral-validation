@@ -104,11 +104,15 @@ to catch any historical regression.
   settings as in `configs/t4-statecal4-p1-cpu.toml`. `n_predict` is **16** on every judged turn.
 - Two step patterns: prompt-cache reuse on turn 1, and save, restart, restore, then turn 1. Replies
   are scripted (D22).
-- `quick-ref-cpu.toml`: 96 texts per pattern, run on the reference. Ids are chosen so that sbv's
-  hash rule gives 48 fitting and 48 held-out texts.
-- `quick-probe-cpu.toml`: the 48 held-out texts per pattern, run on the candidate. Case ids start
-  with `p1-` and `p5-`, so that sbv makes one group of each pattern.
-- Texts may be reused from the round-4 configs, because quick produces no paper number.
+- `quick-ref-cpu.toml`: the 48 fitting texts per pattern, run on the reference. Ids are chosen so that
+  sbv's hash rule puts all of them in the fitting half.
+- `quick-probe-cpu.toml`: 48 other texts per pattern, run on the candidate. Case ids start with `p1-`
+  and `p5-`, so that sbv makes one group of each pattern.
+- **Changed on 2027-01-02, after the first smoke run.** The reference first ran 96 texts per pattern,
+  and its 48 held-out texts were never used by the gate. The run took 22 min 58 s, so they were
+  dropped for speed. The gate, threshold and every text it judges are unchanged, so its counts must
+  be the same as in the first run.
+- The texts come from round 3. Round-4 texts are reserved by `scripts/check_statecal4.py`.
 - **Why 48 and why 16.** With 24 against 24 texts and the threshold 0.01 / 2 = 0.005, the rate test
   cannot fire once 18 of 24 reference texts diverge, even if every candidate text does. CPU replays
   at `n_predict` 64 diverge about that often (173 of 227). With 48 against 48 it can fire up to 40

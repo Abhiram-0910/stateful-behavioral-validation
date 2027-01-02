@@ -61,6 +61,11 @@ matching prompt IDs and otherwise matching server settings.
 | P4 | 64 | 12 | 222–238 | 72.6%–82.4% | 0 |
 | P5 | 64 | 4 | 454–462 | 73.4%–75.5% | 0 |
 
+P2 replies are not scripted, so a later P2 prompt contains the earlier generated text. Its M2 and
+M5 cells keep only the pairs whose earlier replies were identical on both sides. Those texts are a
+selected subset, so the P2 rates in M2 and M5 do not describe all P2 texts. M4 is not affected,
+because each replay gets the prompt of its own stateful turn.
+
 The separate T1 `cpu-a` vs `cuda-a` comparison uses the original state-free completions.
 At `n_predict` 64, 3 of 5 eligible texts diverged with flash attention off and 1 of 5 with
 it on. Neither cell had a prompt mismatch.

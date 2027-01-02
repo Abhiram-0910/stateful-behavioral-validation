@@ -12,7 +12,7 @@ Full specifications are in `docs/tasks/`.
       reproduced; #17 parked; upstream #13 test blocked (no TLS in our builds);
       T8 round 2: #13 and #14 calibration prompts committed and `--prompts` added, not run;
       #14 token-id decision recorded; #13 wired into `--round2` (to_pairs, runner, k = 2),
-      not run; #14 withdrawn from round 2 on 2026-12-30 before any run (2024 replies do not
+      run once on 2027-01-02, detected; #14 withdrawn from round 2 on 2026-12-30 before any run (2024 replies do not
       parse with `parse_completion`), reported as reproduced under T6 only, not counted for D8
 - [x] T2 (Shiva): catalogue of historical state-dependent llama.cpp regressions, with at
       least two buggy/fixed commit pairs built
